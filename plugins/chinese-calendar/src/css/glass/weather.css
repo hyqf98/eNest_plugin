@@ -9,11 +9,10 @@ html[data-pk-glass] :is(.wx-empty, .wx-chip) {
   min-height: var(--pk-control-size-sm);
   padding: 0 var(--glass-space-2);
   color: var(--text);
-  border: 1px solid transparent;
   border-radius: var(--pk-control-radius);
-  background: var(--pk-action-bg);
   font-size: var(--glass-text-sm);
 }
+html[data-pk-glass] .wx-chip { border: 1px solid transparent; background: var(--pk-action-bg); }
 html[data-pk-glass] :is(.wx-empty, .wx-chip):hover { background: var(--pk-action-hover); }
 html[data-pk-glass] :is(.wx-empty, .wx-chip)[aria-expanded="true"] { background: var(--glass-row-selected); }
 html[data-pk-glass] .wx-empty svg { width: 13px; height: 13px; }

@@ -729,6 +729,11 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
         }
         throw new Error('隔离预览不连接中间件服务')
       }
+      if (pluginId === 'codex-pets') {
+        if (method === 'apps') return [{ app: 'codex', installed: true, active: true, configPaths: [] }]
+        if (method === 'assets.list') return { entries: [] }
+        throw new Error('离线预览只支持浏览宠物')
+      }
       if (pluginId === 'ccswitch') {
         const app = args[0]?.app
         if (method === 'apps') return [{ app: 'codex', installed: true, active: true, configPaths: [] }]

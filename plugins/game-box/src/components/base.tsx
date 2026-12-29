@@ -1,20 +1,18 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Image, Warning } from '@phosphor-icons/react'
+import { ACTIVE_STATES, type Task } from '../shared/contracts'
+import { taskLabel, taskPercent, taskProgressTone } from '../js/taskLabels'
 import { useMedia } from '../js/media'
 
-export function Spinner({ label }: { label?: string }) {
-  return (
-    <span className="gh-skeleton-hint" role="status" aria-live="polite">
-      <span className="gh-spin" aria-hidden="true" />
-      <span>{label || '加载中…'}</span>
-    </span>
-  )
+/** 列表和详情占据剩余空间，有内容的面板仅用一行提示后台任务。 */
+export function Spinner({ label, compact = false }: { label: string; compact?: boolean }) {
+  return <div className={compact ? 'pk-loading-state is-compact' : 'pk-loading-state'} role="status">{label}</div>
 }
 
 export function Empty({ title, body, action, icon, className = '' }: { title: string; body?: string; action?: ReactNode; icon?: ReactNode; className?: string }) {
   return (
     <div className={`pk-empty-state gh-empty ${className}`.trim()}>
-      {icon ? <i aria-hidden="true">{icon}</i> : null}
+      {icon ? <i className="pk-empty-icon" aria-hidden="true">{icon}</i> : null}
       <strong className="pk-empty-title">{title}</strong>
       {body ? <p className="pk-empty-hint">{body}</p> : null}
       {action}
@@ -32,13 +30,21 @@ export function ErrorBar({ message, onRetry }: { message: string; onRetry?: () =
   )
 }
 
-/** 进度条；value 为 0..100 */
-export function Progress({ value, tone }: { value: number; tone?: 'accent' | 'ok' | 'danger' }) {
-  const percent = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
+/** 总大小未知和解压时显示等待动画，暂停、失败或卡住时保留当前进度。 */
+export function Progress({ task }: { task: Task }) {
+  const measured = task.totalBytes > 0 && task.state !== 'installing'
+  const percent = measured ? Math.max(0, Math.min(100, taskPercent(task))) : undefined
   return (
-    <div className="gh-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} data-tone={tone}>
-      <i style={{ width: `${percent}%` }} />
-    </div>
+    <div
+      className="enest-progress"
+      role="progressbar"
+      aria-label={taskLabel(task.state)}
+      aria-valuenow={percent}
+      data-tone={taskProgressTone(task.state)}
+      data-indeterminate={!measured}
+      data-paused={task.stalled || !ACTIVE_STATES.includes(task.state)}
+      style={percent == null ? undefined : { '--enest-progress': percent + '%' } as CSSProperties}
+    />
   )
 }
 
@@ -46,25 +52,8 @@ export function StatusBadge({ tone, children }: { tone?: 'accent' | 'ok' | 'dang
   return <span className="gh-status" data-tone={tone}>{children}</span>
 }
 
-/** 骨架卡片墙（配合顶部转圈提示条使用） */
-export function SkeletonGrid({ count = 8 }: { count?: number }) {
-  return (
-    <div className="gh-grid" aria-hidden="true">
-      {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="gh-card">
-          <div className="gh-lib-cover gh-skeleton" />
-          <div className="gh-card-body" style={{ gap: 6 }}>
-            <div className="gh-skeleton" style={{ height: 12, width: '86%' }} />
-            <div className="gh-skeleton" style={{ height: 10, width: '52%' }} />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 /**
- * 封面图：加载完成前显示骨架，没有封面或失败时显示占位图标。
+ * 封面图：未就绪或加载失败时显示静态图标。
  * 基类 gh-cover 只负责填满父容器（width/height 100%），宽高比例由使用方的容器给出。
  * 不用 loading="lazy"：图片本身已由后端取回（media.load 按并发闸逐张给 data URL），
  * 而内嵌 webview 里浏览器的懒加载不触发，会让可见的封面一直是灰块。解码交给浏览器按需处理。
@@ -77,7 +66,6 @@ export function Cover({ token, alt, className = '' }: { token: string; alt: stri
   return (
     <div className={('gh-cover ' + className).trim()} data-loaded={loaded} data-portrait={portrait}>
       <div className="gh-cover-fallback"><Image size={28} /></div>
-      {url && !loaded && <div className="gh-skeleton gh-cover-loading" />}
       {url && <img
         src={url}
         alt={alt}

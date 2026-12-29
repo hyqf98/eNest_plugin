@@ -1,8 +1,7 @@
 /** 条目详情抽屉：字段展示 + 显示/复制密码（走 store.revealPassword）+ 编辑/删除。 */
-import { useEffect, useState } from 'react'
-import { Button } from '../ui/index.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { Button, MoreMenu } from '../ui/index.jsx'
 import * as store from '../js/store.js'
-import { Icon } from './icons.jsx'
 import { relTime } from './EntryList.jsx'
 
 const MASK = '••••••••'
@@ -19,33 +18,39 @@ function Field({ label, mono, children, actions }) {
   )
 }
 
-export function EntryDrawer({ entry, onClose, onEdit, onDelete, onCopy, toast }) {
+export function EntryDrawer({ entry, onClose, onEdit, onDelete, toast }) {
   const [secret, setSecret] = useState('')
   const [revealed, setRevealed] = useState(false)
   const [revealing, setRevealing] = useState(false)
+  const active = useRef(false)
+  const pending = useRef(false)
 
   useEffect(() => {
-    setSecret(''); setRevealed(false); setRevealing(false)
-  }, [entry?.id])
+    active.current = true
+    return () => { active.current = false }
+  }, [])
 
   if (!entry) return null
 
   const reveal = async () => {
     if (revealed) { setRevealed(false); setSecret(''); return }
+    if (pending.current) return
+    pending.current = true
     setRevealing(true)
     try {
       const { password } = await store.revealPassword(entry.id)
-      setSecret(password); setRevealed(true)
+      if (active.current) { setSecret(password); setRevealed(true) }
     } catch (error) {
       toast(error.message, 'error')
-    } finally { setRevealing(false) }
+    } finally { pending.current = false; if (active.current) setRevealing(false) }
   }
 
   const copySecret = async () => {
     try {
       const text = revealed ? secret : (await store.revealPassword(entry.id)).password
-      await api()?.clipboard?.writeText?.(text, { excludeFromHistory: true })
-      toast('密码已复制（不进剪贴板历史）', 'success')
+      if (!active.current) return
+      if (!await api()?.clipboard?.writeText?.(text, { excludeFromHistory: true })) throw new Error('复制失败，请重试。')
+      toast('密码已复制', 'success')
     } catch (error) { toast(error.message, 'error') }
   }
 
@@ -58,27 +63,33 @@ export function EntryDrawer({ entry, onClose, onEdit, onDelete, onCopy, toast })
             {entry.tags.map(name => <span className="pb-chip-xs" key={name}>{name}</span>)}
           </div>
         </div>
-        <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={onClose} aria-label="关闭详情" title="关闭">{Icon.close(14)}</button>
+        <Button size="sm" onClick={onClose}>关闭</Button>
       </header>
       <div className="pb-drawer-body">
         <Field label="站点" mono>{entry.site || '—'}</Field>
         <Field label="用户名" mono actions={
-          <button type="button" className="pk-iconbtn pk-iconbtn--sm" title="复制用户名" aria-label="复制用户名"
-            onClick={async () => { try { await api()?.clipboard?.writeText?.(entry.username); toast('用户名已复制', 'success') } catch (e) { toast(e.message, 'error') } }}>{Icon.copy()}</button>
+          <Button size="sm" aria-label="复制用户名" onClick={async () => {
+            try {
+              if (!await api()?.clipboard?.writeText?.(entry.username)) throw new Error('复制失败，请重试。')
+              toast('用户名已复制', 'success')
+            } catch (error) { toast(error.message, 'error') }
+          }}>复制</Button>
         }>{entry.username || '—'}</Field>
         <Field label="密码" mono actions={
           <>
-            <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={() => void reveal()} disabled={revealing}
-              title={revealed ? '隐藏' : '显示'} aria-label={revealed ? '隐藏密码' : '显示密码'}>{revealed ? Icon.eyeOff() : Icon.eye()}</button>
-            <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={() => void copySecret()} title="复制密码" aria-label="复制密码">{Icon.copy()}</button>
+            <Button size="sm" onClick={() => void reveal()} disabled={revealing}
+              aria-label={revealed ? '隐藏密码' : '显示密码'}>{revealed ? '隐藏' : '显示'}</Button>
+            <Button size="sm" onClick={() => void copySecret()} aria-label="复制密码">复制</Button>
           </>
         }>{revealed ? secret : MASK}</Field>
         <Field label="备注">{entry.notes || '—'}</Field>
         <Field label="更新时间">{relTime(entry.updatedAt)}</Field>
       </div>
       <footer className="pb-drawer-foot">
-        <Button onClick={() => onEdit(entry)}>{Icon.edit(13)} 编辑</Button>
-        <Button variant="danger" onClick={() => onDelete(entry)}>{Icon.trash(13)} 删除</Button>
+        <Button onClick={() => onEdit(entry)}>编辑</Button>
+        <MoreMenu label="更多" ariaLabel="条目操作" items={[
+          { key: 'delete', label: '删除', onSelect: () => onDelete(entry) },
+        ]} />
       </footer>
     </aside>
   )

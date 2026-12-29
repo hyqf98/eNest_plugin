@@ -12,6 +12,7 @@ import { renderMetrics } from './render-metrics.js'
 import { renderSftp } from './render-sftp.js'
 import { renderLeft } from './render-tree.js'
 import { startMetrics, stopMetrics } from './monitor.js'
+import { destination, serverHistory } from '../services/server-history.js'
 
 export function buildConnectPayload(profile, ephemeralPassword, jumpPassword, session = activeSession()) {
   const size = session?.term?.getSize?.() || { cols: 120, rows: 32 }
@@ -89,10 +90,14 @@ export async function connectProfile(profile, opts) {
   state.hostSshReady = api.hasHostSsh()
   const chosen = opts?.tabId ? sessions.get(opts.tabId) : null
   if (opts?.tabId && chosen?.profileId !== profile.id) return null
-  const s = chosen || ensureSession(profile.id, !!opts?.newSession, opts?.placement)
-  if (chosen && opts.activate !== false) setActiveTab(s.tabId)
+  const background = !!opts?.background
+  const s = chosen || ensureSession(profile.id, !!opts?.newSession, opts?.placement, background)
+  if (chosen && !background && opts.activate !== false) setActiveTab(s.tabId)
   if (s.sessionId && s.status === 'connected') {
-    if (activeSession() === s) termFocus()
+    if (!background && activeSession() === s) {
+      if (document.querySelector('.workspace.has-overview')) window.SshWorkbenchBridge?.navigate('terminal')
+      else termFocus()
+    }
     return s
   }
 
@@ -104,15 +109,32 @@ export async function connectProfile(profile, opts) {
   s.promptToken = crypto.randomUUID().replaceAll('-',''); payload.promptToken = s.promptToken; payload.attachTerminal = true
   s.status = 'connecting'
   s.error = ''
+  s.failedAt = 0
+  s.destination = destination(profile)
   renderSessionTabs()
-  mountActiveTerminal()
+  if (!background) mountActiveTerminal()
   renderTopStatus()
   window.dispatchEvent(new Event('ssh-workspace-change'))
+
+  function cancelConnection(message) {
+    s.status = 'disconnected'
+    s.sessionId = null
+    if (background && !chosen && !s.term && !s.pinned) {
+      sessions.delete(s.tabId)
+      persistWorkspace()
+    }
+    renderSessionTabs()
+    mountActiveTerminal()
+    window.dispatchEvent(new Event('ssh-workspace-change'))
+    toast(message, 'warn')
+    return s
+  }
 
   try {
     const hasCredentials = await completePayloadCredentials(payload)
     if (!ownsConnection()) return null
-    if (!hasCredentials) { s.status = 'disconnected'; renderSessionTabs(); mountActiveTerminal(); window.dispatchEvent(new Event('ssh-workspace-change')); toast('已取消连接', 'warn'); return s }
+    if (!hasCredentials) return cancelConnection('已取消连接')
+    if (destination(store.findProfile(profile.id)) !== s.destination) return cancelConnection('连接地址已更改，请重新连接')
     // 登录进度显示在会话标签，终端从服务端发来的第一行开始。
     const res = await api.sshConnect(payload)
     const sessionId = res && (res.sessionId || res.id || res.sessionID)
@@ -127,12 +149,19 @@ export async function connectProfile(profile, opts) {
       throw error
     }
     if (!ownsConnection() || s.sessionId !== sessionId) return null
+    const current = store.findProfile(profile.id)
+    // 连接中仍能从侧栏编辑或删除档案，旧目标不能挂到修改后的卡片上。
+    if (destination(current) !== s.destination) {
+      await api.sshDisconnect(sessionId).catch(() => {})
+      return ownsConnection() ? cancelConnection('连接地址已更改，请重新连接') : null
+    }
     s.outputDecoder = null
     s.status = 'connected'
     s.restored = false
     s.error = ''
-    profile.lastConnectedAt = Date.now()
-    store.upsertProfile({ ...profile })
+    const lastConnectedAt = Date.now()
+    void store.upsertProfile({ ...current, lastConnectedAt })
+    serverHistory.update(profile.id, { hour: previous => ({ count: (previous?.count || 0) + 1 }) }, lastConnectedAt)
     s.lastCommand = ''
     if (s.term) {
       const size = s.term.getSize()
@@ -140,17 +169,18 @@ export async function connectProfile(profile, opts) {
       // Allow layout to settle, but never take focus back from a control the user chose meanwhile.
       const focusBeforeConnect = document.activeElement
       setTimeout(() => {
-        if (ownsConnection() && state.activeSessionId === s.tabId && document.activeElement === focusBeforeConnect) termFocus()
+        if (!background && ownsConnection() && state.activeSessionId === s.tabId && document.activeElement === focusBeforeConnect) termFocus()
       }, 50)
     }
-    if (store.state.ui.monitorOn) void startMetrics(s)
-    window.dispatchEvent(new CustomEvent('ssh-workspace-change', { detail: { connected: state.activeSessionId === s.tabId, tabId: s.tabId } }))
+    if (!background && store.state.ui.monitorOn) void startMetrics(s)
+    window.dispatchEvent(new CustomEvent('ssh-workspace-change', { detail: { connected: !background && state.activeSessionId === s.tabId, tabId: s.tabId } }))
     toast('已连接', 'success')
     renderLeft()
     renderHintMeta()
   } catch (e) {
     if (!ownsConnection()) return null
     s.status = 'disconnected'
+    s.failedAt = Date.now()
     s.error = api.friendlyConnectError(e)
     window.dispatchEvent(new Event('ssh-workspace-change'))
     s.term?.writeln('\x1b[31m[SSH]\x1b[0m ' + s.error)
@@ -212,6 +242,7 @@ export async function disconnectSession(s, silent) {
   s.sessionId = null
   s.outputDecoder = null
   s.status = 'disconnected'
+  s.failedAt = 0
   renderSessionTabs()
   mountActiveTerminal()
   renderTopStatus()

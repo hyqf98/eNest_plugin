@@ -84,7 +84,7 @@ export interface AppSettings {
   autoCopy: boolean
   /** 文件名规则：origin 保留原名；timestamp 时间戳；hash 内容摘要 */
   naming: 'origin' | 'timestamp' | 'hash'
-  /** 删除相册记录时是否同时删除云端文件（每次删除仍会确认） */
+  /** 相册确认框是否预选删除云端文件 */
   deleteRemote: boolean
 }
 
@@ -101,6 +101,24 @@ export interface GalleryItem {
   createdAt: number
   /** 删除远端所需的元数据，由各适配器定义（hash / sha / bucket+key / 路径） */
   remote: Record<string, unknown>
+  /** 上传时的图床配置标识。缺失时只能移除本地记录。 */
+  uploadedWith?: string
+  /** 发起云端删除前持久化。中断、回执丢失或本地保存失败时，避免再次向云端提交。 */
+  remoteRemovalPending?: boolean
+  /** 仅在相册查询结果上附带，提交时由后端复核。 */
+  removal?: { revision: string; canDelete: boolean; sharedObject: boolean; bedName: string }
+}
+
+export interface RemovalTarget {
+  id: string
+  revision: string
+  remote: boolean
+}
+
+export interface RemovalResult {
+  removed: string[]
+  remote: string[]
+  failed: Array<{ id: string; error: string }>
 }
 
 export interface UploadInput {

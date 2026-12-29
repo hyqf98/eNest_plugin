@@ -1,73 +1,92 @@
-import { createReadStream, existsSync } from 'node:fs'
+import { createReadStream } from 'node:fs'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import { stat } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
 import { extname } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { request } from 'undici'
-import { getProxyDispatcher } from '@backend/net'
-import { onShutdown, requestHost } from '@backend/runtime'
+import { once } from 'node:events'
+import { pipeline } from 'node:stream/promises'
+import { openMediaStream, untilAborted } from '@backend/net'
+import { isClosing, onShutdown, requestHost } from '@backend/runtime'
 
-interface VideoSession {
+interface VideoSource {
   filePath?: string
   url?: string
   headers?: Record<string, string>
-  createdAt: number
 }
 
-const sessions = new Map<string, VideoSession>()
-let server: Server | null = null
-let origin = ''
-let endpointToken = ''
+interface MediaServer {
+  server: Server
+  origin: string
+  token: string
+}
 
-export async function createVideoSession(input: Omit<VideoSession, 'createdAt'>): Promise<{ url: string; token: string; poster?: string }> {
-  const base = await ensureMediaServer()
-  const token = randomBytes(18).toString('base64url')
-  sessions.set(token, { ...input, createdAt: Date.now() })
-  for (const [key, session] of sessions) {
-    if (Date.now() - session.createdAt > 60 * 60 * 1000) sessions.delete(key)
+const sessions = new Map<string, VideoSource & { createdAt: number; controller: AbortController }>()
+let proxy: { ready: Promise<MediaServer>; controller: AbortController } | undefined
+let stopping: Promise<void> | undefined
+
+export async function createVideoSession(input: VideoSource): Promise<{ url: string; token: string; poster?: string }> {
+  if (isClosing() || stopping) throw new Error('媒体代理正在关闭')
+  // 同时打开的预览共用一次监听和宿主授权，旧实例的回执不能生成新会话。
+  if (!proxy) {
+    const controller = new AbortController()
+    proxy = { controller, ready: startMediaServer(controller.signal) }
   }
-  return { url: `${base}/v/${token}`, token }
+  const current = proxy
+  const { origin } = await current.ready
+  current.controller.signal.throwIfAborted()
+  if (isClosing()) throw new Error('媒体代理正在关闭')
+  const createdAt = Date.now()
+  for (const [key, session] of sessions) {
+    if (createdAt - session.createdAt > 60 * 60 * 1000) releaseVideoSession(key)
+  }
+  const token = randomBytes(18).toString('base64url')
+  sessions.set(token, { ...input, createdAt, controller: new AbortController() })
+  return { url: origin + '/v/' + token, token }
 }
 
 export function releaseVideoSession(token: string): void {
+  const session = sessions.get(token)
   sessions.delete(token)
+  session?.controller.abort()
 }
 
-export async function stopMediaProxy(): Promise<void> {
-  if (endpointToken) {
-    await requestHost('endpoint.revoke', { token: endpointToken }, 5_000).catch(() => {})
-    endpointToken = ''
-  }
-  const current = server
-  server = null
-  origin = ''
-  sessions.clear()
-  if (current) await new Promise<void>(resolve => current.close(() => resolve()))
+export function stopMediaProxy(): Promise<void> {
+  if (stopping) return stopping
+  const current = proxy
+  if (!current) return Promise.resolve()
+  proxy = undefined
+  current.controller.abort()
+  for (const token of sessions.keys()) releaseVideoSession(token)
+  // 启动失败或中断由启动方回收；成功的监听由这里关闭。
+  stopping = current.ready.then(closeMediaServer, () => {}).finally(() => { stopping = undefined })
+  return stopping
 }
 
-async function ensureMediaServer(): Promise<string> {
-  if (server && origin) return origin
-  const next = createServer((req, res) => { void handleRequest(req, res) })
-  await new Promise<void>((resolve, reject) => {
-    next.once('error', reject)
-    next.listen(0, '127.0.0.1', () => { next.removeListener('error', reject); resolve() })
-  })
-  const port = (next.address() as AddressInfo).port
-  server = next
-  origin = `http://127.0.0.1:${port}`
-  endpointToken = `wallpaper-wall-media-${Date.now().toString(36)}`
+async function closeMediaServer({ server, token }: Pick<MediaServer, 'server' | 'token'>): Promise<void> {
+  const closed = new Promise<void>(resolve => server.close(() => resolve()))
+  server.closeAllConnections()
+  await Promise.all([closed, requestHost('endpoint.revoke', { token }, 5_000).catch(() => {})])
+}
+
+async function startMediaServer(signal: AbortSignal): Promise<MediaServer> {
+  const server = createServer((req, res) => { void handleRequest(req, res) })
+  const token = randomBytes(18).toString('hex')
   try {
-    await requestHost('endpoint.allow', { token: endpointToken, url: origin, kind: 'subFrame', pid: process.pid })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    signal.throwIfAborted()
+    const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+    await untilAborted(requestHost('endpoint.allow', { token, url: origin, kind: 'subFrame', pid: process.pid }), signal)
+    return { server, origin, token }
   } catch (error) {
-    await stopMediaProxy()
-    throw new Error(`媒体回环端点注册失败：${error instanceof Error ? error.message : String(error)}`)
+    await closeMediaServer({ server, token })
+    if (proxy?.controller.signal === signal) proxy = undefined
+    throw new Error('媒体回环端点注册失败：' + (error instanceof Error ? error.message : String(error)))
   }
-  return origin
 }
 
 async function handleRequest(req: import('node:http').IncomingMessage, res: ServerResponse): Promise<void> {
-  const url = new URL(req.url ?? '/', 'http://wallpaper-wall.local')
   if (req.method === 'OPTIONS') {
     res.writeHead(204, corsHeaders())
     res.end()
@@ -78,7 +97,7 @@ async function handleRequest(req: import('node:http').IncomingMessage, res: Serv
     res.end('method not allowed')
     return
   }
-  const match = /^\/v\/([A-Za-z0-9_-]+)$/.exec(url.pathname)
+  const match = /^\/v\/([A-Za-z0-9_-]+)$/.exec(req.url?.split('?', 1)[0] ?? '')
   if (!match) {
     res.writeHead(404, corsHeaders())
     res.end('not found')
@@ -90,29 +109,45 @@ async function handleRequest(req: import('node:http').IncomingMessage, res: Serv
     res.end('session expired')
     return
   }
-  const range = Array.isArray(req.headers.range) ? req.headers.range[0] : req.headers.range
+  // 浏览器拖动进度条只终止这次分段请求；关闭详情则终止该会话的全部读取。
+  const client = new AbortController()
+  const disconnected = () => client.abort()
+  res.once('close', disconnected)
+  const signal = AbortSignal.any([client.signal, session.controller.signal])
+  const range = req.headers.range
+  const headOnly = req.method === 'HEAD'
   try {
-    if (session.filePath) await serveFile(session.filePath, range, req.method === 'HEAD', res)
-    else if (session.url) await proxyRemote(session.url, session.headers, range, req.method === 'HEAD', res)
+    if (session.filePath) await serveFile(session.filePath, range, headOnly, res, signal)
+    else if (session.url) await proxyRemote(session.url, session.headers, range, headOnly, res, signal)
     else {
       res.writeHead(404, corsHeaders())
       res.end('no source')
     }
   } catch (error) {
-    if (!res.headersSent) res.writeHead(502, corsHeaders())
-    res.end(error instanceof Error ? error.message : 'media error')
+    if (res.destroyed) return
+    if (res.headersSent || signal.aborted) res.destroy()
+    else {
+      res.writeHead(502, corsHeaders())
+      res.end(error instanceof Error ? error.message : 'media error')
+    }
+  } finally {
+    res.off('close', disconnected)
   }
 }
 
-async function serveFile(filePath: string, range: string | undefined, headOnly: boolean, res: ServerResponse): Promise<void> {
-  if (!existsSync(filePath)) { res.writeHead(404, corsHeaders()); res.end('missing file'); return }
-  const info = await stat(filePath)
+async function serveFile(filePath: string, range: string | undefined, headOnly: boolean, res: ServerResponse, signal: AbortSignal): Promise<void> {
+  const info = await untilAborted(stat(filePath), signal).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  signal.throwIfAborted()
+  if (!info) { res.writeHead(404, corsHeaders()); res.end('missing file'); return }
   const contentType = mediaType(filePath)
   const parsed = parseRange(range, info.size)
   if (parsed === 'invalid') { res.writeHead(416, { ...corsHeaders(), 'content-range': `bytes */${info.size}` }); res.end(); return }
   const start = parsed ? parsed.start : 0
   const end = parsed ? parsed.end : Math.max(0, info.size - 1)
-  const length = end - start + 1
+  const length = parsed ? end - start + 1 : info.size
   const headers: Record<string, string | number> = {
     ...corsHeaders(),
     'content-type': contentType,
@@ -122,21 +157,20 @@ async function serveFile(filePath: string, range: string | undefined, headOnly: 
   }
   if (parsed) headers['content-range'] = `bytes ${start}-${end}/${info.size}`
   res.writeHead(parsed ? 206 : 200, headers)
-  if (headOnly) { res.end(); return }
-  const stream = createReadStream(filePath, { start, end })
-  stream.on('error', () => res.destroy())
-  stream.pipe(res)
+  if (headOnly || !length) { res.end(); return }
+  await pipeline(createReadStream(filePath, { start, end }), res, { signal })
 }
 
-async function proxyRemote(target: string, headers: Record<string, string> | undefined, range: string | undefined, headOnly: boolean, res: ServerResponse): Promise<void> {
-  const response = await request(target, {
+async function proxyRemote(target: string, headers: Record<string, string> | undefined, range: string | undefined, headOnly: boolean, res: ServerResponse, signal: AbortSignal): Promise<void> {
+  const { response, signal: streamSignal } = await openMediaStream(target, {
     method: headOnly ? 'HEAD' : 'GET',
     headers: { ...headers, ...(range ? { range } : {}) },
-    dispatcher: getProxyDispatcher(),
-    signal: AbortSignal.timeout(120_000),
+    signal,
+    timeoutMs: 120_000,
   })
   if (response.statusCode < 200 || response.statusCode >= 400 && response.statusCode !== 416) {
-    await response.body.dump().catch(() => {})
+    await response.body.dump({ limit: 64 * 1024, signal: streamSignal }).catch(() => {})
+    signal.throwIfAborted()
     res.writeHead(response.statusCode || 502, corsHeaders())
     res.end('upstream error')
     return
@@ -148,15 +182,12 @@ async function proxyRemote(target: string, headers: Record<string, string> | und
   }
   if (!out['accept-ranges']) out['accept-ranges'] = 'bytes'
   res.writeHead(response.statusCode, out)
-  if (headOnly) { await response.body.dump().catch(() => {}); res.end(); return }
-  try {
-    for await (const chunk of response.body) {
-      if (!res.write(chunk)) await new Promise<void>(resolve => res.once('drain', resolve))
-    }
+  if (headOnly) {
+    await response.body.dump({ limit: 64 * 1024, signal: streamSignal })
     res.end()
-  } catch {
-    res.destroy()
+    return
   }
+  await pipeline(response.body, res, { signal: streamSignal })
 }
 
 function parseRange(value: string | undefined, size: number): { start: number; end: number } | 'invalid' | null {

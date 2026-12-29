@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 /**
  * connection-form.js — 新建/编辑连接对话框：驱动字段按描述符动态渲染、SQLite 文件句柄、高级选项 KV 行、凭据写入宿主密钥库、保存前关闭该连接的控制台。
  * 跨文件的 UI 回调经 rt.ui 注入（由 app/boot.js 启动时填充）。
@@ -20,7 +21,7 @@ export function mountConnectionForm(host, existing, seed, { embedded = false, on
   const proxy = { close: () => current ? current.close() : onClose?.(), beforeClose: () => current?.beforeClose(), dispose: () => current?.dispose(), root: host }
   const driver = existing?.driver || seed?.driver || dialects[0]?.id
   if (!driverDescriptor(driver)) {
-    host.innerHTML = '<div class="db-task-empty"><strong>所需数据库驱动尚未启用</strong><p>请先在驱动市场安装、启用并授权驱动，再返回连接配置。</p><button type="button" class="btn primary" data-open-market>打开驱动市场</button><button type="button" class="btn" data-close-task>返回</button></div>'
+    host.innerHTML = '<div class="db-task-empty pk-empty-state"><strong>所需数据库驱动尚未启用</strong><p>请先在驱动市场安装、启用并授权驱动，再返回连接配置。</p><button type="button" class="btn primary" data-open-market>打开驱动市场</button><button type="button" class="btn" data-close-task>返回</button></div>'
     host.querySelector('[data-open-market]').onclick = () => void rt.ui.offerDriverMarket(driver, async () => {
       if (!(driver ? driverDescriptor(driver) : state.runtime.dialects.length)) return
       if (!existing || getConnection(existing.id) === existing) current = mountInto(host, existing, seed, { embedded, onClose, onSaved })
@@ -89,7 +90,8 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
   const hint = footer.querySelector('[data-el=form-hint]')
   const setHint = (kind, message = '') => {
     hint.dataset.state = kind
-    hint.textContent = message
+    if (kind === 'busy') showLoading(hint, message)
+    else hint.textContent = message
     hint.title = message
   }
   const fail = message => setHint('error', message)

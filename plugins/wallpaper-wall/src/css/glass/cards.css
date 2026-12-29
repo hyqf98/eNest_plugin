@@ -69,20 +69,19 @@
   transition: transform 420ms cubic-bezier(.2, .7, .3, 1);
 }
 .wh-card:hover .wh-card-media img { transform: scale(1.02); }
+/* 已有目录信息时直接铺出每张图的主色，避免同时播放整屏占位动画。 */
 .wh-card-placeholder {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--text-3);
-  background: linear-gradient(135deg, var(--glass-surface-2), var(--pk-glass-panel));
+  color: #fff;
+  background: linear-gradient(145deg, #1320331a, #13203385);
 }
-.wh-card-placeholder svg { width: 24px; height: 24px; opacity: 0.7; }
-.wh-card-placeholder.wh-loading { animation: wh-pulse 1.2s ease-in-out infinite; }
+.wh-card-placeholder svg { width: 24px; height: 24px; opacity: 0.8; }
 
 /* ── 卡内文字：压在底部渐变上 ──────────────────────────────── */
-/* 虚拟列表按 16:10 加 66px 文字区估高。文字区改为绝对定位后，图片会向上填满
-   多出来的高度，行高不变，不需要改 WallpaperGrid 的估算。 */
+/* 文字覆盖在 16:10 的图片上，不额外占用虚拟列表行高。 */
 .wh-card-body {
   position: absolute;
   inset-inline: 0;
@@ -163,12 +162,18 @@
 .wh-card-actions {
   right: var(--glass-space-2);
   top: var(--glass-space-2);
+  max-width: calc(100% - 16px);
+  flex-wrap: wrap;
+  justify-content: end;
+  pointer-events: none;
   gap: var(--glass-space-1);
   opacity: 0;
   transform: translateY(-4px);
   transition: opacity 160ms ease, transform 160ms ease;
 }
-.wh-card:hover .wh-card-actions, .wh-card:focus-within .wh-card-actions { opacity: 1; transform: none; }
+.wh-card:hover .wh-card-actions, .wh-card:focus-within .wh-card-actions { opacity: 1; transform: none; pointer-events: auto; }
+.wh-card:is(:hover, :focus-within) .wh-card-badges { visibility: hidden; }
+@media (hover: none) { .wh-card-actions { opacity: 1; transform: none; pointer-events: auto; } .wh-card-badges { visibility: hidden; } }
 .wh-card-actions .pk-btn {
   min-height: 26px;
   padding: 2px var(--glass-space-2);
@@ -181,16 +186,14 @@
 .wh-card-actions .pk-btn:hover:not(:disabled) { border-color: color-mix(in srgb, #ffffff 56%, transparent); }
 .wh-card-actions .pk-btn-primary { background: var(--accent); color: var(--accent-contrast); border-color: color-mix(in srgb, var(--accent) 70%, #ffffff 30%); }
 
-/* ── 骨架与错误条 ─────────────────────────────────────────── */
-.wh-skeleton-grid { gap: var(--glass-space-3); }
-.wh-skeleton-card {
-  aspect-ratio: 16 / 12;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-md);
-  background: linear-gradient(100deg, var(--glass-surface-2) 20%, var(--pk-glass-panel) 40%, var(--glass-surface-2) 60%);
-  background-size: 200% 100%;
-  animation: wh-shimmer 1.3s linear infinite;
-}
+/* 错误和加载直接使用导航及筛选下方的整个可见区域。 */
+.wh-main .wh-grid-scroll:has(> :is(.pk-empty-state, .pk-loading-state)) { padding: 0; }
+.wh-source-error > svg { color: var(--text-3); }
+.wh-source-error .pk-empty-title { font-size: var(--glass-text-md); }
+.wh-source-error .pk-empty-hint { max-inline-size: 48ch; }
+.wh-source-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+.wh-source-actions .pk-btn { max-width: 100%; }
+.wh-source-actions .pk-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wh-grid-tail {
   min-height: 48px;
   display: flex;
@@ -200,18 +203,14 @@
   color: var(--text-3);
   font-size: var(--glass-text-sm);
 }
-.wh-grid-error { color: var(--danger); }
 
 .wh-error {
   display: flex;
   align-items: center;
   gap: var(--glass-space-2);
   margin: var(--glass-space-2) 0;
-  padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid color-mix(in srgb, var(--danger) 32%, var(--glass-border));
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--danger) 8%, var(--glass-surface-1));
-  color: var(--danger);
+  color: var(--text-2);
   font-size: var(--glass-text-sm);
 }
+.wh-error > svg { flex: none; color: var(--danger); }
 .wh-error span { flex: 1; min-width: 0; }

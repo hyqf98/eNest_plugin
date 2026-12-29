@@ -207,7 +207,7 @@ export function perfPanelMarkup({ connectionName, sections = [], auto, canConnec
       <button type="button" data-perf-mode="trend" aria-pressed="${chart === 'trend'}">采样趋势</button>
       <button type="button" data-perf-mode="peak" aria-pressed="${chart === 'peak'}">当前值 / 峰值</button>
     </div>`}
-    ${idle ? perfEmptyMarkup({ state: 'idle', canConnect }) : `<div class="perf-sections">${sections.map(sectionMarkup).join('')}</div>`}
+    ${idle || loading ? perfEmptyMarkup({ state: idle ? 'idle' : 'loading', canConnect }) : `<div class="perf-sections">${sections.map(sectionMarkup).join('')}</div>`}
   </div>`
 }
 
@@ -244,16 +244,16 @@ export function bindRangeCursor(host) {
 
 /** 空态：图标、标题、说明、动作全部居中堆叠 */
 export function perfEmptyMarkup({ state: stateText, reason, canConnect }) {
+  if (stateText === 'loading') return '<div class="pk-loading-state" role="status">正在读取指标…</div>'
   const map = {
     'permission-denied': ['key', '权限不足', reason || '当前账号没有读取服务器指标的权限。'],
     unsupported: ['layers', '驱动不支持', reason || '当前数据库驱动没有提供这一类指标。'],
     'not-configured': ['settings', '指标不可用', reason || '数据库没有开启这项监控，或控制台正忙。'],
     error: ['trigger', '读取失败', reason || '无法读取这一类指标，稍后重试。'],
-    loading: ['connection', '正在读取指标…', '连接后每 5 秒采样一次。'],
     idle: ['connection', '尚未连接数据库', '连接后这里会每 5 秒采样一次，画出连接池、会话和查询的走势。'],
   }
   const [icon, title, desc] = map[stateText] || map.idle
-  return `<div class="perf-empty"${stateText === 'loading' ? ' data-loading' : ''}>
+  return `<div class="perf-empty">
     <span class="perf-empty-icon">${svg(icon)}</span>
     <strong>${esc(title)}</strong>
     <p>${esc(desc)}</p>

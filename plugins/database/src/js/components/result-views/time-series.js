@@ -156,11 +156,11 @@ export class TimeSeriesResultView {
     this.renderHeader()
     const body = this.host.querySelector('[data-rv-body]')
     if (!this.grid.rows.length) {
-      body.innerHTML = `<div class="rv-empty-state" role="status"><span class="rv-empty-icon">${svgIcon('running', { size: 20 })}</span><strong>没有时序数据</strong><span>当前查询结果为空。</span></div>`
+      body.innerHTML = `<div class="pk-empty-state is-compact" role="status"><span class="pk-empty-icon">${svgIcon('running', { size: 20 })}</span><strong>没有时序数据</strong><span>当前查询结果为空。</span></div>`
       return
     }
     if (!this.points.length) {
-      body.innerHTML = `<div class="rv-empty-state" role="status"><span class="rv-empty-icon">${svgIcon('filter', { size: 20 })}</span><strong>当前时间范围内没有数据</strong><span>可以扩大范围，或切回原始表格查看全部行。</span>${this.state.range !== 'all' ? '<button type="button" class="btn primary sm" data-rv-reset-range>查看全部数据</button>' : ''}</div>`
+      body.innerHTML = `<div class="pk-empty-state is-compact" role="status"><span class="pk-empty-icon">${svgIcon('filter', { size: 20 })}</span><strong>当前时间范围内没有数据</strong><span>可以扩大范围，或切回原始表格查看全部行。</span>${this.state.range !== 'all' ? '<button type="button" class="btn primary sm" data-rv-reset-range>查看全部数据</button>' : ''}</div>`
       return
     }
     if (this.state.mode === 'table') {
@@ -268,7 +268,7 @@ export class TimeSeriesResultView {
     } catch {
       if (token === this.chartToken) {
         this.disposeChart()
-        if (host.isConnected) host.innerHTML = '<div class="rv-empty-inline">图表暂时无法显示，可切换到表格查看数据。</div>'
+        if (host.isConnected) host.innerHTML = '<div class="pk-empty-state is-compact"><span>图表暂时无法显示，可切换到表格查看数据。</span></div>'
       }
     }
   }

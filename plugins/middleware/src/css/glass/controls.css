@@ -9,7 +9,6 @@
 :root:not([data-paper]) :is(#app, .wb-dialog) .btn:is(.primary, .accent):hover:not(:disabled) {
   background: color-mix(in srgb, var(--mw-accent) 90%, black);
 }
-#workspace-empty .mw-start-heading .btn { min-height: var(--mw-control); }
 .seg {
   padding: 2px;
   border-radius: var(--mw-radius-sm);

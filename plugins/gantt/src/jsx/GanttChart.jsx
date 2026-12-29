@@ -5,6 +5,7 @@
  * 拖拽期间把预览写进 ref（finishDrag 唯一数据源）与 state（仅驱动渲染）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   flattenTasks, summarize, dependencyViolations, wouldCycle, taskStatus, leafMap,
   addDays, diffDays, fmtDate, parseDate, toDateStr, PALETTE_SIZE
@@ -75,6 +76,7 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
 
   /* ---------- 任务搜索过滤（命中子任务时保留其祖先链；命中父任务时保留其后代） ---------- */
   const [query, setQuery] = useState('')
+  useEffect(() => { setQuery('') }, [plan.id])
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q && !statusFilter) return allRows
@@ -325,10 +327,7 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
         const task = plan.tasks.find(t => t.id === selectedId)
         if (!task) return
         e.preventDefault()
-        if (window.confirm(`删除任务「${task.name}」？`)) {
-          api.deleteTask(plan.id, task.id)
-          setSelectedId(null)
-        }
+        if (api.confirmDeleteTask(plan.id, task.id)) setSelectedId(null)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -425,7 +424,7 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
         })
       } else if (key.startsWith('p')) api.patchTask(plan.id, task.id, { progress: Number(key.slice(1)) })
       else if (key === 'delete') {
-        if (window.confirm(`删除任务「${task.name}」？`)) api.deleteTask(plan.id, task.id)
+        if (api.confirmDeleteTask(plan.id, task.id) && selectedId === task.id) setSelectedId(null)
       } else if (key === 'clearDeps') api.patchTask(plan.id, task.id, { deps: [] })
       else if (key === 'outdent') api.moveTaskLevel(plan.id, task.id, -1)
       else if (key === 'indent') api.moveTaskLevel(plan.id, task.id, 1)
@@ -553,12 +552,6 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
                         onClick={() => setQuery('')}>×</button>
                     )}
                   </div>
-                  <div className="gt-zoom-group">
-                    <button className="gt-zoom-btn" title="适应宽度（显示全部）" onClick={fitToView}>⤢</button>
-                    <button className="gt-zoom-btn" title="回到今天" onClick={scrollToToday}>◎</button>
-                    <button className="gt-zoom-btn" title="缩小列宽" onClick={() => zoomBy(-4)}>−</button>
-                    <button className="gt-zoom-btn" title="放大列宽" onClick={() => zoomBy(4)}>+</button>
-                  </div>
                 </div>
                 <div className="g-head-cells" style={{ width: timelineWidth }}>
                   <div className="g-month-row">
@@ -566,7 +559,7 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
                       <div key={band.key}
                         className={`g-month-band${band.current ? ' is-current' : ''}`}
                         style={{ left: band.left, width: band.width }}>
-                        <span>{band.label}</span>
+                        <span title={band.label}>{band.label}</span>
                       </div>
                     ))}
                   </div>
@@ -715,14 +708,20 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
             </div>
             {rows.length === 0 && (
               <div className="g-no-match pk-empty-state" role="status">
-                {query ? '没有匹配「' + query + '」的任务' : '当前状态下没有任务'}
+                <span>{query ? '没有匹配「' + query + '」的任务' : '当前状态下没有任务'}</span>
               </div>
             )}
           </div>
 
           {/* 概览缩略带：全计划压成一条，点击/拖动定位 + 视口指示 */}
-          <div className={`g-minimap${mmVisible ? '' : ' is-hidden'}`} style={{ '--gt-left-col': `${leftCol}px` }}>
-            <div className="g-minimap-track" style={{ left: leftCol + 12, width: mmLaneWidth }}
+          <div className="g-minimap" style={{ '--gt-left-col': `${leftCol}px` }}>
+            <div className="gt-zoom-group" role="group" aria-label="时间轴定位和缩放">
+              <button type="button" className="gt-zoom-btn" title="适应宽度（显示全部）" aria-label="适应宽度" onClick={fitToView} dangerouslySetInnerHTML={{ __html: pkIcon('expand', 15) }} />
+              <button type="button" className="gt-zoom-btn" title="回到今天" aria-label="回到今天" onClick={scrollToToday} dangerouslySetInnerHTML={{ __html: pkIcon('calendar', 15) }} />
+              <button type="button" className="gt-zoom-btn" title="缩小列宽" aria-label="缩小列宽" onClick={() => zoomBy(-4)} dangerouslySetInnerHTML={{ __html: pkIcon('minus', 15) }} />
+              <button type="button" className="gt-zoom-btn" title="放大列宽" aria-label="放大列宽" onClick={() => zoomBy(4)} dangerouslySetInnerHTML={{ __html: pkIcon('plus', 15) }} />
+            </div>
+            <div className="g-minimap-track" hidden={!mmVisible} style={{ left: leftCol + 12, width: mmLaneWidth }}
               onPointerDown={(e) => jumpMinimap(e)}>
               {rows.map((row, i) => {
                 const sum = summaries.get(row.task.id)
@@ -786,7 +785,7 @@ function bandsFor(columns, granularity, frame, dayWidth) {
         key,
         label: granularity === 'month'
           ? `${d.getFullYear()}年`
-          : (d.getMonth() === 0 ? `${d.getFullYear()}年1月` : `${d.getMonth() + 1}月`),
+          : `${d.getFullYear()}年${d.getMonth() + 1}月`,
         left: (col.index - frame.minIndex) * dayWidth,
         width: 0,
         current: granularity === 'month'

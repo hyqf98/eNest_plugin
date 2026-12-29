@@ -8,6 +8,15 @@ import { svgFilled } from '../icons.js'
 
 export { escapeHtml, el }
 
+/** 刷新期间复用同一条进度轨道，待数据返回后由页面移除或隐藏。 */
+export function loadingBar(label) {
+  return el('div', { class: 'enest-progress', role: 'progressbar', 'aria-label': label, 'data-indeterminate': 'true' })
+}
+
+export function runner() {
+  return el('span', { class: 'enest-runner', 'aria-hidden': 'true' })
+}
+
 let fieldSequence = 0
 export function fieldRow(label, control) {
   const id = control.id || `mw-form-field-${++fieldSequence}`
@@ -43,13 +52,10 @@ export function overviewNotes(overview) {
   ])
 }
 
-/**
- * 空态卡：图标块（可选）+ 标题 + 说明 + 按钮，垂直堆叠并整体居中。
- * icon 传实心图标名（见 icons.js 的 ICON_FILLED）；不传则不出图标块。
- */
+/** 有业务图标时替代默认空态图标，标题、提示和操作沿中线排列。 */
 export function emptyState(title, { hint, action, icon, ...attrs } = {}) {
   return el('div', { class: 'pk-empty-state', role: action ? undefined : 'status', ...attrs }, [
-    icon ? el('div', { class: 'mw-empty-icon', 'aria-hidden': 'true', html: svgFilled(icon) }) : null,
+    icon ? el('div', { class: 'mw-empty-icon pk-empty-icon', 'aria-hidden': 'true', html: svgFilled(icon) }) : null,
     el('p', { class: 'pk-empty-title' }, title),
     hint ? el('p', { class: 'pk-empty-hint' }, hint) : null,
     action

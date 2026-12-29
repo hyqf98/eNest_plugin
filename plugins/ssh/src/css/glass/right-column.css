@@ -26,11 +26,7 @@
   flex: 1 1 0;
   max-height: none;
 }
-.app[data-workbench] .wb-right :is(.wb-inline-error, .wb-empty) {
-  padding: 16px 14px;
-  color: var(--text-2);
-}
-.app[data-workbench] .wb-right .wb-inline-error { color: var(--danger); }
+.app[data-workbench] .wb-right .wb-inline-error { padding: 16px 14px; color: var(--danger); }
 .app[data-workbench] .wb-right-resize { width: var(--wb-frame-gap, 6px); }
 .app[data-workbench] .wb-right .wb-resource-strip {
   grid-auto-rows: auto;

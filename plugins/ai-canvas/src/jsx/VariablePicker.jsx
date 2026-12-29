@@ -67,7 +67,7 @@ export function VariablePicker({ anchor, groups, emptyHint = '没有可引用的
       <input ref={searchRef} className="ac-picker-search" aria-label="搜索变量" placeholder="搜索变量…（↑↓ 选择）" value={query}
         onChange={e => setQuery(e.target.value)} onKeyDown={onKeyDown} />
       <div ref={listRef} className="ac-varpicker-list" onKeyDown={onKeyDown}>
-        {filtered.length === 0 && <div className="ac-picker-empty">{emptyHint}</div>}
+        {filtered.length === 0 && <div className="pk-empty-state is-compact"><span>{emptyHint}</span></div>}
         {filtered.map(group => (
           <div key={group.nodeId} className="ac-picker-group">
             <div className="ac-picker-group-title">

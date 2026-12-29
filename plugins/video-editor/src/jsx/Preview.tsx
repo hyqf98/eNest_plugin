@@ -93,7 +93,7 @@ export function Preview(props: PreviewProps) {
       <div className="ve-screen" data-gap={inVideoGap || undefined}>
         <video ref={videoRef} className="ve-screen-video" src={videoUrl} muted playsInline preload="auto" />
         {hasAudio && <video ref={audioRef} className="ve-screen-audio" src={videoUrl} playsInline preload="auto" />}
-        {!ready && <div className="ve-screen-note">正在读取画面…</div>}
+        {!ready && <div className="pk-loading-state is-overlay" role="status">正在读取画面…</div>}
         {inVideoGap && ready && <div className="ve-screen-note">这里没有画面</div>}
       </div>
       <div className="ve-transport" role="group" aria-label="播放控制">

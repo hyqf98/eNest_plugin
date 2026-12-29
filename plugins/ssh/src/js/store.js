@@ -3,6 +3,7 @@
  * 键：ssh.profiles | ssh.groups | ssh.history | ssh.snippets | ssh.ui
  */
 import { sshLaunchIndex } from './launch-index.js'
+import { destination, serverHistory } from './services/server-history.js'
 import { normalizePanes, paneIds } from '@enest/plugin-kit/split-panes'
 
 ;(function (global) {
@@ -129,6 +130,7 @@ import { normalizePanes, paneIds } from '@enest/plugin-kit/split-panes'
   }
 
   async function loadAll() {
+    profilesLoaded = false
     const api = global.SshApi
     const [profiles, groups, history, snippets, ui] = await Promise.all([
       sshLaunchIndex.readRecords(),
@@ -137,7 +139,8 @@ import { normalizePanes, paneIds } from '@enest/plugin-kit/split-panes'
       api.storageGet(KEYS.snippets, []),
       api.storageGet(KEYS.ui, null),
     ])
-    state.profiles = Array.isArray(profiles) ? profiles.map(sanitizeProfile) : []
+    if (!Array.isArray(profiles)) throw new Error('已保存连接格式异常，请重新加载')
+    state.profiles = profiles.map(sanitizeProfile)
     profilesLoaded = true
     state.groups = Array.isArray(groups) ? groups : []
     state.history = Array.isArray(history) ? history : []
@@ -303,16 +306,41 @@ import { normalizePanes, paneIds } from '@enest/plugin-kit/split-panes'
       .replace(/\b[A-Za-z0-9_-]{20,}\b/g, (m) => (/^[A-Za-z0-9_-]+$/.test(m) && m.length >= 28 ? '***' : m))
   }
 
+  // 连接树和标签通过档案标识找到主机。已有会话时，同一标识不可指向另一台主机。
+  function profileEditIssue(profile) {
+    const sessions = global.SshWorkbenchBridge?.sessions
+    if (!sessions || !profile.id) return ''
+    for (const session of sessions.values()) {
+      if (session.profileId !== profile.id || (session.status !== 'connecting' && session.status !== 'connected')) continue
+      const target = session.destination || destination(findProfile(profile.id))
+      if (target !== destination(profile)) return '此连接正在使用。请先断开它的全部会话再修改主机、端口、用户名或连接路径，也可以新建连接。'
+    }
+    return ''
+  }
+
+  function retainServerHistory(excludeId) {
+    if (!profilesLoaded) return
+    serverHistory.retain(state.profiles.filter(item => item.id !== excludeId).map(item => item.id))
+  }
+
   async function upsertProfile(profile) {
     profile = sanitizeProfile(profile)
+    const issue = profileEditIssue(profile)
+    if (issue) {
+      global.SshApi.toast(issue, 'warn')
+      return false
+    }
     const before = state.profiles
     const next = [...before]
     const idx = state.profiles.findIndex((p) => p.id === profile.id)
+    const changedTarget = idx >= 0 && destination(before[idx]) !== destination(profile)
+    if (changedTarget) delete profile.lastConnectedAt
     if (idx >= 0) next[idx] = profile
     else next.push(profile)
     state.profiles = next
     const saved = await queueSave('profiles', true)
     if (!saved && state.profiles === next) state.profiles = before
+    if (saved && changedTarget) retainServerHistory(profile.id)
     return saved
   }
 
@@ -390,6 +418,8 @@ import { normalizePanes, paneIds } from '@enest/plugin-kit/split-panes'
     sortProfiles,
     pushHistory,
     maskCommand,
+    profileEditIssue,
+    retainServerHistory,
     upsertProfile,
     removeProfile,
     upsertGroup,

@@ -86,7 +86,7 @@ function ProviderSection({ kind, providers, onChange }) {
   return <div className="ac-set-section">
     <p className="ac-set-desc">{meta.desc}</p>
     <div className="ac-provider-list">
-      {list.length === 0 && <div className="ac-provider-empty">还没有供应商，先在下方添加一个。</div>}
+      {list.length === 0 && <div className="pk-empty-state is-compact"><span>暂无供应商</span></div>}
       {list.map(p => (
         <div key={p.id} className="ac-provider-row">
           <div className="ac-provider-main">
@@ -98,7 +98,7 @@ function ProviderSection({ kind, providers, onChange }) {
             <div className="ac-provider-sub" title={p.baseUrl}>{p.baseUrl} · {p.model}{p.secretRef ? ' · 密钥已保管' : ' · 未配密钥'}</div>
           </div>
           <div className="ac-provider-actions">
-            <Button size="sm" variant="ghost" disabled={testing === p.id} onClick={() => test(p)}>{testing === p.id ? '测试中…' : '测试'}</Button>
+            <Button size="sm" variant="ghost" disabled={testing === p.id} onClick={() => test(p)}>{testing === p.id ? <><span className="enest-runner" aria-hidden="true" />测试中…</> : '测试'}</Button>
             {!p.isDefault && <Button size="sm" variant="ghost" onClick={async () => { await upsertProvider({ ...p, isDefault: true }); onChange() }}>设为默认</Button>}
             <Button size="sm" variant="ghost" onClick={() => setDraft({ id: p.id, name: p.name, baseUrl: p.baseUrl, model: p.model, isDefault: p.isDefault })}>编辑</Button>
             <Button size="sm" variant="danger" onClick={async () => { await removeProvider(p.id); onChange() }}>删除</Button>
@@ -164,8 +164,17 @@ function StorageSection({ onChanged }) {
   const [usage, setUsage] = useState(null)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
-  async function refresh() { setUsage(await storageUsage()) }
-  useEffect(() => { refresh() }, [])
+  const [failed, setFailed] = useState(false)
+  async function refresh() {
+    setFailed(false)
+    try {
+      setUsage(await storageUsage())
+    } catch {
+      setUsage(null)
+      setFailed(true)
+    }
+  }
+  useEffect(() => { void refresh() }, [])
   async function clearAll() {
     setBusy(true)
     try {
@@ -173,15 +182,28 @@ function StorageSection({ onChanged }) {
       await refresh(); onChanged?.()
     } finally { setBusy(false); setConfirming(false) }
   }
+  if (failed) {
+    return <div className="ac-storage-row">
+      <span role="alert">无法统计图片素材，请重试。</span>
+      <Button size="sm" variant="ghost" onClick={refresh}>重试</Button>
+    </div>
+  }
+  if (!usage) return <div className="pk-loading-state is-compact" role="status">正在统计图片素材…</div>
+  if (usage.count === 0) {
+    return <div className="pk-empty-state is-compact" role="status">
+      <strong className="pk-empty-title">暂无图片素材</strong>
+      <span>已用 {formatBytes(usage.bytes)} / 1 GB</span>
+    </div>
+  }
   return <div className="ac-set-section">
     <div className="ac-storage-row">
-      <span>{usage ? `${usage.count} 张 · ${formatBytes(usage.bytes)} / 1 GB` : '统计中…'}</span>
+      <span>{usage.count} 张 · {formatBytes(usage.bytes)} / 1 GB</span>
       {confirming
         ? <span className="ac-storage-confirm">
             <Button size="sm" variant="danger" disabled={busy} onClick={clearAll}>确认清空</Button>
             <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>取消</Button>
           </span>
-        : <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} disabled={!usage?.count}>清空全部</Button>}
+        : <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>清空全部</Button>}
     </div>
   </div>
 }

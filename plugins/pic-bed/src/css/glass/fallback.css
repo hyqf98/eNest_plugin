@@ -3,19 +3,13 @@
  * 由 glass.css 聚合，级联顺序不可调换。
  */
 
-/* 窄窗保留导航文字，状态收为指示灯。 */
-@media (max-width: 760px) {
-  html[data-pk-glass] #root .pb-rail-status { width: 34px; min-width: 34px; min-height: 34px; justify-content: center; padding: 0; border-radius: var(--glass-radius-xs); }
-  html[data-pk-glass] #root .pb-rail-status .pb-rail-label { display: none; }
-  html[data-pk-glass] #root .pb-rail-status .pb-dot { width: 8px; height: 8px; }
-
+@media (max-width: 830px) {
   html[data-pk-glass] :is(.pb-gallery, .pb-upload, .pb-settings) { padding: var(--glass-space-3); }
-  html[data-pk-glass] #root .pb-upload { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(144px, 1fr); overflow: auto; }
-  html[data-pk-glass] #root .pb-dropzone { padding: var(--glass-space-5) var(--glass-space-3); }
+  html[data-pk-glass] #root .pb-upload { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(72px, 0.75fr) minmax(0, 1fr) auto; overflow: hidden; gap: 8px; }
+  html[data-pk-glass] #root .pb-dropzone { padding: 8px; }
+  html[data-pk-glass] #root .pb-dropzone .pb-dropzone-icon { display: none; }
   html[data-pk-glass] #root .pb-dropzone-title { font-size: var(--glass-text-md); }
-  html[data-pk-glass] #root .pb-dropzone-icon { width: 48px; height: 48px; margin-bottom: var(--glass-space-3); }
-  html[data-pk-glass] #root .pb-settings-2col,
-  html[data-pk-glass] #root .pb-service { grid-template-columns: minmax(0, 1fr); }
+  html[data-pk-glass] #root .pb-dropzone-icon { margin: -12px 0 8px; transform: scale(.74); }
 }
 
 @media (max-width: 520px) {
@@ -31,12 +25,24 @@
   html[data-pk-glass] #root .pb-lightbox-bar { gap: 4px; padding: 6px; }
 }
 @media (max-height: 460px) {
-  html[data-pk-glass] #root .pb-dropzone { padding: 12px; min-height: 150px; }
-  html[data-pk-glass] #root .pb-dropzone-icon { display: none; }
+  html[data-pk-glass] #root .pb-dropzone { padding: 8px; min-height: 0; }
+  html[data-pk-glass] #root .pb-dropzone .pb-dropzone-icon { display: none; }
+  html[data-pk-glass] #root .pb-upload-setup .pb-dropzone-icon { transform: scale(.68); margin: -12px 0 0; }
   html[data-pk-glass] #root .pb-dropzone-body { margin-bottom: 10px; }
   #root .pb-gallery { overflow-y: auto; }
-  #root .pb-gallery-body { min-height: 144px; }
+  #root .pb-gallery-body:not(:has(> .pk-loading-state)) { min-height: 144px; }
   #root .pb-confirmbar { flex-wrap: wrap; }
+}
+
+/* 上传区和记录上下排列时，给最小窗口中的首条记录或空提示留出位置。 */
+@media (max-width: 760px) and (max-height: 380px) {
+  html[data-pk-glass] #root .pb-upload {
+    grid-template-rows: auto 44px minmax(0, 1fr) auto;
+    gap: var(--glass-space-2);
+    padding-block: var(--glass-space-2);
+  }
+  html[data-pk-glass] #root .pb-dropzone { min-height: 0; padding-block: var(--glass-space-2); }
+  html[data-pk-glass] #root .pb-queue { padding: 0; }
 }
 
 /* ── 降级 ─────────────────────────────────────────────────── */
@@ -46,7 +52,7 @@
 }
 html[data-anim="low"] #root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 @media (forced-colors: active) {
-  .pb-rail-item.is-active, .pb-chip[aria-pressed="true"], .pb-kind.is-active, .pb-tile.is-selected {
+  .pb-rail-item.is-active, .pb-chip[aria-pressed="true"], .pb-tile.is-selected {
     outline: 1px solid Highlight;
   }
 }
@@ -61,9 +67,6 @@ html[data-pk-glass] #root .pb-grid .pb-tile-caption { flex-direction: row; align
 html[data-pk-glass] #root .pb-grid .pb-tile-meta { flex: none; margin-left: auto; }
 #root .pb-tile:only-child { width: min(100%, 540px); }
 @media (max-width: 760px) {
-  html[data-pk-glass] #root .pb-rail { padding: 5px 9px; gap: 4px; }
-  html[data-pk-glass] #root .pb-rail-item { padding-inline: 6px; gap: 4px; }
-  html[data-pk-glass] #root .pb-rail-foot { padding: 0; }
   html[data-pk-glass] #root .pb-app .pb-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); gap: 8px; }
   html[data-pk-glass] #root .pb-grid .pb-tile-meta { display: none; }
 }

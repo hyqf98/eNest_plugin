@@ -41,7 +41,7 @@ function Tile({ item, selected, onToggle, onOpen, onRename, onDelete, askText })
         e.dataTransfer.setData('application/x-ai-canvas-asset', item.assetId)
         e.dataTransfer.effectAllowed = 'copy'
       }}>
-      {url ? <img src={url} alt={name} draggable={false} /> : <span className="ac-thumb-loading">…</span>}
+      {url ? <img src={url} alt={name} draggable={false} /> : null}
     </button>
     <label className="ac-tile-check" title="选择">
       <input type="checkbox" checked={selected} onChange={() => onToggle(item.assetId)} />
@@ -129,7 +129,7 @@ export function GalleryPanel({ onOpenImage, onClose, onChanged, askText }) {
       </header>
       <div className="ac-gallerypanel-body">
         {items.length === 0 && (loading ? (
-          <div className="pk-empty-state" role="status">正在读取图片素材…</div>
+          <div className="pk-loading-state" role="status">正在读取图片素材…</div>
         ) : (
           <div className="pk-empty-state">
             <strong className="pk-empty-title">暂无生成图片</strong>

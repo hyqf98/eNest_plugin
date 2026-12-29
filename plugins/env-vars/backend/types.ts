@@ -27,6 +27,7 @@ export interface ScopeInfo {
 
 export interface Snapshot {
   platform: NodeJS.Platform
+  privateBackups?: boolean
   scopes: ScopeInfo[]
   vars: EnvVar[]
 }
@@ -46,6 +47,8 @@ export interface PluginSettings {
 
 export interface BackupEntry {
   file: string
+  target: string
+  inHome: boolean
   size: number
   createdAt: number
 }

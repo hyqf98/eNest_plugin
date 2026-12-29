@@ -43,7 +43,7 @@ export function RunLogPanel({ nodes, onClose }) {
       </header>
       <div className="ac-log-rows">
         {rows.length === 0 && (
-          <div className="pk-empty-state">
+          <div className="pk-empty-state is-compact">
             <strong className="pk-empty-title">暂无运行记录</strong>
             <p className="pk-empty-hint">运行节点后可查看输入、输出和错误。</p>
           </div>

@@ -1,4 +1,4 @@
-import { storageGet, storageSet } from '@backend/runtime'
+import { logMessage, storageCommit, storageGet, storageKeys, type StorageChange } from '@backend/runtime'
 import type {
   AppSettings,
   LibraryItem,
@@ -45,62 +45,64 @@ export async function loadSettings(): Promise<AppSettings> {
   return settingsLoad
 }
 
-export async function migrateDefaultFit(value: unknown): Promise<AppSettings> {
-  const migration = settingsWrite.catch(() => {}).then(async () => {
+// 写入前在队列内读取最新设置。单次失败只拒绝本次操作，下次可以重新加载。
+export async function changeSettings(
+  change: (current: AppSettings) => AppSettings,
+  extra: StorageChange[] = [],
+  migrateFit = false,
+): Promise<AppSettings> {
+  const writing = settingsWrite.then(async () => {
     const current = await loadSettings()
-    if (defaultFitMigrated) return
-    if (!settingsCache) fail('INTERNAL', '无法读取壁纸设置，未迁移默认填充方式')
-    const defaultFit = current.defaultFit === DEFAULT_APP_SETTINGS.defaultFit && typeof value === 'string' && isWallpaperFit(value)
-      ? value
-      : current.defaultFit
-    await persistSettings({ ...current, defaultFit }, true)
+    if (!settingsCache) fail('INTERNAL', '无法读取壁纸设置，请稍后重试')
+    const next = normalizeSettings(change(current))
+    const migrated = migrateFit || defaultFitMigrated
+    try {
+      await storageCommit([{ op: 'set', key: SETTINGS_KEY, value: { ...next, defaultFitMigrated: migrated } }, ...extra])
+    } catch (error) {
+      settingsCache = undefined
+      throw error
+    }
+    defaultFitMigrated = migrated
+    settingsCache = next
+    return structuredClone(next)
   })
-  settingsWrite = migration.catch(() => {})
-  await migration
-  return loadSettings()
+  settingsWrite = writing.then(() => {}, () => {})
+  return writing
 }
 
-async function persistSettings(next: AppSettings, migrated = defaultFitMigrated): Promise<void> {
-  await storageSet(SETTINGS_KEY, { ...next, defaultFitMigrated: migrated })
-  defaultFitMigrated = migrated
-  settingsCache = next
+export async function migrateDefaultFit(value: unknown): Promise<AppSettings> {
+  if (defaultFitMigrated) return loadSettings()
+  return changeSettings(current => {
+    if (!defaultFitMigrated && current.defaultFit === DEFAULT_APP_SETTINGS.defaultFit && typeof value === 'string' && isWallpaperFit(value)) {
+      current.defaultFit = value
+    }
+    return current
+  }, [], true)
 }
 
 export async function updateSettings(patch: unknown): Promise<AppSettings> {
   const record = asRecord(patch)
   if (!record) fail('INVALID_ARGUMENT', 'settings patch 必须是对象')
-  settingsWrite = settingsWrite.then(async () => {
-    const current = await loadSettings()
-    const rotationPatch = asRecord(record.rotation)
-    const enginePatch = asRecord(record.engineSettings)
-    const merged = {
-      ...current,
-      ...record,
-      rotation: rotationPatch ? { ...current.rotation, ...rotationPatch } : current.rotation,
-      engineSettings: enginePatch ? { ...current.engineSettings, ...enginePatch } : current.engineSettings,
-    }
-    const next = normalizeSettings(merged)
-    await persistSettings(next, defaultFitMigrated || Object.hasOwn(record, 'defaultFit'))
-  })
-  await settingsWrite
-  return structuredClone(await loadSettings())
+  const rotationPatch = asRecord(record.rotation)
+  const enginePatch = asRecord(record.engineSettings)
+  return changeSettings(current => ({
+    ...current,
+    ...record,
+    rotation: rotationPatch ? { ...current.rotation, ...rotationPatch } : current.rotation,
+    engineSettings: enginePatch ? { ...current.engineSettings, ...enginePatch } : current.engineSettings,
+  }), [], Object.hasOwn(record, 'defaultFit'))
 }
 
-export async function setSettings(next: AppSettings): Promise<AppSettings> {
-  const normalized = normalizeSettings(next)
-  settingsWrite = settingsWrite.then(async () => {
-    await persistSettings(normalized)
-  })
-  await settingsWrite
-  return structuredClone(normalized)
+export function setSettings(next: AppSettings): Promise<AppSettings> {
+  return changeSettings(() => next)
 }
 
-export async function setSourceKeyRef(sourceId: string, secretRef: string | null): Promise<AppSettings> {
-  const current = await loadSettings()
-  const next = { ...current.sourceKeyRefs }
-  if (secretRef) next[sourceId] = secretRef
-  else delete next[sourceId]
-  return updateSettings({ sourceKeyRefs: next })
+export function setSourceKeyRef(sourceId: string, secretRef: string | null): Promise<AppSettings> {
+  return changeSettings(current => {
+    if (secretRef) current.sourceKeyRefs[sourceId] = secretRef
+    else delete current.sourceKeyRefs[sourceId]
+    return current
+  })
 }
 
 export function normalizeSettings(value: unknown): AppSettings {
@@ -110,7 +112,7 @@ export function normalizeSettings(value: unknown): AppSettings {
   const sourceKeyRefsRecord = asRecord(record.sourceKeyRefs) ?? {}
   const sourceKeyRefs: Record<string, string> = {}
   for (const [key, ref] of Object.entries(sourceKeyRefsRecord)) {
-    if (/^[A-Za-z0-9._-]{1,64}$/.test(key) && typeof ref === 'string' && ref.length <= 1024) sourceKeyRefs[key] = ref
+    if (/^[A-Za-z0-9._-]{1,80}$/.test(key) && typeof ref === 'string' && ref.length <= 1024) sourceKeyRefs[key] = ref
   }
   const enabledSources = Array.isArray(record.enabledSources)
     ? uniqueBy(record.enabledSources.filter((id): id is string => typeof id === 'string' && /^[A-Za-z0-9._-]{1,80}$/.test(id)), id => id)
@@ -167,46 +169,63 @@ interface LibraryMeta {
   count: number
   chunks: number
   updatedAt: number
+  alternate?: boolean
+}
+
+const chunkKey = (alternate: boolean, index: number) => LIBRARY_CHUNK_PREFIX + (alternate ? 'alt.' : '') + index
+const MAX_CHUNK_BYTES = 500 * 1024
+const MAX_BATCH_BYTES = 7 * 1024 * 1024
+
+// 大索引分批写入另一组键，直到最后一批才切换元数据。中途失败仍能读取完整的上次保存。
+function libraryChunks(items: LibraryItem[]): LibraryItem[][] {
+  const chunks: LibraryItem[][] = []
+  let bytes = 2
+  let current: LibraryItem[] = []
+  for (const item of items) {
+    const size = Buffer.byteLength(JSON.stringify(item)) + 1
+    if (size > MAX_CHUNK_BYTES) fail('INVALID_ARGUMENT', '单条壁纸记录过大，请缩短图片链接或说明')
+    if (current.length >= LIBRARY_CHUNK_SIZE || bytes + size > MAX_CHUNK_BYTES) {
+      chunks.push(current)
+      current = []
+      bytes = 2
+    }
+    current.push(item)
+    bytes += size
+  }
+  if (current.length) chunks.push(current)
+  if (chunks.length > 64) fail('INVALID_ARGUMENT', '壁纸库索引已达到上限，请先移除部分壁纸')
+  return chunks
 }
 
 export class LibraryStore {
   private items = new Map<string, LibraryItem>()
   private loaded = false
   private loadPromise: Promise<void> | undefined
-  private saveTimer: NodeJS.Timeout | undefined
   private savePromise: Promise<void> = Promise.resolve()
-  private dirty = false
+  private meta: LibraryMeta | null = null
+  private keys: Set<string> | undefined
 
   async load(): Promise<void> {
     if (this.loaded) return
     if (this.loadPromise) return this.loadPromise
     this.loadPromise = (async () => {
-      let meta: LibraryMeta | null = null
-      try {
-        const raw = await storageGet(LIBRARY_META_KEY)
-        meta = normalizeMeta(raw)
-      } catch {
-        meta = null
-      }
-      if (!meta || meta.chunks < 1) {
-        this.loaded = true
-        return
-      }
-      const chunkIndexes = Array.from({ length: meta.chunks }, (_, index) => index)
-      const chunks = await mapLimit(chunkIndexes, 4, async index => {
-        try {
-          return await storageGet(`${LIBRARY_CHUNK_PREFIX}${index}`)
-        } catch {
-          return null
-        }
-      })
+      const raw = await storageGet(LIBRARY_META_KEY)
+      const meta = normalizeMeta(raw)
+      if (raw != null && !meta) throw new Error('壁纸库索引格式异常，已停止写入')
+      const indexes = Array.from({ length: meta?.chunks ?? 0 }, (_, index) => index)
+      const chunks = await mapLimit(indexes, 4, index => storageGet(chunkKey(!!meta?.alternate, index)))
+      const items = new Map<string, LibraryItem>()
       for (const chunk of chunks) {
-        if (!Array.isArray(chunk)) continue
+        if (!Array.isArray(chunk)) throw new Error('壁纸库读取不完整，请稍后重试')
         for (const item of chunk) {
           const normalized = normalizeLibraryItem(item)
-          if (normalized) this.items.set(normalized.id, normalized)
+          if (!normalized || items.has(normalized.id)) throw new Error('壁纸库记录异常，已停止写入')
+          items.set(normalized.id, normalized)
         }
       }
+      if (meta && items.size !== meta.count) throw new Error('壁纸库条目缺失，已停止写入')
+      this.items = items
+      this.meta = meta
       this.loaded = true
     })().finally(() => { this.loadPromise = undefined })
     return this.loadPromise
@@ -230,72 +249,111 @@ export class LibraryStore {
     return total
   }
 
-  async add(item: LibraryItem): Promise<LibraryItem> {
-    await this.load()
-    if (this.items.size >= MAX_LIBRARY_ITEMS && !this.items.has(item.id)) {
-      fail('INVALID_ARGUMENT', `本地库最多 ${MAX_LIBRARY_ITEMS} 项，请先删除不再使用的壁纸`)
-    }
-    this.items.set(item.id, item)
-    this.markDirty()
-    await this.flush()
-    return item
-  }
-
-  async remove(id: string): Promise<boolean> {
-    await this.load()
-    const removed = this.items.delete(id)
-    if (removed) {
-      this.markDirty()
-      await this.flush()
-    }
-    return removed
-  }
-
-  async update(id: string, patch: Partial<LibraryItem>): Promise<LibraryItem | null> {
-    await this.load()
-    const current = this.items.get(id)
-    if (!current) return null
-    const next = normalizeLibraryItem({ ...current, ...patch, id: current.id })
-    if (!next) return null
-    this.items.set(id, next)
-    this.markDirty()
-    await this.flush()
-    return next
-  }
-
-  private markDirty(): void {
-    this.dirty = true
-    if (this.saveTimer) return
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = undefined
-      void this.flush().catch(() => {})
-    }, 250)
-    this.saveTimer.unref()
-  }
-
-  async flush(): Promise<void> {
-    if (this.saveTimer) {
-      clearTimeout(this.saveTimer)
-      this.saveTimer = undefined
-    }
-    if (!this.dirty) return this.savePromise
-    this.dirty = false
-    const snapshot = this.list()
-    this.savePromise = this.savePromise.then(async () => {
-      const chunks: LibraryItem[][] = []
-      for (let index = 0; index < snapshot.length; index += LIBRARY_CHUNK_SIZE) {
-        chunks.push(snapshot.slice(index, index + LIBRARY_CHUNK_SIZE))
-      }
-      for (let index = 0; index < chunks.length; index += 1) {
-        await storageSet(`${LIBRARY_CHUNK_PREFIX}${index}`, chunks[index])
-      }
-      const meta: LibraryMeta = { version: LIBRARY_VERSION, count: snapshot.length, chunks: chunks.length, updatedAt: Date.now() }
-      await storageSet(LIBRARY_META_KEY, meta)
-      // 旧分块保留但不再被 meta 引用；下一次写入会覆盖。避免在元数据提交前删除可回滚数据。
-    }).catch(error => {
-      this.dirty = true
-      throw new Error(`本地库索引写入失败：${errorMessage(error)}`)
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const job = this.savePromise.then(async () => {
+      await this.load()
+      return operation()
     })
+    this.savePromise = job.then(() => {}, () => {})
+    return job
+  }
+
+  add(item: LibraryItem, prepare?: () => Promise<void>): Promise<LibraryItem> {
+    return this.enqueue(async () => {
+      const duplicate = this.list().find(entry => entry.sha256 === item.sha256)
+      if (duplicate) return duplicate
+      if (this.items.size >= MAX_LIBRARY_ITEMS && !this.items.has(item.id)) {
+        fail('INVALID_ARGUMENT', '本地库最多 2000 项，请先删除不再使用的壁纸')
+      }
+      await prepare?.()
+      await this.save(new Map(this.items).set(item.id, item))
+      return item
+    })
+  }
+
+  remove(id: string, prepare?: (item: LibraryItem) => Promise<(() => Promise<void>) | undefined>): Promise<boolean> {
+    return this.enqueue(async () => {
+      const item = this.get(id)
+      if (!item) return false
+      const previous = this.items
+      const next = new Map(previous)
+      next.delete(id)
+      const removeFile = await prepare?.(item)
+      await this.save(next)
+      // 索引保存失败时保留文件。文件被占用或已替换时还原原索引，用户可以重试。
+      if (removeFile) {
+        try { await removeFile() }
+        catch (error) {
+          await this.save(previous)
+          throw error
+        }
+      }
+      return true
+    })
+  }
+
+  update(id: string, patch: Partial<LibraryItem>): Promise<LibraryItem | null> {
+    return this.enqueue(async () => {
+      const current = this.get(id)
+      if (!current) return null
+      const next = normalizeLibraryItem({ ...current, ...patch, id: current.id })
+      if (!next) return null
+      await this.save(new Map(this.items).set(id, next))
+      return next
+    })
+  }
+
+  private async save(next: Map<string, LibraryItem>): Promise<void> {
+    const chunks = libraryChunks([...next.values()])
+    const alternate = !this.meta?.alternate
+    const updatedAt = Math.max(Date.now(), (this.meta?.updatedAt ?? 0) + 1)
+    const meta = { version: LIBRARY_VERSION, count: next.size, chunks: chunks.length, updatedAt, alternate }
+    const keys = new Set(chunks.map((_, index) => chunkKey(alternate, index)))
+    if (!this.keys) {
+      const stored = await storageKeys(LIBRARY_CHUNK_PREFIX)
+      this.keys = new Set(stored?.filter(key => /^library\.chunk\.(?:alt\.)?\d+$/.test(key)))
+    }
+    const obsolete: StorageChange[] = [...this.keys].filter(key => !keys.has(key)).map(key => ({ op: 'remove', key }))
+    let operations: StorageChange[] = []
+    let bytes = 0
+    try {
+      for (const [index, value] of chunks.entries()) {
+        const size = Buffer.byteLength(JSON.stringify(value))
+        if (bytes + size > MAX_BATCH_BYTES) {
+          await storageCommit(operations)
+          operations = []
+          bytes = 0
+        }
+        operations.push({ op: 'set', key: chunkKey(alternate, index), value })
+        bytes += size
+      }
+      operations.push({ op: 'set', key: LIBRARY_META_KEY, value: meta })
+      operations.push(...obsolete.splice(0, 100 - operations.length))
+      await storageCommit(operations)
+    } catch (error) {
+      // 单次错误不能污染后续保存。若只是回执丢失，用发布的索引核对写入结果。
+      this.keys = undefined
+      const saved = normalizeMeta(await storageGet(LIBRARY_META_KEY).catch(() => null))
+      if (saved?.updatedAt !== updatedAt || !!saved.alternate !== alternate) {
+        this.loaded = false
+        throw new Error('本地库索引写入失败：' + errorMessage(error))
+      }
+    }
+    this.items = next
+    this.meta = meta
+    this.keys = keys
+    // 上次清理中断可能留下额外分块。只清理由本插件定义的分块键。
+    while (obsolete.length) {
+      try { await storageCommit(obsolete.splice(0, 100)) }
+      catch (error) {
+        this.keys = undefined
+        void logMessage('warn', 'library', '旧分块清理失败，下次保存重试：' + errorMessage(error))
+        break
+      }
+    }
+  }
+
+  flush(): Promise<void> {
     return this.savePromise
   }
 }
@@ -308,7 +366,7 @@ export function normalizeMeta(value: unknown): LibraryMeta | null {
   const count = Number(record.count)
   const chunks = Number(record.chunks)
   if (!Number.isSafeInteger(count) || !Number.isSafeInteger(chunks) || count < 0 || chunks < 0 || chunks > 64) return null
-  return { version: LIBRARY_VERSION, count, chunks, updatedAt: pickNumber(record.updatedAt) }
+  return { version: LIBRARY_VERSION, count, chunks, updatedAt: pickNumber(record.updatedAt), alternate: record.alternate === true }
 }
 
 export function normalizeLibraryItem(value: unknown): LibraryItem | null {

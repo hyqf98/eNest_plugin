@@ -92,7 +92,8 @@ export function hexDump(bytes, options = {}) {
     const ascii = [...slice].map(b => (b >= 32 && b < 127) ? String.fromCharCode(b) : '.').join('')
     lines.push(offset.toString(16).padStart(8, '0') + '  ' + hex.padEnd(perLine * 3 - 1, ' ') + '  |' + ascii + '|')
   }
-  root.textContent = lines.join('\n') || '(empty)'
+  if (!lines.length) root.className = 'pk-empty-state is-compact'
+  root.textContent = lines.join('\n') || '暂无数据'
   return { el: root }
 }
 

@@ -22,15 +22,15 @@ const MODE_OPTIONS = [
 export function SettingsDialog({ open, onClose, settings, onChange }) {
   const set = (key, value) => onChange(key, value)
   return (
-    <SettingsFrame open={open} onClose={onClose} title="编解码设置">
+    <SettingsFrame open={open} onClose={onClose} title="编解码设置" closeLabel="关闭">
         <SettingsGroup title="转换行为">
           <div className="pk-set-row">
             <div className="pk-set-text">
-              <span className="pk-set-label">默认工具</span>
+              <span className="pk-set-label">下次打开时的工具</span>
             </div>
             <div className="pk-set-control">
               <Select
-                ariaLabel="默认工具"
+                ariaLabel="下次打开时的工具"
                 value={settings.defaultMode ?? 'base64'}
                 options={MODE_OPTIONS}
                 onChange={(v) => set('defaultMode', v)}
@@ -40,6 +40,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">输入后自动转换</span>
+              <span className="pk-set-note">关闭后，粘贴和更换选项会等待手动执行。</span>
             </div>
             <div className="pk-set-control">
               <Switch
@@ -52,7 +53,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">严格校验 UTF-8</span>
-              <span className="pk-set-note">无效 UTF-8 字节会报错，而不是显示替换字符。</span>
+              <span className="pk-set-note">即时模式下重算当前输入，手动模式下等执行后校验。</span>
             </div>
             <div className="pk-set-control">
               <Switch

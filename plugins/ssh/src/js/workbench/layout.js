@@ -22,10 +22,6 @@ const TOOL_TABS = [['processes','进程'],['ports','端口'],['services','服务
  * @param {Function} deps.onToolTab 工具坞标签点击
  * @param {Function} deps.onToolClose 工具坞收起
  * @param {Function} deps.onToolRefresh 工具坞刷新
- * @param {Function} deps.onOverviewRefresh 总览刷新
- * @param {Function} deps.onOverviewAction 总览卡片动作 (id)
- * @param {Function} deps.onOverviewNew 首页横幅「新建连接」
- * @param {Function} deps.onOverviewLocal 首页横幅「本机终端」
  * @param {Function} deps.onFocusToggle 专注终端开关
  * @param {Function} deps.onRightResized 右列宽度变化后回调（终端 refit）
  */
@@ -101,63 +97,11 @@ export function createWorkbenchLayout(deps) {
   const localElement = document.createElement('aside'); localElement.className = 'wb-files wb-local-explorer'; right.append(localElement)
 
   /* —— 服务器总览容器（数据与渲染在 server-overview*.js）—— */
-  const overview = document.createElement('section'); overview.className = 'sov'; overview.hidden = true; overview.setAttribute('aria-label', '服务器总览')
-  // 概览标题独占一行，告警和各状态统计可以按列宽换行。
-  overview.innerHTML = `
-    <div class="sov-hero">
-      <h2>服务器总览 <span class="sov-hero-total"></span></h2>
-      <div class="sov-hero-actions">
-        <input class="sov-search" type="search" aria-label="筛选服务器" placeholder="服务器或主机名" />
-        ${bridge.canOpenLocal() ? '<button type="button" class="sov-btn" data-overview-local>本机终端</button>' : ''}
-        <button type="button" class="sov-btn sov-btn-primary" data-overview-new>${icon('plus', { size: 15, className: 'sov-icon' })}<span>新建连接</span></button>
-        <button type="button" class="wb-icon-action" data-overview-more aria-label="总览操作" aria-haspopup="menu" aria-expanded="false" title="总览操作">${icon('more', { size: 16 })}</button>
-      </div>
-      <div class="sov-summary" role="group" aria-label="按连接状态筛选">
-        ${[
-          ['', '全部', ''], ['live', '在线', ''], ['waiting', '采集中', 'off'], ['manual', '待登录', 'warn'],
-          ['failed', '连接失败', 'danger'], ['stale', '已中断', 'warn'], ['off', '已关闭', 'off'],
-        ].map(([key, label, level]) => `<button type="button" class="sov-stat" data-overview-state="${key}" aria-pressed="false" hidden>
-          ${key ? `<i class="sov-dot" data-level="${level}" aria-hidden="true"></i>` : ''}${label}<strong></strong>
-        </button>`).join('')}
-      </div>
-      <p class="sov-lead" hidden></p>
-    </div>
-    <div class="sov-scroller">
-      <div class="sov-list"></div><div class="sov-sentinel-slot"></div>
-      <div class="sov-empty pk-empty-state" hidden>
-        <strong class="pk-empty-title" role="status"></strong>
-        <form class="sov-address" hidden>
-          <input aria-label="服务器地址" autocomplete="off" spellcheck="false" placeholder="用户名@主机:端口" required />
-          <button class="sov-btn sov-btn-primary" type="submit">填写连接信息</button>
-        </form>
-      </div>
-    </div>
-    <footer class="sov-recent" hidden><span class="sov-recent-title">最近连接</span><div class="sov-recent-list" hidden></div></footer>
-  `
+  const overview = document.createElement('section')
+  overview.className = 'sov dash dash-ssh'
+  overview.hidden = true
+  overview.setAttribute('aria-label', '服务器总览')
   workspace.prepend(overview)
-  const overviewEmpty = overview.querySelector('.sov-empty')
-  const overviewTitle = overviewEmpty.querySelector('.pk-empty-title')
-  const address = overviewEmpty.querySelector('.sov-address')
-  address.onsubmit = event => {
-    event.preventDefault()
-    bridge.openProfileForm(null, address.querySelector('input').value)
-  }
-  overview.querySelector('[data-overview-new]').onclick = safe(deps.onOverviewNew)
-  overview.querySelector('[data-overview-local]')?.addEventListener('click', safe(deps.onOverviewLocal))
-  const overviewMore = overview.querySelector('[data-overview-more]')
-  const overviewActions = () => [
-    { label: '刷新总览', disabled: !store.state.profiles.length, onAct: safe(deps.onOverviewRefresh) },
-    { label: '打开服务器资源小组件', onAct: safe(deps.onResourceWidget) }
-  ]
-  overviewMore.onclick = () => {
-    const bounds = overviewMore.getBoundingClientRect()
-    bridge.showContextMenu(bounds.left, bounds.bottom + 4, overviewActions(), overviewMore)
-  }
-  overview.querySelector('.sov-hero').oncontextmenu = event => {
-    event.preventDefault()
-    bridge.showContextMenu(event.clientX, event.clientY, overviewActions())
-  }
-  overview.addEventListener('click', event => deps.onOverviewAction(event))
 
   /* —— 右列键盘 / 点击：overlay 态下点终端或 Esc 回终端 —— */
   workspace.addEventListener('pointerdown',event=>{if(app.dataset.rightOverlay==='true'&&event.target.closest('.term-host'))deps.changeView('terminal')},true)
@@ -169,7 +113,7 @@ export function createWorkbenchLayout(deps) {
   dock.querySelector('[data-tool-refresh]').onclick = safe(() => deps.onToolRefresh())
   dock.querySelector('input').oninput = () => deps.onToolFilter()
 
-  const nodes = { statusbar, focusButton, right, summary, filesElement, dock, editorPane, resumeButton, localElement, overview, overviewEmpty, overviewTitle }
+  const nodes = { statusbar, focusButton, right, summary, filesElement, dock, editorPane, resumeButton, localElement, overview }
 
   /**
    * 右列显隐与宽度决策。只做几何判断，不改业务状态。

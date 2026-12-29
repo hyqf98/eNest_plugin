@@ -184,7 +184,6 @@ body:has(.app[data-surface='shell']) .db-side-sheet.db-value-sheet {
   font-size: 12px;
   white-space: nowrap;
 }
-.db-result-running .nav-icon { animation: dbResultSpin 1.1s linear infinite; }
 .db-result-cancel { gap: 4px; }
 .db-result-cancel .nav-icon { width: 13px; height: 13px; }
 @media (max-width: 880px) {
@@ -194,11 +193,6 @@ body:has(.app[data-surface='shell']) .db-side-sheet.db-value-sheet {
 @keyframes dbColumnPopoverIn {
   from { opacity: 0; transform: translateY(-5px) scale(.975); filter: blur(3px); }
   to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-}
-@keyframes dbResultSpin { to { transform: rotate(360deg); } }
-html[data-anim='low'] .db-result-running .nav-icon { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .db-result-running .nav-icon { animation: none !important; }
 }
 html[data-anim='low'] .db-column-popover { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {

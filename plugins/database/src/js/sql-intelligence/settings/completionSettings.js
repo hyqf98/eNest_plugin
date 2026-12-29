@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 import { DEFAULT_CONFIG, normalizeConfig, validateConfig, fingerprintConfig, mergeConfig, configConnectionIds, CONFIG_LIMITS } from '@db/sql-intelligence/configuration/index.js'
 import { clone, esc, options } from './formMarkup.js'
 import { settingsMarkup } from './settingsMarkup.js'
@@ -72,7 +73,7 @@ export function mountCompletionSettings(root, callbacks) {
     const fingerprint = fingerprintConfig(snapshot)
     saving = true
     const button = root.querySelector('[data-save-completion]')
-    button.disabled = true; status.textContent = '正在保存…'
+    button.disabled = true; showLoading(status, '正在保存…')
     try {
       await callbacks.saveConfig(snapshot)
       if (destroyed) return

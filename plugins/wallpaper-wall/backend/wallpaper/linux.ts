@@ -176,8 +176,8 @@ export class LinuxWallpaperService {
       if (error instanceof Error && error.message.startsWith('WALLPAPER_')) throw error
       fail('WALLPAPER_SET_FAILED', `Linux 壁纸设置失败：${error instanceof Error ? error.message : String(error)}`)
     }
-    const displays = await this.listDisplays().catch(() => [])
-    return { ok: true, applied: displays.map(display => ({ displayId: display.id, path })) }
+    // 桌面命令只返回全局结果，没有每块屏幕的回执。
+    return { ok: true, applied: [] }
   }
 
   async current(): Promise<CurrentWallpaper[]> {

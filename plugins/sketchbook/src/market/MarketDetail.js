@@ -89,20 +89,22 @@ export function createMarketDetail(controller, root, page, restoreFocus) {
     if (state.notice) page.appendChild(h('div', { class: 'sk-notice', role: 'status' }, state.notice))
 
     if (!detail) {
-      const failed = state.detailStatus === 'error'
-      page.appendChild(h('div', { class: 'sk-empty', role: 'status', 'aria-live': 'polite' },
-        doodle('star', 22),
-        h('strong', null, failed ? '详情暂时无法读取' : '正在读取插件详情'),
-        h('span', null, failed ? '可以重试，或合上这一页返回目录。' : '正在读取宿主提供的插件档案。'),
-        failed ? (() => {
-          const retry = h('button', { type: 'button', class: 'sk-btn' }, '重试读取')
-          retry.addEventListener('click', () => void controller.navigate({ ...state.route }))
-          return retry
-        })() : null))
+      if (state.detailStatus !== 'error') {
+        page.appendChild(h('div', { class: 'pk-loading-state', role: 'status' }, '正在读取插件详情…'))
+        return page
+      }
+      const retry = h('button', { type: 'button', class: 'sk-btn' }, '重试读取')
+      retry.addEventListener('click', () => void controller.navigate({ ...state.route }))
+      page.appendChild(h('div', { class: 'sk-empty', role: 'alert' },
+        doodle('star', 22), h('strong', null, '详情暂时无法读取'),
+        h('span', null, '可以重试，或合上这一页返回目录。'), retry))
       return page
     }
 
-    const busy = Boolean(state.busy.has(detail.pluginId))
+    const launching = state.launching.has(detail.pluginId)
+    const portrait = avatar(detail)
+    portrait.classList.toggle('enest-launching', launching)
+    const busy = state.busy.has(detail.pluginId) || launching
     const disabled = detail.installed && detail.enabled === false
     const shots = safeShots(detail)
 
@@ -132,7 +134,7 @@ export function createMarketDetail(controller, root, page, restoreFocus) {
     }
 
     page.appendChild(h('header', { class: 'sk-detail-hero' },
-      avatar(detail),
+      portrait,
       h('div', { class: 'sk-detail-title' },
         h('h1', null, detail.name),
         h('p', null, detail.description || ''),
@@ -147,10 +149,12 @@ export function createMarketDetail(controller, root, page, restoreFocus) {
       actions))
 
     const shotsBody = shots.length ? screenshotSheet(detail, shots) : null
+    const readmeStatus = (title, hint) => h('div', { class: 'sk-empty', role: 'status' },
+      doodle('star', 22), h('strong', null, title), hint && h('span', null, hint))
     let readmeBody
-    if (state.readme?.status === 'loading') readmeBody = h('div', { class: 'sk-empty' }, h('strong', null, '正在读取说明'))
-    else if (state.readme?.status === 'error') readmeBody = h('div', { class: 'sk-empty' }, h('strong', null, '说明暂时无法读取'), h('span', null, '可以稍后重新打开详情。'))
-    else if (state.readme?.status === 'empty') readmeBody = h('div', { class: 'sk-empty' }, h('strong', null, '暂无说明'))
+    if (state.readme?.status === 'loading') readmeBody = h('div', { class: 'pk-loading-state', role: 'status' }, '正在读取说明…')
+    else if (state.readme?.status === 'error') readmeBody = readmeStatus('说明暂时无法读取', '可以稍后重新打开详情。')
+    else if (state.readme?.status === 'empty') readmeBody = readmeStatus('暂无说明')
     else if (state.readme?.status === 'ok') readmeBody = h('div', { class: 'sk-readme' }, readmeBlocks(state.readme.text, detail.name))
     else readmeBody = null
 
@@ -232,8 +236,10 @@ export function createMarketDetail(controller, root, page, restoreFocus) {
       page.setAttribute('aria-hidden', 'true')
       close.focus({ preventScroll: true })
     }
-    // busy 只改变当前详情的动作按钮，不拆走正文、截图或焦点节点。
-    const busy = state.busy.has(state.route.pluginId)
+    // 只改启动图标和操作按钮，保留正文、截图和焦点节点。
+    const launching = state.launching.has(state.route.pluginId)
+    modal.body.querySelector('.sk-detail-hero .sk-avatar')?.classList.toggle('enest-launching', launching)
+    const busy = state.busy.has(state.route.pluginId) || launching
     for (const button of modal.body.querySelectorAll('.sk-detail-actions button')) {
       button.disabled = button.dataset.actionDisabled === 'true' || busy
       button.setAttribute('aria-busy', String(busy))

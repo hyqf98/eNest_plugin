@@ -89,7 +89,6 @@
 .db-settings-page :is(input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .db-settings-page h2[tabindex='-1']:focus { outline: none; }
 .db-settings-page h2[tabindex='-1']:focus-visible { outline: 2px solid var(--wb-blue); outline-offset: 3px; border-radius: 3px; }
-.db-settings-empty { margin: 0; color: var(--text-2); }
 .wb-setting-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .wb-setting-check input { flex: none; margin: 0; }
 
@@ -144,3 +143,7 @@
   .app .db-settings-page .wb-prefs-row:not(.db-setting-toggle) { grid-template-columns: minmax(0, 1fr); }
   .db-settings-page .wb-prefs-row:not(.db-setting-toggle) > :last-child { justify-self: start; }
 }
+
+.db-layout-actions { display: flex; gap: 8px; }
+.db-key-error:not(:empty) { grid-column: 1 / -1; color: var(--danger); font-size: var(--db-type-control); }
+.db-key-error:empty { display: none; }

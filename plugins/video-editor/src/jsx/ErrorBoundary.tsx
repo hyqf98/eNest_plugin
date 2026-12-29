@@ -34,7 +34,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <div className="ve-empty" role="alert">
+      <div className="pk-empty-state ve-empty" role="alert">
         <p className="ve-empty-title">界面出了点问题</p>
         <p className="ve-empty-hint">{this.state.error.message || '发生了未知错误'}</p>
         <Button variant="primary" onClick={this.reset}>重试</Button>

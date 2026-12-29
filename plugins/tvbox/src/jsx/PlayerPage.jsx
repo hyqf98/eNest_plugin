@@ -230,7 +230,7 @@ export function PlayerPage({ params, onExit, onSwitchEpisode, onSwitchFlag, floa
         {!floating ? <button className="tb-player-icon-btn" onClick={enterFloat} title="缩成悬浮小窗">小窗</button> : null}
       </div>
 
-      {loading ? <div className="tb-player-center"><div className="tb-player-spinner" /></div> : null}
+      {loading && !error && <div className="pk-loading-state is-overlay" role="status">正在加载视频…</div>}
       {error ? (
         <div className="tb-player-center">
           <div className="tb-player-error-text">{error}</div>

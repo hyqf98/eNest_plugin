@@ -1,6 +1,5 @@
 /**
- * ColorDock —— 悬浮在画布右上角的墨色切换
- * 收起时只露一个墨点；鼠标移入或按下墨点向左展开色板，移出自动收起。
+ * 从底部笔色按钮展开当前纸张的色板。
  * 色板取当前纸感主题的 palette；「自动」恢复跟随主题墨色。
  */
 import { useRef, useState } from 'react'
@@ -15,8 +14,6 @@ export function ColorDock({ palette, color, current, onChange }) {
   }
   return (
     <div className="db-colordock"
-      onPointerEnter={event => { if (event.pointerType === 'mouse') setOpen(true) }}
-      onPointerLeave={event => { if (!event.currentTarget.querySelector(':focus-visible')) setOpen(false) }}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}
       onKeyDown={event => {
         if (event.key !== 'Escape' || !open) return
@@ -24,9 +21,9 @@ export function ColorDock({ palette, color, current, onChange }) {
         trigger.current?.focus()
         setOpen(false)
       }}>
-      <button type="button" ref={trigger} className="db-colordock-trigger" title="墨色" aria-label="墨色"
-        aria-expanded={open} aria-controls="db-colors" onClick={() => setOpen(true)}>
-        <span className="db-colordock-dot" style={{ background: current }} />
+      <button type="button" ref={trigger} className="pk-btn db-action db-colordock-trigger" aria-label="笔色" style={{ '--swatch': current }}
+        aria-expanded={open} aria-controls="db-colors" onClick={() => setOpen(value => !value)}>
+        笔色
       </button>
       <div id="db-colors" className="db-colordock-panel" role="group" aria-label="墨色" aria-hidden={!open}>
         <button

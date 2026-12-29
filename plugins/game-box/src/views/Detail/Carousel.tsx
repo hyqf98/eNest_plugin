@@ -18,8 +18,8 @@ export function Carousel({ media }: { media: MediaRef[] }) {
   useEffect(() => { setIndex(0) }, [media])
   if (!media.length) {
     return (
-      <div className="gh-carousel gh-carousel-empty-wrap">
-        <span className="gh-carousel-empty">暂无预览</span>
+      <div className="pk-empty-state is-compact">
+        <span>暂无预览</span>
       </div>
     )
   }
@@ -58,10 +58,12 @@ export function Carousel({ media }: { media: MediaRef[] }) {
 function CarouselImage({ item, alt }: { item: MediaRef; alt: string }) {
   const url = useMedia(item.token)
   const [small, setSmall] = useState(false)
-  if (!url) return <div className="gh-carousel-loading"><span className="gh-spin" aria-label="加载中" /></div>
+  const [failed, setFailed] = useState(false)
+  if (url === undefined) return <div className="pk-loading-state is-overlay" role="status">正在加载截图…</div>
+  if (!url || failed) return <div className="gh-carousel-loading">截图无法显示</div>
   return (
     <div className="gh-carousel-stage" data-small={small ? 'true' : 'false'}>
-      <img src={url} alt={alt} referrerPolicy="no-referrer" decoding="async" onLoad={event => setSmall(event.currentTarget.naturalWidth < 800)} />
+      <img src={url} alt={alt} referrerPolicy="no-referrer" decoding="async" onLoad={event => setSmall(event.currentTarget.naturalWidth < 800)} onError={() => setFailed(true)} />
     </div>
   )
 }
@@ -79,7 +81,11 @@ function CarouselVideo({ item }: { item: MediaRef }) {
   useEffect(() => {
     if (!started) return
     let alive = true
-    void loadMedia(item.token).then(value => { if (alive) setPayload(value) }).catch(() => { if (alive) setFailed(true) })
+    void loadMedia(item.token).then(value => {
+      if (!alive) return
+      if (value.url) setPayload(value)
+      else setFailed(true)
+    }).catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
   }, [item.token, started])
   // 地址就绪前不接源；源准备好（取回 / hls.js 挂上）后自动播放——用户已经点了播放按钮
@@ -92,12 +98,15 @@ function CarouselVideo({ item }: { item: MediaRef }) {
       <button type="button" className="gh-carousel-poster" aria-label="播放视频" onClick={() => setStarted(true)}>
         {poster
           ? <img src={poster} alt="" referrerPolicy="no-referrer" decoding="async" />
-          : <span className="gh-carousel-loading"><span className="gh-spin" aria-label="加载中" /></span>}
+          : null}
         <span className="gh-carousel-play" aria-hidden="true"><Play size={28} weight="fill" /></span>
       </button>
     )
   }
-  return <video ref={videoRef} poster={poster || undefined} controls autoPlay playsInline onError={() => { if (ready) setFailed(true) }} />
+  return <>
+    <video ref={videoRef} poster={poster || undefined} controls autoPlay playsInline onError={() => setFailed(true)} />
+    {!ready && <div className="pk-loading-state is-overlay" role="status">正在加载视频…</div>}
+  </>
 }
 
 function ThumbButton({ item, active, index, onSelect }: { item: MediaRef; active: boolean; index: number; onSelect: () => void }) {
@@ -105,7 +114,7 @@ function ThumbButton({ item, active, index, onSelect }: { item: MediaRef; active
   const url = useMedia(item.type === 'video' ? (item.poster ?? '') : item.token)
   return (
     <button type="button" role="tab" aria-selected={active} data-active={active ? 'true' : 'false'} aria-label={`媒体 ${index + 1}`} onClick={onSelect}>
-      {url ? <img src={url} alt="" decoding="async" referrerPolicy="no-referrer" /> : <span className="gh-spin" style={{ margin: 'auto' }} />}
+      {url ? <img src={url} alt="" decoding="async" referrerPolicy="no-referrer" /> : null}
       {item.type === 'video' ? <span className="gh-thumbs-play"><Glyph icon={Play} size={12} /></span> : null}
     </button>
   )

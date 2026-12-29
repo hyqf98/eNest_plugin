@@ -9,7 +9,13 @@ function themeSnapshot() {
   const style = getComputedStyle(document.body)
   const tokens = Object.fromEntries(themeNames.map(name => [name, style.getPropertyValue(name).trim().slice(0, 96)]))
   const scheme = style.colorScheme
-  return { tokens, dark: scheme === 'dark' || scheme !== 'light' && document.documentElement.dataset.theme === 'dark' }
+  // 扩展只能收到已有主题端口传来的角色名称，图片由扩展包自己提供。
+  const { theme, runner } = document.documentElement.dataset
+  return {
+    tokens,
+    dark: scheme === 'dark' || scheme !== 'light' && theme === 'dark',
+    runner: runner === 'courier' ? 'courier' : 'sprout'
+  }
 }
 
 export async function openExtensionView({ call, extensionId, viewId, viewType = 'view', title, invoke, onClose }) {
@@ -59,7 +65,7 @@ export async function openExtensionView({ call, extensionId, viewId, viewType = 
       themeObserver = new MutationObserver(changes => {
         if (!abort.signal.aborted && changes.some(change => change.oldValue !== root.getAttribute(change.attributeName))) port.postMessage({ type: 'theme', theme: themeSnapshot() })
       })
-      themeObserver.observe(root, { attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'data-theme', 'data-scheme', 'data-color-scheme', 'data-paper'] })
+      themeObserver.observe(root, { attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'data-theme', 'data-scheme', 'data-color-scheme', 'data-paper', 'data-runner'] })
     })
     frame.src = url.href; sheet.body.append(frame)
     return sheet

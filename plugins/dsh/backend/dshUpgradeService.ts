@@ -1,19 +1,18 @@
-/** DSH native release installation and rollback-safe, source-aware runtime changes. */
-import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+/** 插件私有内核的安装、选择、卸载与失败恢复。 */
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { assertDshPath, removeDshEntries } from '@backend/dshPaths'
 import { join } from 'node:path'
-import { emitDshEvent, getRuntimeScope, logWarn, type PluginRuntimeScope } from '@backend/runtimeContext'
+import { emitDshEvent, getRuntimeScope, type PluginRuntimeScope } from '@backend/runtimeContext'
 import { fetchRuntime } from '@backend/runtimeNetwork'
 import { npmInstallRuntime } from '@backend/npmRuntime'
 import {
-  clearActiveMarker, dataRuntimeRoot, DSH_PLUGIN_ID, dshDataDirs, ensureDshDirs, getActiveMarker,
-  listInstalledRuntimes, resolveRuntime, resolveRuntimeSelection, runtimeIdentity, safeRuntimeVersion,
+  activeMarkerPath, clearActiveMarker, dataRuntimeRoot, DSH_PLUGIN_ID, dshDataDirs, ensureDshDirs, getActiveMarker,
+  listInstalledRuntimes, resolveRuntimeSelection, runtimeIdentity, safeRuntimeVersion,
   setActiveMarker, validateRuntimeRoot, type DshRuntimeSelection, type ResolvedRuntime
 } from '@backend/dshRuntimeStore'
 import { createBackup, restoreBackup } from '@backend/dshProfileService'
 import {
-  ownDshChild, probeDshRuntime, restartDshProcesses, snapshotDshProcesses, stopAllDshAndWait, withDshMaintenance
+  probeDshRuntime, releaseManagedVersion, restartDshProcesses, snapshotDshProcesses, stopAllDshAndWait, withDshMaintenance
 } from '@backend/dshRuntimeService'
 import type { DshRemoteVersion, DshRuntimeVersion, DshWorkbenchEvent } from '@backend/contracts/dsh-workbench'
 
@@ -56,13 +55,13 @@ export async function listRemoteVersions(pluginId: string, limit = 20): Promise<
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     .slice(0, Math.max(1, Math.min(50, Number.isFinite(limit) ? Math.floor(limit) : 20)))
 }
-export async function installRuntimeVersion(pluginId: string, version: string): Promise<void> {
+export async function installRuntimeVersion(pluginId: string, version: string): Promise<boolean> {
   safeRuntimeVersion(version)
   return withDshMaintenance(pluginId, async () => {
     const scope = operationScope(pluginId)
-    const { runtimeDir } = ensureDshDirs()
+    const { runtimeDir } = ensureDshDirs('runtimeDir')
     const target = dataRuntimeRoot(version)
-    if (existsSync(target)) { validateRuntimeRoot(target, version, true); return }
+    if (existsSync(target)) { validateRuntimeRoot(target, version, true); return false }
     const work = mkdtempSync(join(runtimeDir, '.install-'))
     const staging = join(work, 'runtime')
     try {
@@ -81,23 +80,24 @@ export async function installRuntimeVersion(pluginId: string, version: string): 
       if (existsSync(dataRuntimeRoot(version))) throw new Error(`版本 ${version} 安装目录已存在，请先检查或移除`)
       renameSync(staging, target)
       emit(pluginId, { type: 'runtime-progress', phase: 'installed', detail: version })
-    } finally { rmSync(work, { recursive: true, force: true }) }
+      return true
+    } finally { rmSync(work, { recursive: true, force: true, maxRetries: 3 }) }
   })
 }
 
 export interface SwitchDshRuntimeInput extends DshRuntimeSelection { restart?: boolean }
-export interface DshRuntimeChangeResult { backupId: string; application: 'stopped' | 'restarted'; message: string }
+export interface DshRuntimeChangeResult { backupId: string | null; application: 'stopped' | 'restarted'; message: string }
 async function healthCheck(pluginId: string, runtime: ResolvedRuntime, scope: PluginRuntimeScope): Promise<void> {
-  const work = mkdtempSync(join(tmpdir(), 'enest-dsh-health-'))
+  const work = mkdtempSync(join(ensureDshDirs('runtimeDir').runtimeDir, '.health-'))
   const home = join(work, 'home')
-  mkdirSync(home)
   try {
     assertCurrent(scope)
+    mkdirSync(home, { mode: 0o700 })
     const actual = await probeDshRuntime(pluginId, runtime, home)
     if (runtime.version && actual !== runtime.version && !actual.split(/\s+/).some(part => part.replace(/^v/, '') === runtime.version)) {
       throw new Error(`健康检查版本不匹配（期望 ${runtime.version}，实际 ${actual}）`)
     }
-  } finally { rmSync(work, { recursive: true, force: true }) }
+  } finally { rmSync(work, { recursive: true, force: true, maxRetries: 3 }) }
 }
 function restoreMarker(previous: DshRuntimeSelection | null): void {
   if (previous) setActiveMarker(previous)
@@ -114,11 +114,15 @@ async function changeRuntime(pluginId: string, input: SwitchDshRuntimeInput, ins
     emit(pluginId, { type: 'runtime-progress', phase: 'upgrade-start', detail: `目标 ${label}` })
     await stopAllDshAndWait(pluginId)
     assertCurrent(scope)
-    ensureDshDirs()
-    const backupId = await createBackup('home', `运行时变更前快照 → ${label}`)
+    const { dshHome } = dshDataDirs()
+    const home = assertDshPath(dshHome)
+    // 空白安装无需生成含空目录的备份。探测使用独立目录，探测失败时无需回写用户数据。
+    const backupId = existsSync(home) && readdirSync(home).length
+      ? createBackup('home', (`内核变更前快照 → ${label}`).slice(0, 120)) : null
+    let installed = false
     let committed = false
     try {
-      if (install) await installRuntimeVersion(pluginId, input.version)
+      if (install) installed = await installRuntimeVersion(pluginId, input.version)
       const target = resolveRuntimeSelection(input)
       emit(pluginId, { type: 'runtime-progress', phase: 'health-check', detail: label })
       await healthCheck(pluginId, target, scope)
@@ -129,21 +133,22 @@ async function changeRuntime(pluginId: string, input: SwitchDshRuntimeInput, ins
       emit(pluginId, { type: 'runtime-progress', phase: 'activated', detail: label })
       emit(pluginId, { type: 'runtime-progress', phase: 'upgrade-done', detail: label })
       return { backupId, application: input.restart ? 'restarted' : 'stopped',
-        message: input.restart ? '运行时已切换并重新启动原进程；就绪状态以进程握手为准' : '运行时已切换且健康检查通过；进程保持停止，下次启动生效' }
+        message: input.restart ? '已切换内核并重新启动原进程，请查看进程状态。' : '内核检查通过，已切换。下次启动时生效。' }
     } catch (error) {
       const detail = errorMessage(error)
-      emit(pluginId, { type: 'runtime-progress', phase: 'rollback', detail: `${detail}；恢复备份 ${backupId}` })
-      logWarn('dsh', `运行时变更失败，回滚: ${detail}`)
+      emit(pluginId, { type: 'runtime-progress', phase: 'rollback', detail })
       const failures: string[] = []
-      // Never mutate home while an unconfirmed child may still be writing to it.
-      let stopped = false
-      try { await stopAllDshAndWait(pluginId); stopped = true } catch (stopError) { failures.push(errorMessage(stopError)) }
-      if (stopped) {
-        if (committed) { try { restoreMarker(previous) } catch (markerError) { failures.push(`标记: ${errorMessage(markerError)}`) } }
-        try { await restoreBackup(backupId, 'home') } catch (restoreError) { failures.push(`数据: ${errorMessage(restoreError)}`) }
-      }
-      if (failures.length) throw new Error(`运行时变更失败: ${detail}；回滚未完成: ${failures.join('；')}（备份 ${backupId} 保留）`)
-      throw new Error(`运行时变更失败已回滚: ${detail}（备份 ${backupId} 保留，进程已停止）`)
+      try {
+        await stopAllDshAndWait(pluginId)
+        if (committed) restoreMarker(previous)
+        // 只有本次新增的版本可以撤销。用户提前下载的版本始终由用户自行管理。
+        if (installed) removeManagedVersion(input.version)
+        if (committed && input.restart && backupId) restoreBackup(backupId, 'home')
+      } catch (rollbackError) { failures.push(errorMessage(rollbackError)) }
+      emit(pluginId, { type: 'runtime-progress', phase: 'error', detail })
+      const recovery = backupId ? `。已保留备份 ${backupId}` : ''
+      if (failures.length) throw new Error(`切换内核失败，${detail}。回滚未完成，${failures.join('、')}${recovery}`)
+      throw new Error(`切换内核失败，${detail}。进程已停止${recovery}`)
     }
   })
 }
@@ -156,22 +161,34 @@ export async function activateRuntimeVersion(pluginId: string, version: string):
 export async function oneClickUpgrade(pluginId: string, version: string): Promise<DshRuntimeChangeResult> {
   return changeRuntime(pluginId, { version, source: 'data' }, true)
 }
-export async function removeRuntimeVersion(version: string, pluginId = DSH_PLUGIN_ID): Promise<void> {
+/** 仅卸载有 eNest 安装清单和对应软件包的本地版本。内置及系统安装不在可删除范围内。 */
+function removeManagedVersion(version: string): void {
+  const target = dataRuntimeRoot(version)
+  validateRuntimeRoot(target, version, true)
+  const marker = getActiveMarker()
+  const targets = [target]
+  if (marker?.source === 'data' && marker.version === version) targets.push(activeMarkerPath())
+  const { runtimeDir } = dshDataDirs()
+  removeDshEntries(runtimeDir, targets)
+  // 目录仍有其他安装、标记或未知文件时由操作系统拒绝移除。
+  try { rmdirSync(runtimeDir) } catch (error) {
+    if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error
+  }
+}
+
+export async function removeRuntimeVersion(version: string, pluginId = DSH_PLUGIN_ID, expectedActive?: boolean) {
   safeRuntimeVersion(version)
   return withDshMaintenance(pluginId, async () => {
-    operationScope(pluginId)
+    const scope = operationScope(pluginId)
+    validateRuntimeRoot(dataRuntimeRoot(version), version, true)
     const marker = getActiveMarker()
-    const active = resolveRuntime()
-    if (marker?.source === 'data' && marker.version === version || active.source === 'data' && active.version === version) {
-      throw new Error(`版本 data:${version} 正在使用，先切换到其他来源/版本再移除`)
-    }
-    const target = dataRuntimeRoot(version)
-    if (!existsSync(target)) throw new Error(`版本 ${version} 未安装`)
-    if (lstatSync(target).isSymbolicLink() || !lstatSync(target).isDirectory()) throw new Error('非法 runtime 目录')
-    // Quiesce before unlinking even if an older process predates the current selection marker.
-    await stopAllDshAndWait(pluginId)
-    dataRuntimeRoot(version)
-    rmSync(target, { recursive: true, force: false })
+    const active = marker?.source === 'data' && marker.version === version
+    // 用户确认后可能已经切换了版本，不能按过时的“本地内核”确认停止正在使用的进程。
+    if (expectedActive !== undefined && expectedActive !== active) throw new Error('内核选择已变化，请刷新本地内核列表后重试')
+    const cleared = await releaseManagedVersion(pluginId, version, active)
+    assertCurrent(scope)
+    removeManagedVersion(version)
+    return cleared
   })
 }
 export function installedVersions(): DshRuntimeVersion[] { return listInstalledRuntimes() }

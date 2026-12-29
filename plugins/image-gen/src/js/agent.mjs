@@ -9,7 +9,8 @@
 import { getProtocol } from './providers.mjs'
 import { getGifOptions } from './gifOutput.mjs'
 import { fromDataUrl, toDataUrl } from './netFetch.mjs'
-import { saveAsset, attachRecord } from './assets.mjs'
+import { saveAsset, attachRecord, deleteAsset, removeRecordByAsset } from './assets.mjs'
+import { persistAttachment } from './attachments.mjs'
 import { saveAssetToDirectory } from './backendBridge.mjs'
 
 const SESSIONS_KEY = 'image-gen.sessions.v1'
@@ -23,44 +24,120 @@ function store() {
 
 /* —— 会话索引 + 分键读写 —— */
 
-export async function loadSessionIndex() {
-  try {
-    const saved = await store().storage.get(SESSIONS_KEY)
-    if (Array.isArray(saved)) return saved
-  } catch { /* 首次 */ }
-  return []
+// 所有涉及会话索引的读改写共用队列。读取失败直接交给界面处理，不能写回空会话。
+let sessionTail = Promise.resolve()
+function queueSession(work) {
+  const job = sessionTail.then(work)
+  sessionTail = job.catch(() => {})
+  return job
 }
 
-export async function loadSession(id) {
-  try {
-    const saved = await store().storage.get(sessionKey(id))
-    if (Array.isArray(saved)) return saved
-  } catch { /* 空 */ }
-  return []
+async function readList(key) {
+  const saved = await store().storage.get(key)
+  if (saved == null) return []
+  if (!Array.isArray(saved)) throw new Error('会话记录格式异常，已停止写入')
+  return saved
 }
 
-/** 写分键 + 同步索引（标题 = 首条 prompt 截 24 字） */
-export async function persistSession(session) {
-  const storage = store().storage
-  const firstPrompt = session.messages.find(m => m.role === 'user')?.prompt ?? ''
-  const index = await loadSessionIndex()
-  const found = index.findIndex(s => s.id === session.id)
-  const previous = found >= 0 ? index[found] : null
-  // 用户手动改过名的（renamed）保留原名，不被「首条提示词」规则覆盖
-  const title = previous?.renamed ? previous.title
-    : firstPrompt.replace(/\s+/g, ' ').trim().slice(0, 24) || '新会话'
-  await storage.set(sessionKey(session.id), session.messages)
-  const entry = { id: session.id, title, updatedAt: Date.now(), ...(previous?.renamed ? { renamed: true } : {}) }
+export function loadSessionIndex() {
+  return queueSession(() => readList(SESSIONS_KEY))
+}
+
+export function loadSession(id) {
+  return queueSession(() => readList(sessionKey(id)))
+}
+
+async function writeSession(id, messages) {
+  const index = await readList(SESSIONS_KEY)
+  const found = index.findIndex(s => s.id === id)
+  const previous = index[found]
+  const firstPrompt = messages.find(m => m.role === 'user')?.prompt ?? ''
+  const title = previous?.renamed ? previous.title : firstPrompt.replace(/\s+/g, ' ').trim().slice(0, 24) || '新会话'
+  const entry = { id, title, updatedAt: Date.now(), ...(previous?.renamed ? { renamed: true } : {}) }
   if (found >= 0) index[found] = entry
   else index.unshift(entry)
-  await storage.set(SESSIONS_KEY, index)
+  await store().storage.commit([
+    { op: 'set', key: sessionKey(id), value: JSON.parse(JSON.stringify(messages)) },
+    { op: 'set', key: SESSIONS_KEY, value: index },
+  ])
 }
 
-export async function deleteSession(id) {
-  const storage = store().storage
-  await storage.remove(sessionKey(id))
-  const index = await loadSessionIndex()
-  await storage.set(SESSIONS_KEY, index.filter(s => s.id !== id))
+export function persistSession({ id, messages }) {
+  if (!id) return Promise.resolve()
+  return queueSession(() => writeSession(id, messages))
+}
+
+// 将引用和消息一起保存。未发送的图片只在输入框内保留，不占用宿主图片配额。
+export function saveReferenceMessage(id, previous, message, attachments) {
+  return queueSession(async () => {
+    const refs = []
+    try {
+      for (const item of attachments) refs.push(await persistAttachment(item))
+      const saved = { ...message, attachments: refs }
+      await writeSession(id, [...previous, saved])
+      return saved
+    } catch (error) {
+      // 写入回执不确定时，读回消息核对归属。读取也失败时保留资源。
+      const stored = await readList(sessionKey(id)).catch(() => null)
+      const committed = stored?.find(item => item.id === message.id)
+      if (committed) return committed
+      if (stored) {
+        for (const ref of refs) await deleteAsset(ref.assetId).catch(() => {})
+      }
+      throw error
+    }
+  })
+}
+
+export function deleteSession(id) {
+  return queueSession(async () => {
+    const index = await readList(SESSIONS_KEY)
+    const messages = await readList(sessionKey(id))
+    await store().storage.commit([
+      { op: 'remove', key: sessionKey(id) },
+      { op: 'set', key: SESSIONS_KEY, value: index.filter(s => s.id !== id) },
+    ])
+    const owned = new Set(messages.flatMap(item => item.attachments || []).filter(item => item.owned === true).map(item => item.assetId))
+    for (const assetId of owned) await deleteAsset(assetId).catch(() => {})
+  })
+}
+
+export function renameStoredSession(id, title) {
+  return queueSession(async () => {
+    const index = await readList(SESSIONS_KEY)
+    const entry = index.find(item => item.id === id)
+    if (!entry) return
+    Object.assign(entry, { title, renamed: true })
+    await store().storage.commit([{ op: 'set', key: SESSIONS_KEY, value: index }])
+  })
+}
+
+export function withoutImage(messages, assetId) {
+  return messages.map(message => {
+    if (message.role !== 'assistant' || !Array.isArray(message.images)) return message
+    const images = message.images.filter(image => image.assetId !== assetId)
+    if (images.length === message.images.length) return message
+    return images.length ? { ...message, images } : { ...message, images, status: 'error', error: '图片已删除' }
+  })
+}
+
+/** 会话和预览库都可发起删除。先在同一事务里摘掉双方引用，再删除图片。 */
+export function deleteGeneratedImage(assetId, sessionId) {
+  return queueSession(async () => {
+    await removeRecordByAsset(assetId, async matching => {
+      const sessions = new Set(matching.map(record => record.sessionId).filter(Boolean))
+      if (sessionId) sessions.add(sessionId)
+      const updates = []
+      for (const id of sessions) {
+        const key = sessionKey(id)
+        const messages = await readList(key)
+        const next = withoutImage(messages, assetId)
+        if (next.some((message, index) => message !== messages[index])) updates.push({ op: 'set', key, value: next })
+      }
+      return updates
+    })
+    await deleteAsset(assetId)
+  })
 }
 
 /* —— 尺寸 → 提示词后缀（chat / responses 协议用） —— */
@@ -115,6 +192,7 @@ export async function runGeneration(ctx) {
   const ms = Date.now() - startAt
   const images = []
   const savedPaths = []
+  const recordId = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
   for (let i = 0; i < result.images.length; i += 1) {
     const img = result.images[i]
@@ -134,11 +212,7 @@ export async function runGeneration(ctx) {
     } else {
       savedPaths.push('')
     }
-  }
-
-  const recordId = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-  for (let i = 0; i < images.length; i += 1) {
-    // 每张图一条记录（同批共享 prompt/meta），预览库多图不丢
+    // 每张图单独提交，后续图片失败或取消时仍能从预览库找回已生成的图片。
     await attachRecord({
       id: `${recordId}-${i + 1}`,
       ...images[i],

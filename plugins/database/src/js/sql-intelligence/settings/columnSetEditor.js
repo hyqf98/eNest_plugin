@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 import { esc, options, uid } from './formMarkup.js'
 import { bindColumnOrder } from './columnOrder.js'
 import { svgIcon } from '@db/icons.js'
@@ -23,7 +24,7 @@ export function mountColumnSetEditor(root, context) {
     const entries = context.getDraft().columnSets
     if (!entries.some(item => item.id === selectedId)) selectedId = entries[0]?.id || ''
     const item = current()
-    root.innerHTML = `<div class="sql-section-heading"><h3>常用字段组</h3><div class="sql-inline-actions">${context.getQueryColumnSet ? `<button class="btn" data-import-query-set ${importing ? 'disabled' : ''}>从当前 SQL 新建</button>` : ''}<button class="btn" data-new-set>新建字段组</button></div></div><p class="muted" data-query-set-state role="status">${esc(queryMessage)}</p><div class="sql-item-layout"><div class="sql-item-list" role="list" aria-label="字段组">${entries.map(entry => `<button class="sql-item ${entry.id === selectedId ? 'active' : ''}" data-select-set="${esc(entry.id)}" role="listitem"><strong>${esc(entry.label || entry.id)}</strong><small>${esc(entry.scope?.table || '未选表')} · ${entry.columns?.length || 0} 个字段</small></button>`).join('') || '<p class="muted">暂无字段组</p>'}</div><div class="sql-item-editor" ${item ? '' : 'hidden'}>${item ? editorMarkup(item) : ''}</div></div>`
+    root.innerHTML = `<div class="sql-section-heading"><h3>常用字段组</h3><div class="sql-inline-actions">${context.getQueryColumnSet ? `<button class="btn" data-import-query-set ${importing ? 'disabled' : ''}>从当前 SQL 新建</button>` : ''}<button class="btn" data-new-set>新建字段组</button></div></div><p class="muted" data-query-set-state role="status">${esc(queryMessage)}</p><div class="sql-item-layout"><div class="sql-item-list" role="list" aria-label="字段组">${entries.map(entry => `<button class="sql-item ${entry.id === selectedId ? 'active' : ''}" data-select-set="${esc(entry.id)}" role="listitem"><strong>${esc(entry.label || entry.id)}</strong><small>${esc(entry.scope?.table || '未选表')} · ${entry.columns?.length || 0} 个字段</small></button>`).join('') || '<p class="pk-empty-state is-compact"><span>暂无字段组</span></p>'}</div><div class="sql-item-editor" ${item ? '' : 'hidden'}>${item ? editorMarkup(item) : ''}</div></div>`
   }
 
   function editorMarkup(item) {
@@ -40,7 +41,7 @@ export function mountColumnSetEditor(root, context) {
     const target = { ...scope(), connectionId: scope().connectionId || context.getScope().connectionId }
     try {
       const note = root.querySelector('[data-column-state]')
-      if (note) note.textContent = explicit ? '正在读取表结构…' : '正在读取缓存…'
+      if (note) showLoading(note, explicit ? '正在读取表结构…' : '正在读取缓存…')
       const next = explicit && context.ensureCatalog ? await context.ensureCatalog(target, { table: target.table, schema: target.schema }) : await context.getCatalog?.(target)
       if (destroyed || request !== loadGeneration) return
       catalog = next || null
@@ -149,5 +150,5 @@ export function mountColumnSetEditor(root, context) {
 }
 
 function columnPickerMarkup(columns, selected) {
-  return columns.length ? columns.map(column => `<label><input type="checkbox" data-toggle-column="${esc(column.name)}" ${selected.includes(column.name) ? 'checked' : ''}><span title="${esc([column.name, column.comment, column.type].filter(Boolean).join(' · '))}">${esc(column.name)}<small>${esc(column.comment || column.type || '')}</small></span></label>`).join('') : '<span class="muted">暂无缓存字段，可读取表结构或在下方输入。</span>'
+  return columns.length ? columns.map(column => `<label><input type="checkbox" data-toggle-column="${esc(column.name)}" ${selected.includes(column.name) ? 'checked' : ''}><span title="${esc([column.name, column.comment, column.type].filter(Boolean).join(' · '))}">${esc(column.name)}<small>${esc(column.comment || column.type || '')}</small></span></label>`).join('') : '<span class="pk-empty-state is-compact"><span>暂无缓存字段，可读取表结构或在下方输入。</span></span>'
 }

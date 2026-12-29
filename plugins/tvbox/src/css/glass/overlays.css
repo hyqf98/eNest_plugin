@@ -92,13 +92,6 @@ html[data-pk-glass] .tb-dialog-body {
   padding: var(--glass-space-2);
 }
 
-html[data-pk-glass] .tb-dialog-empty {
-  padding: var(--glass-space-5);
-  font-size: var(--glass-text-base);
-  color: var(--text-3);
-  text-align: center;
-}
-
 /* ── 直播页 ─────────────────────────────────────────────────── */
 
 html[data-pk-glass] .tb-live {
@@ -232,16 +225,6 @@ html[data-pk-glass] .tb-live-channel-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-html[data-pk-glass] .tb-live-loading {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: var(--glass-space-2);
-  padding: var(--glass-space-3);
-  font-size: var(--glass-text-sm);
-  color: var(--text-3);
 }
 
 html[data-pk-glass] .tb-live-hint {

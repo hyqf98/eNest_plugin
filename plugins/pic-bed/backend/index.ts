@@ -14,13 +14,13 @@
 
 import { beginShutdown, currentScope, initializeRuntime, installSignalHandlers, isClosing, logMessage, onShutdown, parentPort, postEvent, receiveHostResponse, requestHost } from './runtime.ts'
 import { getSettings, listBeds, listGallery, newBedId, putBed, removeBed, saveSettings, updateGalleryItem } from './store.ts'
-import { cancelUpload, listTasks, registerTask, removeItems, runUpload } from './upload.ts'
+import { cancelUpload, listTasks, registerTask, removalInfo, removeItems, runUpload, sharedObjectIds } from './upload.ts'
 import { galleryImage } from './thumb.ts'
 import { startUploadService } from './http-service.ts'
 import { bedDefinitions, providerOf, secretKeysOf } from './providers/index.ts'
 import { hex } from './sign.ts'
 import { METHODS, EVENTS } from '../src/shared/contracts.ts'
-import type { AppSettings, Bed, GalleryItem, GalleryPage, GalleryQuery } from '../src/shared/contracts.ts'
+import type { AppSettings, Bed, GalleryItem, GalleryPage, GalleryQuery, RemovalTarget } from '../src/shared/contracts.ts'
 
 const port = parentPort()
 let ready: Promise<void> | undefined
@@ -105,6 +105,7 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
       // 没重新填的沿用已有的引用——凭据引用不回传页面，所以由后端在这里合并。
       const input = (args[0] ?? {}) as Partial<Bed> & { secrets?: Record<string, string> }
       const existing = typeof input.id === 'string' ? (await listBeds()).find(bed => bed.id === input.id) : undefined
+      if (existing && input.kind !== existing.kind) throw new Error('已有图床无法切换服务类型，请新建图床')
       const secrets: Record<string, string> = { ...(existing?.secrets ?? {}) }
       for (const [key, ref] of Object.entries(input.secrets ?? {})) {
         if (ref) secrets[key] = ref
@@ -118,7 +119,9 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
       const beds = await putBed(bed)
       // 第一个图床自动成为默认：用户添加完就能直接上传，不用再去找「设为默认」
       const settings = !before.length ? await saveSettings({ defaultBedId: bed.id }) : await getSettings()
-      return { beds: beds.map(publicBed), settings }
+      const retained = new Set(beds.flatMap(item => Object.values(item.secrets)))
+      const releaseRefs = Object.values(existing?.secrets ?? {}).filter(ref => !retained.has(ref))
+      return { beds: beds.map(publicBed), settings, releaseRefs }
     }
     case METHODS.settingsSave: {
       // 只改偏好；图床列表原样返回，方便页面一次刷新
@@ -178,7 +181,10 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
     /* ---------------- 相册 ---------------- */
     case METHODS.galleryList: {
       const query = (args[0] ?? {}) as GalleryQuery
-      return pageOf(await listGallery(), query)
+      const [gallery, beds] = await Promise.all([listGallery(), listBeds()])
+      const page = pageOf(gallery, query)
+      const shared = sharedObjectIds(gallery, beds)
+      return { ...page, items: page.items.map(item => ({ ...item, removal: removalInfo(item, beds.find(bed => bed.id === item.bedId), shared.has(item.id)) })) }
     }
     case METHODS.galleryUpdate: {
       const updated = await updateGalleryItem(requireString(args[0], '记录', 64), (args[1] ?? {}) as { url?: string; fileName?: string })
@@ -187,11 +193,13 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
       return updated
     }
     case METHODS.galleryRemove: {
-      const ids = Array.isArray(args[0]) ? (args[0] as unknown[]).filter((id): id is string => typeof id === 'string') : []
-      if (!ids.length) return { removed: [], failed: [] }
-      const settings = await getSettings()
-      const outcome = await removeItems(ids, typeof args[1] === 'boolean' ? args[1] : settings.deleteRemote)
-      return { removed: outcome.removed.map(item => item.id), failed: outcome.failed }
+      const targets = args[0] as RemovalTarget[]
+      if (!Array.isArray(targets) || !targets.length || targets.length > 200 || targets.some(target => !target || typeof target.remote !== 'boolean' || typeof target.revision !== 'string')) {
+        throw new Error('请刷新相册后重新确认删除对象')
+      }
+      const ids = targets.map(target => requireString(target.id, '记录', 64))
+      const outcome = await removeItems(ids, targets)
+      return { ...outcome, removed: outcome.removed.map(item => item.id) }
     }
     case METHODS.galleryImage: {
       const item = (await listGallery()).find(candidate => candidate.id === requireString(args[0], '记录', 64))

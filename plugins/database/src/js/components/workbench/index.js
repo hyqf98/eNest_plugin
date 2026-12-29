@@ -18,6 +18,7 @@ import * as transactions from './transactions.js'
 import * as inspect from './inspect.js'
 import * as taskPages from './task-pages.js'
 import { closeSideSheets } from '../../sideSheet.js'
+import { DatabaseDashboard } from '../dashboard/index.js'
 
 export { normalizeShortcut } from './shared.js'
 
@@ -28,6 +29,7 @@ export class DatabaseWorkbench {
     this.header = this.root.querySelector('.ide-tabbar'); this.tabList = this.root.querySelector('#workspace-tabs')
     this.pageHost = document.createElement('div'); this.pageHost.className = 'wb-page-host'; this.root.querySelector('.ide-editor-area').append(this.pageHost)
     this.pages = new Map(); this.pageRoot = document.createElement('section'); this.pageRoot.className = 'wb-page'; this.pageHost.append(this.pageRoot)
+    this.dashboard = new DatabaseDashboard(this)
     this.connectionSeeds = new Map()
     this.importContexts = new Map()
     this.tableDesignTasks = new Map()
@@ -270,6 +272,7 @@ export class DatabaseWorkbench {
   }
   render() {
     const active = activeWorkspaceTab(), connected = this.ctx.isConnected()
+    if (this.mode !== 'shell' || !['home', 'empty'].includes(this.page)) this.dashboard.leave(active)
     if (this.page === 'query' && active?.kind === 'query') this.lastQueryTabId = active.id
     this.root.dataset.surface = this.mode; this.root.dataset.page = this.page
     this.navigation.update(); this.renderTabs()
@@ -284,7 +287,8 @@ export class DatabaseWorkbench {
       const key = this.page === 'empty' ? 'empty' : active?.id || this.page; let page = this.pages.get(key)
       const fresh = !page
       if (!page) { page = document.createElement('section'); page.className = 'wb-page'; page.id = `page-${key}`; page.setAttribute('role', 'tabpanel'); this.pages.set(key, page); this.pageHost.append(page) }
-      this.pageHost.replaceChildren(page); this.pageRoot = page
+      if (this.pageHost.firstElementChild !== page || this.pageHost.childElementCount !== 1) this.pageHost.replaceChildren(page)
+      this.pageRoot = page
       page.classList.toggle('wb-library-page', this.page === 'history' || this.page === 'documents')
       if (this.page === 'empty' || this.page === 'home') this.renderEmpty()
       else if (['connection', 'tableDesign', 'import', 'assistant', 'sync'].includes(this.page)) taskPages.renderTaskPage(this, active, page)
@@ -302,7 +306,10 @@ export class DatabaseWorkbench {
   update() {
     this.renderTabs()
     if (['query', 'object'].includes(this.page)) this.renderObjectBar()
-    else if ((this.page === 'empty' || this.page === 'home') && this.pageRoot && (this.welcomeConnections !== state.connections || this.welcomeDrivers !== state.runtime.dialects)) this.renderEmpty()
+    else if (this.page === 'empty' || this.page === 'home') {
+      if (this.mode === 'shell') this.dashboard.sync()
+      else if (this.welcomeConnections !== state.connections || this.welcomeDrivers !== state.runtime.dialects) this.renderEmpty()
+    }
     this.navigation.update()
     void this.ctx.editor().setSurface(this.mode, this.ctx.isConnected() && this.page === 'query')
   }

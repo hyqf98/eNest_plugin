@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { call, loadCover, loadProgress, saveHistoryEntry, isFavorited, toggleFavorite } from '../js/api.js'
+import { call, loadProgress, saveHistoryEntry, isFavorited, toggleFavorite } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
-import { ChapterList, ErrorBox, Loading } from './widgets.jsx'
+import { ChapterList, CoverImage, ErrorBox, Loading, TaskProgress, RefreshButton } from './widgets.jsx'
 
 /** 详情页：封面 + 简介 + 章节 + 缓存整本 */
 export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead }) {
   const [info, setInfo] = useState(null)
-  const [cover, setCover] = useState('')
   const [descOpen, setDescOpen] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -37,7 +36,9 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
 
   const reloadInfo = useCallback(async () => {
     const request = ++detailRequest.current
-    setLoading(true); setError(''); setInfo(null); setCover(''); setDescOpen(false)
+    setLoading(true); setError(''); setInfo(null); setDescOpen(false)
+    setChapters([])
+    setTocError('')
     try {
       const [details, progress] = await Promise.all([call('book.info', [sourceKey, bookId]), loadProgress()])
       if (request !== detailRequest.current) return
@@ -45,9 +46,6 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
       setInfo(details)
       setLoading(false)
       if (details?.title) void saveHistoryEntry({ sourceKey, bookId, title: details.title, author: details.author, cover: details.cover }).catch(() => {})
-      // 封面三级回退：coverUrl → 站内固定路径 → 详情页 og:image（后端 cover.load 内部完成）
-      const image = await loadCover(sourceKey, details?.cover || '', bookId).catch(() => '')
-      if (request === detailRequest.current) setCover(image)
     } catch (e) {
       if (request !== detailRequest.current) return
       notifyError(e)
@@ -134,15 +132,16 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
       <div className="nh-detail-bar">
         <button className="pk-iconbtn pk-iconbtn--sm" onClick={onBack} aria-label="返回" title="返回"
           dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
-        <span className="nh-detail-title">{loading ? '加载中…' : info?.title || hintTitle || ''}</span>
+        <span className="nh-detail-title">{info?.title || hintTitle || ''}</span>
+        <RefreshButton label="刷新详情和目录" disabled={loading || tocLoading || cacheState.busy} onClick={reloadInfo} />
       </div>
-      {loading && <Loading label="加载详情中…" />}
+      {loading && <Loading label="正在加载详情…" />}
       {error && <ErrorBox message={error} onRetry={() => void reloadInfo()} />}
       {!loading && !error && info && (
         <div className="nh-detail-body">
           <div className="nh-detail-hero">
             <div className="nh-detail-cover">
-              {cover ? <img src={cover} alt="" /> : <span className="nh-card-fallback" aria-hidden>{(info.title || '书')[0]}</span>}
+              <CoverImage book={{ sourceKey, bookId, cover: info.cover, title: info.title || hintTitle }} />
             </div>
             <div className="nh-detail-meta">
               <h2>{info.title}</h2>
@@ -180,15 +179,20 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
                     data-tone="danger"
                     aria-label="删除缓存"
                     title="删除缓存"
-                    onClick={() => void call('cache.remove', [sourceKey, bookId]).then(() => setCacheState(prev => ({ ...prev, cachedChapters: [] })))}
+                    onClick={() => void call('cache.remove', [sourceKey, bookId]).then(() => setCacheState(prev => ({ ...prev, cachedChapters: [] }))).catch(notifyError)}
                     dangerouslySetInnerHTML={{ __html: pkIcon('trash') }}
                   />
                 )}
               </div>
+              {cacheState.busy && (
+                <TaskProgress label="整本缓存进度"
+                  done={(cacheState.progress.doneChapters || 0) + (cacheState.progress.failedChapters || 0)}
+                  total={cacheState.progress.totalChapters} />
+              )}
               {progressText && <p className="pk-muted nh-cache-progress">{progressText}</p>}
             </div>
           </div>
-          {tocLoading && <Loading label="加载目录中…" />}
+          {tocLoading && <Loading compact label="正在加载目录…" />}
           {tocError && <ErrorBox message={tocError} onRetry={() => void loadToc()} />}
           {!tocLoading && !tocError && (
             chapters.length > 0
@@ -200,7 +204,7 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
                   cachedChapters={cacheState.cachedChapters}
                 />
               )
-              : <div className="nh-empty">该书没有章节信息</div>
+              : <div className="pk-empty-state is-compact"><span>该书没有章节信息</span></div>
           )}
         </div>
       )}

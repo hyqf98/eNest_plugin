@@ -17,128 +17,17 @@ html[data-pk-glass] .nh-app {
   box-sizing: border-box;
 }
 
-html[data-pk-glass] .nh-rail {
-  width: 200px;
-  padding: 0;
-  overflow: hidden;
-}
-
-html[data-pk-glass] .nh-rail-inner {
-  flex: 1 1 auto;
-  width: 100%;
-  margin: 0;
-  padding: 10px;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
 html[data-pk-glass] .nh-main {
   padding: 0;
   overflow: hidden;
   gap: 0;
 }
 
-html[data-pk-glass] .nh-main > :not(.pk-empty-state) {
+html[data-pk-glass] .nh-main > :not(.pk-empty-state, .pk-loading-state, .nh-global-search, .nh-error) {
   height: 100%;
   box-sizing: border-box;
   padding: var(--glass-space-5) var(--glass-space-6);
 }
-
-/* ── 导航栏：搜索入口、页面切换与刷新 ─────────────────── */
-
-html[data-pk-glass] .nh-rail-inner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-space-2);
-}
-
-html[data-pk-glass] .nh-rail-search {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  width: 100%;
-  height: 32px;
-  padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
-  border: 1px solid var(--glass-field-border);
-  border-radius: var(--glass-control-radius-sm);
-  background: var(--glass-field-bg);
-  color: var(--text-3);
-  font-size: var(--glass-text-base);
-  text-align: start;
-  cursor: text;
-  box-shadow: var(--glass-field-shadow);
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
-}
-
-html[data-pk-glass] .nh-rail-search:hover {
-  border-color: var(--glass-field-border-hover);
-  background: var(--glass-field-bg-hover);
-}
-
-html[data-pk-glass] .nh-rail-search svg { width: 14px; height: 14px; }
-html[data-pk-glass] .nh-rail-search > span:nth-child(2) { flex: 1 1 auto; text-align: start; }
-
-html[data-pk-glass] .nh-rail-search kbd {
-  padding: 1px 5px;
-  color: var(--text-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-3xs);
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
-  font-family: var(--font);
-  font-size: var(--glass-text-xs);
-  line-height: 1.5;
-}
-
-html[data-pk-glass] .nh-rail-group {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-html[data-pk-glass] .nh-rail-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: var(--glass-space-2);
-}
-
-html[data-pk-glass] .nh-rail-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  width: 100%;
-  min-height: 34px;
-  padding: var(--glass-space-1) var(--glass-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-xs);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-medium);
-  text-align: start;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-
-html[data-pk-glass] .nh-rail-btn:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
-}
-
-html[data-pk-glass] .nh-rail-btn.pk-active {
-  color: var(--glass-accent-ink);
-  background: var(--glass-row-selected);
-  font-weight: var(--glass-weight-semibold);
-}
-
-html[data-pk-glass] .nh-rail-btn:active:not(:disabled) { transform: scale(0.97); }
-html[data-pk-glass] .nh-rail-icon { display: grid; place-items: center; width: 18px; flex: none; }
-html[data-pk-glass] .nh-rail-icon svg { width: 17px; height: 17px; }
 
 /* 设置与书源由标题和间距分组。 */
 html[data-pk-glass] .nh-set-group h3,
@@ -193,15 +82,6 @@ html[data-pk-glass] .nh-seg.pk-active {
 
 html[data-pk-glass] .nh-seg:active:not(:disabled) { transform: scale(0.96); }
 
-/* 页签组：装进一条浅底胶囊里，选中项浮起来，和侧栏导航的层级区分开。 */
-html[data-pk-glass] .nh-seg-group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--glass-space-1);
-}
-
-html[data-pk-glass] .nh-browse-tabs { padding-bottom: var(--glass-space-4); }
-
 /* 禁用态整体压暗，避免红字白底看起来仍可点。 */
 html[data-pk-glass] .nh-main .pk-btn:disabled,
 html[data-pk-glass] .nh-main .pk-btn.nh-danger:disabled,
@@ -225,14 +105,12 @@ html[data-pk-glass] .nh-main .pk-btn[data-tone="danger"]:hover:not(:disabled) {
 }
 
 /* 图标按钮：方盒居中，跟随玻璃层级。 */
-html[data-pk-glass] .nh-main .pk-iconbtn,
-html[data-pk-glass] .nh-rail .pk-iconbtn {
+html[data-pk-glass] .nh-main .pk-iconbtn {
   border-radius: var(--glass-radius-xs);
   transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-pk-glass] .nh-main .pk-iconbtn:active:not(:disabled),
-html[data-pk-glass] .nh-rail .pk-iconbtn:active:not(:disabled) { transform: scale(0.94); }
+html[data-pk-glass] .nh-main .pk-iconbtn:active:not(:disabled) { transform: scale(0.94); }
 
 /* ── 搜索框与下拉 ─────────────────────────────────────────── */
 
@@ -302,7 +180,6 @@ html[data-pk-glass] .nh-searchbox-item.is-active {
 
 html[data-pk-glass] .nh-searchbox-item-icon { display: inline-grid; place-items: center; margin-right: 6px; color: var(--text-3); vertical-align: -2px; }
 html[data-pk-glass] .nh-searchbox-item-icon svg { width: 13px; height: 13px; }
-html[data-pk-glass] .nh-searchbox-loading-row { color: var(--text-3); font-size: var(--glass-text-sm); }
 
 /* ── 书籍卡片 ─────────────────────────────────────────────── */
 
@@ -414,7 +291,6 @@ html[data-pk-glass] .nh-detail-cover {
 html[data-pk-glass] .nh-detail-meta h2 { font-size: var(--glass-text-lg); font-weight: var(--glass-weight-bold); }
 html[data-pk-glass] .nh-detail-meta p { color: var(--text-2); font-size: var(--glass-text-base); }
 html[data-pk-glass] .nh-detail-desc { color: var(--text); font-size: var(--glass-text-base); line-height: 1.7; }
-html[data-pk-glass] .nh-detail-desc:not(.is-open)::after { background: linear-gradient(transparent, var(--surface)); }
 html[data-pk-glass] .nh-desc-toggle { color: var(--accent); font-size: var(--glass-text-sm); }
 
 html[data-pk-glass] .nh-chapter {
@@ -479,6 +355,9 @@ html[data-pk-glass] .nh-proxy-input {
 /* 开关：把原生复选框画成 iOS 风格的滑动开关，保留 input 语义与键盘操作。 */
 html[data-pk-glass] .nh-set-control input[type="checkbox"] {
   position: relative;
+  box-sizing: border-box;
+  flex: none;
+  padding: 0;
   inline-size: 38px;
   block-size: 22px;
   margin: 0;
@@ -502,7 +381,7 @@ html[data-pk-glass] .nh-set-control input[type="checkbox"]::after {
   border-radius: var(--glass-radius-pill);
   background: #fff;
   box-shadow: 0 2px 5px color-mix(in srgb, var(--text) 26%, transparent);
-  transition: transform 180ms cubic-bezier(.3, .9, .35, 1.1);
+  transition: transform 180ms ease;
 }
 
 html[data-pk-glass] .nh-set-control input[type="checkbox"]:checked {
@@ -658,19 +537,6 @@ html[data-pk-glass] .nh-import-form .pk-input:focus-visible {
   box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
 }
 
-/* ── 加载态 ───────────────────────────────────────────────── */
-
-html[data-pk-glass] .nh-loading-badge {
-  width: 52px;
-  height: 52px;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  border-radius: var(--glass-radius-md);
-  background: var(--glass-row-selected);
-}
-
-html[data-pk-glass] .nh-loading-text { color: var(--text-2); font-size: var(--glass-text-sm); }
-html[data-pk-glass] .nh-skeleton-hint { color: var(--text-3); font-size: var(--glass-text-sm); }
-
 /* 错误条：左侧色条 + 中性底，不再整块铺粉。 */
 html[data-pk-glass] .nh-error {
   justify-content: flex-start;
@@ -712,23 +578,7 @@ html[data-pk-glass] .nh-origin-tag { font-size: var(--glass-text-xs); }
 html[data-pk-glass] .nh-detail-title { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
 html[data-pk-glass] .nh-detail-desc { line-height: 1.7; }
 
-html[data-pk-glass] .nh-filterbar { border-bottom-color: var(--glass-line); }
-html[data-pk-glass] .nh-filter-source { color: var(--text-3); font-size: var(--glass-text-sm); }
-html[data-pk-glass] .nh-agg-status { color: var(--text-3); font-size: var(--glass-text-sm); }
 html[data-pk-glass] .nh-agg-failed { color: var(--text-3); font-size: var(--glass-text-sm); }
-
-/* ── 窄屏：侧栏转为顶部横条 ───────────────────────────────── */
-
-@media (max-width: 640px) {
-  html[data-pk-glass] .nh-app { flex-direction: column; }
-  html[data-pk-glass] .nh-rail { width: 100%; }
-  html[data-pk-glass] .nh-rail-inner { flex-direction: row; align-items: center; flex-wrap: wrap; }
-  html[data-pk-glass] .nh-rail-search { width: auto; flex: 1 1 140px; }
-  html[data-pk-glass] .nh-rail-search kbd { display: none; }
-  html[data-pk-glass] .nh-rail-group { flex-direction: row; overflow: visible; }
-  html[data-pk-glass] .nh-rail-foot { flex-direction: row; padding-top: 0; border-top: 0; }
-  html[data-pk-glass] .nh-main > * { padding: var(--glass-space-4); }
-}
 
 /* ── 降级 ─────────────────────────────────────────────────── */
 
@@ -744,9 +594,7 @@ html[data-anim="low"] #root * {
   transition-duration: 0.01ms !important;
 }
 
-/* 书架卡片使用书名衬线字。窄窗以单行导航为书架留出高度。 */
-#root .nh-rail { width: clamp(158px, 16vw, 205px); }
-#root .nh-rail-inner { min-height: 0; overflow: auto; }
+/* 书架卡片使用书名衬线字。窄窗保留紧凑目录。 */
 #root .nh-searchbox input { min-height: 26px; padding-inline: 0; }
 #root .nh-searchbox-drop { max-height: min(340px, 50dvh); overflow: auto; }
 #root .nh-card-title, #root .nh-latest strong { font-family: 'Songti SC', 'Noto Serif CJK SC', serif; font-weight: 650; }
@@ -757,31 +605,7 @@ html[data-anim="low"] #root * {
 #root .nh-latest span:last-child { margin-left: auto; }
 #root .nh-seg.pk-active { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
 @media (max-width: 810px) {
-  #root .nh-app { flex-direction: column; padding: 6px; gap: 6px; }
-  #root .nh-rail { width: 100%; flex: none; }
-  #root .nh-rail-inner { flex-direction: row; flex-wrap: nowrap; gap: 6px; align-items: center; padding: 5px 8px; }
-  #root .nh-rail-group, #root .nh-rail-foot { flex-direction: row; padding: 0; margin: 0; border: none; gap: 3px; }
-  #root .nh-rail-search { display: none; }
-  #root .nh-rail-group { flex: 1; }
-  #root .nh-rail-btn { width: auto; min-height: 32px; gap: 4px; padding: 0 9px; }
-  #root .nh-main > :not(.pk-empty-state) { padding: 10px; gap: 8px; }
-  #root .nh-browse-tabs { flex: none; flex-wrap: nowrap; gap: 8px; padding-bottom: 0; }
+  #root .nh-main > :not(.pk-empty-state, .pk-loading-state, .nh-global-search, .nh-error) { padding: 10px; gap: 8px; }
   #root .nh-searchbox { flex: 1; min-width: 0; }
   #root .nh-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
-}
-
-/* 矮窗把来源和分类放在同一行，长分类列表独立滚动。 */
-#root .nh-browse .nh-seg.pk-active { background: var(--accent, #346db9); color: var(--accent-contrast, white); box-shadow: none; }
-#root .nh-filterbar { padding-block: 0 8px; margin-bottom: 10px; gap: 6px; }
-#root .nh-filter-sources { border-bottom: none; padding: 0; }
-#root .nh-filterbar:has(.nh-filter-sources > :nth-child(2):last-child) .nh-filter-source { display: none; }
-@media (max-height: 500px), (max-width: 720px) {
-  #root .nh-main .nh-browse { padding: 8px 10px; gap: 4px; }
-  #root .nh-main .nh-browse-tabs { padding-block: 0 4px; }
-  #root .nh-filterbar { flex-direction: row; flex-wrap: wrap; gap: 5px; max-height: 22vh; overflow: auto; margin: 0 0 5px; padding: 0 0 5px; }
-  #root .nh-filterbar .nh-filter-row { padding: 0; gap: 4px; border: 0; }
-  #root .nh-filterbar .nh-seg { min-height: 26px; height: 26px; padding: 0 9px; }
-  #root .nh-parts { gap: 12px; }
-  #root .nh-parts .nh-part-title { padding: 0; margin: 0 0 6px; font-size: 14px; }
-  #root .nh-parts .nh-grid-hot { grid-template-columns: repeat(auto-fill,minmax(96px,1fr)); gap: 8px; }
 }

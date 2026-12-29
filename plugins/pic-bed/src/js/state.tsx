@@ -29,10 +29,12 @@ export interface AppState {
   activeCount: number
   service: PluginServiceStatus | null
   nav: NavId
-  setNav: (nav: NavId) => void
+  navigate: (nav: NavId, panel?: string) => void
+  beforeNavigate: { current: ((leave: () => void) => void) | null }
+  targetBed: BedView | undefined
+  setTargetBed: (id: string) => void
   /** 上次进入设置时停留的面板：从子页返回时回到原处 */
   settingsPanel: string
-  setSettingsPanel: (panel: string) => void
   reloadConfig: () => Promise<void>
   saveConfig: (bed: BedDraft) => Promise<void>
   /** 只改偏好，不碰图床列表 */
@@ -64,6 +66,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [service, setService] = useState<PluginServiceStatus | null>(null)
   const [nav, setNav] = useState<NavId>('upload')
   const [settingsPanel, setSettingsPanel] = useState('beds')
+  const [targetId, setTargetBed] = useState('')
+  const beforeNavigate = useRef<((leave: () => void) => void) | null>(null)
+  const navigate = useCallback((page: NavId, panel?: string) => {
+    const leave = () => {
+      if (panel) setSettingsPanel(panel)
+      setNav(page)
+    }
+    if (beforeNavigate.current) beforeNavigate.current(leave)
+    else leave()
+  }, [])
 
   // 进度事件可能很密；内嵌视图里 requestAnimationFrame 不一定派发，用 setTimeout(0) 合并同一轮的更新
   const pending = useRef(new Map<string, UploadTask>())
@@ -136,7 +148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const hostApi = window.enest || window.zapi
         const code = hostApi?.getEnterCode?.()
         if (code === 'settings') setNav('settings')
-        offs.push(hostApi?.onEnter?.(event => { if (event.code === 'settings') setNav('settings') }) ?? (() => undefined))
+        offs.push(hostApi?.onEnter?.(event => { if (event.code === 'settings') navigate('settings', 'beds') }) ?? (() => undefined))
         setReady(true)
         void api.host.serviceStatus().then(status => { if (!disposed) setService(status) }).catch(() => undefined)
       } catch (error) {
@@ -151,7 +163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pending.current.clear()
       for (const off of offs) { try { off() } catch { /* 已释放 */ } }
     }
-  }, [applyTask, reloadConfig])
+  }, [applyTask, reloadConfig, navigate])
 
   const activeCount = useMemo(() => tasks.filter(isActive).length, [tasks])
   const defaultBed = useMemo(() => (Array.isArray(beds) ? beds.find(bed => bed.id === settings?.defaultBedId) ?? beds[0] : undefined), [beds, settings])
@@ -161,16 +173,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       defaultBedId: '', linkFormat: 'markdown', customLinkTemplate: '![$fileName]($url)', autoCopy: true, naming: 'timestamp', deleteRemote: false
     },
     definitions, tasks, activeCount, service,
-    nav, setNav, settingsPanel, setSettingsPanel,
+    nav, navigate, settingsPanel, beforeNavigate,
+    targetBed: beds.find(bed => bed.id === targetId) ?? defaultBed, setTargetBed,
     reloadConfig,
     saveConfig: async bed => {
       const result = await api.config.save(bed)
       setBeds(result.beds)
       setSettings(result.settings)
+      for (const ref of result.releaseRefs ?? []) await api.host.removeSecret(ref)
     },
     saveSettings: async patch => {
       const result = await api.settingsApi.save(patch)
       setSettings(result.settings)
+      if (patch.defaultBedId) setTargetBed('')
     },
     removeBed: async id => {
       const result = await api.config.removeBed(id)
@@ -180,7 +195,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     notify,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     defaultBed,
-  }), [ready, bootError, beds, settings, definitions, tasks, activeCount, service, nav, settingsPanel, reloadConfig, notify, defaultBed])
+  }), [ready, bootError, beds, settings, definitions, tasks, activeCount, service, nav, settingsPanel, reloadConfig, notify, defaultBed, targetId, navigate])
 
   return createElement(Context.Provider, { value }, children)
 }

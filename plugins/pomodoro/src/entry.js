@@ -1,4 +1,5 @@
 /** 命令页与计时页共用控制器，阶段回执、旧记录迁移与编辑仍在同一条队列中。 */
+import '@enest/plugin-kit/loading.css'
 import { createPomodoroController } from './timer/pomodoro.js'
 import { readIdleMinutes } from './timer/durations.js'
 import { pomodoroCard } from './tray.mjs'
@@ -14,7 +15,7 @@ function loadView() {
   if (disposed) return Promise.resolve(null)
   if (view) return view
   const root = document.getElementById('root')
-  root.textContent = '正在加载番茄钟…'
+  root.innerHTML = '<div class="pk-loading-state is-overlay" role="status">正在加载番茄钟…</div>'
   view = import('./view.js').then(({ mount }) => {
     if (disposed) return null
     return new Promise(onReady => {

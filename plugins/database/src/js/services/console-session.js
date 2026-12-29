@@ -42,9 +42,9 @@ export async function ensureConsoleConnected(context) {
     state.runtime.sessionKeys.set(connection.id, sessionKey)
     session.transactionActive = !!response?.transactionActive
     rt.completionContexts.set(session.id, { contextKnown: true, sessionContextRevision: 0 })
-    connection.lastConnectedAt = Date.now()
-    if (response?.dialect) connection.dialect = response.dialect
-    upsertConnection(connection)
+    // 后台建立连接期间可能已调整分组或收藏，只合并此次打开得到的信息。
+    const latest = getConnection(connection.id)
+    if (latest) upsertConnection({ ...latest, lastConnectedAt: Date.now(), dialect: response?.dialect || latest.dialect })
     if (!session.objectContext) void warmConsoleCatalog(session, connection, sessionKey)
     return sessionKey
   })()

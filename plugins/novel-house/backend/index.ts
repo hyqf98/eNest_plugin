@@ -12,7 +12,7 @@
  *  - URL 规则：path,{"method":"POST","body":"k={{key}}","charset":"gbk","headers":{…}}，
  *    {{key}}/{{page}} 占位符
  *
- * 存储模型（全部走 host.request storage.get/set，宿主统一插件 KV）：
+ * 存储模型（来源和索引使用宿主存储，离线正文使用插件私有后端目录）：
  *  - `sources.index`  已装源索引 [{key,name,version,enabled,url,installedAt,updatedAt}]
  *  - `source.<key>`   源 JSON 本体（UTF-8 文本）
  *  - `cookies.jar`    源站点 cookie（按源 key 隔离）
@@ -24,7 +24,9 @@
  */
 import { createHash } from 'node:crypto'
 import { readFileSync, existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
+import { OfflineCache, cacheVictims, commitRecords, fileKey, removeSourceRecords } from '@enest/plugin-kit/backend/offline-cache'
+import { SourceCookies } from '@enest/plugin-kit/backend/source-cookies'
 import { join } from 'node:path'
 import vm from 'node:vm'
 import tls from 'node:tls'
@@ -54,9 +56,8 @@ const port: ParentPort = maybePort
 let owner: string | undefined
 /** 插件包根（init 时由 BackendContext 注入）；内置书源位于 runtime/sources/ */
 let packagePath = ''
-/** 宿主授权数据目录（init 时注入）；磁盘缓存放 {appDataPath}/novel-house/cache/ */
-let appDataPath = ''
-
+/** 当前后端收到宿主 init 后才允许访问离线缓存。 */
+let cache: OfflineCache
 /* ---------------- 代理（与壳配置一致） ---------------- */
 let proxyDispatcher: ProxyAgent | null = null
 function currentEnvProxy(): string {
@@ -228,56 +229,7 @@ function sniffCharset(bytes: Uint8Array): string {
   return enc
 }
 
-/* ---------------- cookie 存储（按源 key 隔离） ---------------- */
-type CookieList = Array<{ name: string; value: string; domain: string }>
-type CookieJar = Record<string, Record<string, CookieList>>
-const cookieJars = new Map<string, Record<string, CookieList>>()
-let cookieJarLoaded = false
-
-function cookieOrigin(url: string): string {
-  try { return new URL(url).origin } catch { return '' }
-}
-async function loadCookieJar(): Promise<void> {
-  if (cookieJarLoaded) return
-  cookieJarLoaded = true
-  const stored = await storageGet('cookies.jar')
-  if (stored && typeof stored === 'object') {
-    for (const [sourceKey, jar] of Object.entries(stored as Record<string, Record<string, CookieList>>)) {
-      cookieJars.set(sourceKey, jar)
-    }
-  }
-}
-async function persistCookieJar(): Promise<void> {
-  const flat: Record<string, Record<string, CookieList>> = {}
-  for (const [sourceKey, jar] of cookieJars) flat[sourceKey] = jar
-  await storageSet('cookies.jar', flat)
-}
-function cookieHeaderFor(sourceKey: string, url: string): string {
-  const list = cookieJars.get(sourceKey)?.[cookieOrigin(url)]
-  if (!list?.length) return ''
-  return list.map(c => `${c.name}=${c.value}`).join('; ')
-}
-function storeCookiesFromResponse(sourceKey: string, url: string, headers: Headers): void {
-  const raw = headers.getSetCookie?.() ?? []
-  if (!raw.length) return
-  const origin = cookieOrigin(url)
-  if (!origin) return
-  let jar = cookieJars.get(sourceKey)
-  if (!jar) { jar = {}; cookieJars.set(sourceKey, jar) }
-  const list = jar[origin] ?? []
-  for (const line of raw) {
-    const [pair] = line.split(';')
-    const idx = pair.indexOf('=')
-    if (idx <= 0) continue
-    const name = pair.slice(0, idx).trim()
-    const value = pair.slice(idx + 1).trim()
-    const existing = list.findIndex(c => c.name === name)
-    if (existing >= 0) list[existing].value = value
-    else list.push({ name, value, domain: origin })
-  }
-  jar[origin] = list
-  void persistCookieJar().catch(() => { /* best effort */ })
-}
+const cookies = new SourceCookies(hostRequest)
 
 interface RawResponse { status: number; headers: Record<string, string>; body: string; bytes: Uint8Array; charset: string }
 interface FetchOptions {
@@ -290,6 +242,7 @@ interface FetchOptions {
 
 async function rawFetch(url: string, opts: FetchOptions, maxBytes: number, sourceKey?: string): Promise<RawResponse> {
   const target = normalizeUrl(url)
+  const session = cookies.request(sourceKey, target)
   await acquireSlot()
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS)
@@ -297,10 +250,7 @@ async function rawFetch(url: string, opts: FetchOptions, maxBytes: number, sourc
     const h = new Headers()
     for (const [k, v] of Object.entries(opts.headers ?? {})) h.set(k, v)
     if (!h.has('user-agent')) h.set('user-agent', UA)
-    if (sourceKey) {
-      const cookie = cookieHeaderFor(sourceKey, target)
-      if (cookie && !h.has('cookie')) h.set('cookie', cookie)
-    }
+    if (session?.header && !h.has('cookie')) h.set('cookie', session.header)
     const method = (opts.method ?? 'GET').toUpperCase()
     const init: RequestInit = { method, signal: controller.signal, redirect: 'follow', headers: h }
     if (opts.body !== undefined && method !== 'GET' && method !== 'HEAD') {
@@ -316,7 +266,7 @@ async function rawFetch(url: string, opts: FetchOptions, maxBytes: number, sourc
     if (buf.byteLength > maxBytes) throw new Error(`响应过大（${(buf.byteLength / 1048576).toFixed(1)}MB 超过 ${(maxBytes / 1048576).toFixed(0)}MB 上限）`)
     const responseHeaders: Record<string, string> = {}
     res.headers.forEach((v, k) => { responseHeaders[k.toLowerCase()] = v })
-    if (sourceKey) storeCookiesFromResponse(sourceKey, target, res.headers)
+    session?.receive(res.headers)
     const charset = opts.responseCharset?.toLowerCase() === 'gbk' ? 'gbk' : sniffCharset(buf)
     const body = decodeWith(buf, charset)
     return { status: res.status, headers: responseHeaders, body, bytes: buf, charset }
@@ -803,7 +753,10 @@ function runRuleJs(ctx: RuleContext, code: string): unknown {
       startBrowserAwait: () => { throw new Error('内置浏览器不可用（novel-house 无头模式）') },
     },
     cookie: {
-      getCookie: (url: unknown) => cookieHeaderFor(ctx.sourceKey, String(url ?? '')),
+      getCookie: (url: unknown) => {
+        try { return cookies.request(ctx.sourceKey, String(url ?? ''))?.header ?? '' }
+        catch { return '' }
+      },
       setCookie: () => { /* noop */ },
       removeCookie: () => { /* noop */ },
     },
@@ -963,6 +916,9 @@ async function getSource(key: string): Promise<SourceInstance> {
   const json = await loadSourceJson(key)
   if (!json) throw new Error(`书源数据丢失：${key}`)
   const src = normalizeSource(json)
+  await cookies.load()
+  if (src.key !== key || !sourcesIndex?.includes(meta)) throw new Error('书源已变更，请重新打开')
+  cookies.open(key)
   instances.set(key, src)
   return src
 }
@@ -1335,66 +1291,54 @@ function toParagraphs(text: string): string[] {
     .filter(s => s.length > 0 && !/^(请记住本书首发域名|最新网址|笔趣阁|www\..*?\.com|手机版|章节错误.*|加入书签.*|报错.*|天才一秒记住.*)$/i.test(s))
 }
 
-/* ---------------- 磁盘缓存层（整本离线） ----------------
- * 目录：{appDataPath}/novel-house/cache/
- *   texts/<sourceKey>/<sha256(bookId)>.json  单章正文 {title, paragraphs, at}
- *   meta/<sourceKey>/<bookId>.json           {book, chapters:{chId:{title,at}}, at}
- * 索引走 KV：cache.index（LRU 淘汰） */
+/** 章节数据按来源和作品隔离，缓存索引用宿主存储。 */
 const CACHE_LIMITS = { maxTotalBytes: 1024 * 1024 * 1024, maxPerBookBytes: 256 * 1024 * 1024 }
 
-function cacheRoot(): string {
-  if (!appDataPath) throw new Error('缓存目录不可用（缺少宿主数据目录）')
-  return join(appDataPath, 'novel-house', 'cache')
-}
-const cacheTextDir = (sourceKey: string) => join(cacheRoot(), 'texts', safeDirName(sourceKey))
-const cacheMetaDir = (sourceKey: string) => join(cacheRoot(), 'meta', safeDirName(sourceKey))
-const cacheTextFile = (sourceKey: string, bookId: string, chId: string) => join(cacheTextDir(sourceKey), `${createHash('sha256').update(bookId + '|' + chId).digest('hex')}.json`)
-const cacheMetaFile = (sourceKey: string, bookId: string) => join(cacheMetaDir(sourceKey), `${encodeURIComponent(bookId).replace(/[%.]/g, '_')}.json`)
+function textFile(bookId: string, chId: string) { return fileKey(bookId + '|' + chId) + '.json' }
 function safeDirName(key: string): string {
   try { return new URL(key).host.replace(/[^\w.-]/g, '_') } catch { return createHash('sha256').update(key).digest('hex').slice(0, 16) }
 }
 
-interface CacheChapterMeta { title: string; at: number }
+interface CacheChapterMeta { title: string; at: number; bytes?: number; legacy?: boolean }
 interface CacheMeta { book: { id: string; title: string; cover?: string }; info?: unknown; chapters: Record<string, CacheChapterMeta>; at: number; bytes?: number }
-interface CacheIndexEntry { sourceKey: string; bookId: string; title: string; bytes: number; chapters: number; at: number }
+interface CacheIndexEntry { sourceKey: string; bookId: string; title: string; bytes: number; chapters: number; at: number; private?: boolean }
 
 async function readCacheMeta(sourceKey: string, bookId: string): Promise<CacheMeta | null> {
-  try { return JSON.parse(await readFile(cacheMetaFile(sourceKey, bookId), 'utf-8')) as CacheMeta } catch { return null }
+  let raw = await cache.read(sourceKey, bookId, 'meta.json')
+  const legacy = !raw
+  if (legacy) {
+    // 必须有宿主保存的同源索引和匹配的作品标识才读旧缓存。删除索引后不能再次读出。
+    const index = await loadCacheIndex()
+    if (!index.some(row => !row.private && row.sourceKey === sourceKey && row.bookId === bookId)) return null
+    const name = encodeURIComponent(bookId).replace(/[%.]/g, '_') + '.json'
+    raw = await cache.readLegacy('meta', safeDirName(sourceKey), name)
+  }
+  if (!raw) return null
+  const meta: CacheMeta = JSON.parse(raw.toString('utf8'))
+  if (meta?.book?.id !== bookId || !meta.chapters) return null
+  if (legacy) for (const chapter of Object.values(meta.chapters)) chapter.legacy = true
+  return meta
 }
 async function writeCacheMeta(sourceKey: string, bookId: string, meta: CacheMeta): Promise<void> {
-  await mkdir(cacheMetaDir(sourceKey), { recursive: true })
-  await writeFile(cacheMetaFile(sourceKey, bookId), JSON.stringify(meta))
+  await cache.write(sourceKey, bookId, 'meta.json', JSON.stringify(meta))
 }
 async function loadCacheIndex(): Promise<CacheIndexEntry[]> {
   const v = await storageGet('cache.index')
   return Array.isArray(v) ? v as CacheIndexEntry[] : []
 }
 async function saveCacheIndex(list: CacheIndexEntry[]): Promise<void> {
-  await storageSet('cache.index', list)
+  await commitRecords(hostRequest, [{ op: 'set', key: 'cache.index', value: list }])
 }
 async function evictCacheIfNeeded(): Promise<void> {
-  let list = await loadCacheIndex()
-  let total = list.reduce((s, e) => s + (e.bytes || 0), 0)
-  const victims = list.filter(e => total - (e.bytes || 0) >= CACHE_LIMITS.maxTotalBytes * 0.9).sort((a, b) => a.at - b.at)
-  for (const v of victims) {
-    await rm(cacheTextDir(v.sourceKey), { recursive: true, force: true }).catch(() => {})
-    await rm(cacheMetaFile(v.sourceKey, v.bookId), { force: true }).catch(() => {})
-    total -= v.bytes || 0
-    list = list.filter(e => !(e.sourceKey === v.sourceKey && e.bookId === v.bookId))
-  }
-  if (victims.length) await saveCacheIndex(list)
+  const list = await loadCacheIndex()
+  const victims = cacheVictims(list, CACHE_LIMITS.maxTotalBytes)
+  for (const victim of victims) await cache.remove(victim.sourceKey, victim.bookId)
+  if (victims.length) await saveCacheIndex(list.filter(row => !victims.includes(row)))
 }
 function emitCacheProgress(sourceKey: string, bookId: string, payload: Record<string, unknown>): void {
   port.postMessage({ event: 'cache.progress', data: { sourceKey, bookId, ...payload } })
 }
 
-async function writeCacheText(sourceKey: string, bookId: string, chId: string, title: string, paragraphs: string[]): Promise<number> {
-  const file = cacheTextFile(sourceKey, bookId, chId)
-  await mkdir(cacheTextDir(sourceKey), { recursive: true })
-  const payload = JSON.stringify({ title, paragraphs })
-  await writeFile(file, payload)
-  return Buffer.byteLength(payload)
-}
 function sniffImageMime(b: Buffer): string {
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg'
   if (b.length > 8 && b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return 'image/png'
@@ -1404,8 +1348,9 @@ function sniffImageMime(b: Buffer): string {
   return 'image/jpeg'
 }
 /** 字节内容是否为图片（404 页会回 HTML，不能只看状态码） */
-function sniffIsImage(b: Uint8Array): boolean {
-  return sniffImageMime(Buffer.from(b)) !== undefined && (
+function sniffIsImage(bytes: Uint8Array): boolean {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  return (
     (b.length > 3 && b[0] === 0xff && b[1] === 0xd8) ||
     (b.length > 4 && b.subarray(0, 4).toString('hex') === '89504e47') ||
     (b.length > 6 && (b.subarray(0, 6).toString('ascii') === 'GIF87a' || b.subarray(0, 6).toString('ascii') === 'GIF89a'))
@@ -1439,8 +1384,12 @@ async function installSourceJson(json: Record<string, unknown>, url: string, upd
   const meta: BookSourceMeta = existing
     ? { ...existing, name: String(json.bookSourceName), ...(url && { url }), group: String(json.bookSourceGroup ?? ''), updatedAt: Date.now() }
     : { key, name: String(json.bookSourceName), version: '1.0.0', enabled: json.enabled !== false, ...(url && { url }), group: String(json.bookSourceGroup ?? ''), installedAt: Date.now(), updatedAt: Date.now() }
-  await storageSet(`source.${key}`, JSON.stringify(json))
-  await saveSourcesIndex(existing ? index.map(item => item.key === key ? meta : item) : [...index, meta])
+  const next = existing ? index.map(item => item.key === key ? meta : item) : [...index, meta]
+  await commitRecords(hostRequest, [
+    { op: 'set', key: 'source.' + key, value: JSON.stringify(json) },
+    { op: 'set', key: 'sources.index', value: next }
+  ])
+  sourcesIndex = next
   instances.delete(key)
   return meta
 }
@@ -1489,7 +1438,8 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   'sources.list': async () => {
     let index = await loadSourcesIndex()
     // 首启自动安装全部内置书源（内置源均经人工验证，无成人内容）
-    if (!index.length) {
+    // 空数组表示用户已卸载全部来源，仅从未写过索引时初始化。
+    if (!index.length && await storageGet('sources.index') == null) {
       const dir = builtinSourcesDir()
       if (dir) {
         const files = (await readdir(dir).catch(() => [] as string[])).filter(f => f.endsWith('.json'))
@@ -1525,6 +1475,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     const dir = builtinSourcesDir()
     if (!dir) throw new Error('内置书源目录不可用，请重新安装插件包')
     const k = String(key)
+    if (!k || /[\\/:\0]/.test(k) || k === '.' || k === '..') throw new Error('请选择有效的内置来源')
     const text = await readFile(join(dir, `${k}.json`), 'utf-8').catch(() => null)
     if (!text) throw new Error(`没有这个内置书源：${k}`)
     const r = await installFromText(text, '')
@@ -1555,11 +1506,21 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   'sources.remove': async ([key]) => {
     const k = String(key)
     const index = await loadSourcesIndex()
-    if (!index.some(s => s.key === k)) throw new Error(`未安装书源：${k}`)
-    await saveSourcesIndex(index.filter(s => s.key !== k))
-    instances.delete(k)
-    await storageSet(`source.${k}`, null)
-    return { ok: true }
+    const meta = index.find(source => source.key === k)
+    if (!meta) throw new Error('找不到已安装的来源')
+    const next = index.filter(source => source.key !== k)
+    // 先摘下来源再等在途读取结束。失败时保留入口，便于重试。
+    sourcesIndex = next
+    try {
+      instances.delete(k)
+      await cache.remove(k)
+      const cacheIndex = await loadCacheIndex()
+      const cleaned = await cookies.remove(k, remaining => removeSourceRecords(hostRequest, k, next, cacheIndex, remaining))
+      return { ok: true, name: meta.name, cleaned }
+    } catch (error) {
+      sourcesIndex = index
+      throw error
+    }
   },
   'sources.update': async ([key]) => {
     const k = String(key)
@@ -1626,7 +1587,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
       .map((r, i) => r.status === 'fulfilled'
         ? r.value
         : { sourceKey: enabled[i].key, sourceName: enabled[i].name, sections: [], error: String((r as PromiseRejectedResult).reason).slice(0, 80) })
-      .filter(x => x.sections.length > 0 || x.error)
+      .filter(x => x.sections.length > 0 || 'error' in x && x.error)
   },
   /** 聚合分类：每个源取其第一个分类的前若干本（并行，失败源跳过） */
   'explore.aggregate': async ([page]) => {
@@ -1724,7 +1685,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   'book.content': async ([key, bookUrl, chId, chTitle]) => {
     const src = await getSource(String(key))
     // 缓存优先
-    if (appDataPath) {
+    if (cache) {
       const cached = await readCacheText(src.key, String(bookUrl), String(chId))
       if (cached) return { ...cached, cached: true }
     }
@@ -1764,7 +1725,8 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     const src = await getSource(String(key))
     return cacheChapterInternal(src, String(bookUrl), String(chId), String(chTitle ?? ''))
   },
-  'cache.book': async ([key, bookUrl, title, author, cover, tocUrl]) => {
+  'cache.book': async ([key, bookUrl, rawTitle, rawAuthor, rawCover, tocUrl]) => {
+    const [title, author, cover] = [rawTitle, rawAuthor, rawCover].map(value => typeof value === 'string' ? value : '')
     const src = await getSource(String(key))
     const bId = String(bookUrl)
     const chapters = await runToc(src, String(tocUrl || bId))
@@ -1772,6 +1734,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     emitCacheProgress(src.key, bId, { phase: 'start', totalChapters: chapters.length, doneChapters: 0 })
     let done = 0, failed = 0
     for (const ch of chapters) {
+      cache.check(src.key, bId)
       try {
         await cacheChapterInternal(src, bId, ch.id, ch.title, () => ({ title, author, cover }))
         done++
@@ -1790,13 +1753,12 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   },
   'cache.list': async () => (await loadCacheIndex()).sort((a, b) => b.at - a.at),
   'cache.remove': async ([key, bookUrl]) => {
-    const k = String(key), b = String(bookUrl ?? '')
-    if (b) {
-      await rm(cacheTextDir(k), { recursive: true, force: true }).catch(() => {})
-      await rm(cacheMetaFile(k, b), { force: true }).catch(() => {})
-      await saveCacheIndex((await loadCacheIndex()).filter(e => !(e.sourceKey === k && e.bookId === b)))
+    const source = String(key), item = String(bookUrl ?? '')
+    if (item) {
+      await cache.remove(source, item)
+      await saveCacheIndex((await loadCacheIndex()).filter(row => row.sourceKey !== source || row.bookId !== item))
     } else {
-      await rm(cacheRoot(), { recursive: true, force: true }).catch(() => {})
+      await cache.remove()
       await saveCacheIndex([])
     }
     return { ok: true }
@@ -1833,15 +1795,18 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
 }
 
 async function readCacheText(sourceKey: string, bookId: string, chId: string): Promise<{ title: string; paragraphs: string[] } | null> {
-  try {
-    const raw = await readFile(cacheTextFile(sourceKey, bookId, chId), 'utf-8')
-    return JSON.parse(raw) as { title: string; paragraphs: string[] }
-  } catch { return null }
+  const name = textFile(bookId, chId)
+  let raw = await cache.read(sourceKey, bookId, name)
+  if (!raw && (await readCacheMeta(sourceKey, bookId))?.chapters?.[chId]?.legacy) {
+    raw = await cache.readLegacy('texts', safeDirName(sourceKey), name)
+  }
+  if (!raw) return null
+  try { return JSON.parse(raw.toString('utf8')) } catch { return null }
 }
-
 async function cacheChapterInternal(src: SourceInstance, bookId: string, chId: string, chTitle: string, metaLoader?: () => { title?: string; author?: string; cover?: string }): Promise<{ paragraphs: number }> {
   const result = await runContent(src, chId, chTitle)
-  const bytes = await writeCacheText(src.key, bookId, chId, chTitle, result.paragraphs)
+  const payload = JSON.stringify({ title: chTitle, paragraphs: result.paragraphs })
+  const bytes = Buffer.byteLength(payload)
   const meta = (await readCacheMeta(src.key, bookId)) ?? {
     book: { id: bookId, title: bookId }, chapters: {}, at: Date.now(),
   }
@@ -1850,10 +1815,11 @@ async function cacheChapterInternal(src: SourceInstance, bookId: string, chId: s
     if (d?.title) meta.book.title = d.title
     if (d?.cover) meta.book.cover = d.cover
   }
-  meta.chapters[chId] = { title: chTitle, at: Date.now() }
+  meta.bytes = Math.max(0, (meta.bytes ?? 0) - (meta.chapters[chId]?.bytes ?? 0)) + bytes
+  meta.chapters[chId] = { title: chTitle, bytes, at: Date.now() }
   meta.at = Date.now()
-  meta.bytes = (meta.bytes ?? 0) + bytes
-  if ((meta.bytes ?? 0) > CACHE_LIMITS.maxPerBookBytes) throw new Error('单书缓存超出上限')
+  if (meta.bytes > CACHE_LIMITS.maxPerBookBytes) throw new Error('单书缓存超出上限')
+  await cache.write(src.key, bookId, textFile(bookId, chId), payload)
   await writeCacheMeta(src.key, bookId, meta)
   await refreshCacheIndexEntry(src.key, bookId, meta)
   await evictCacheIfNeeded()
@@ -1864,7 +1830,7 @@ async function refreshCacheIndexEntry(sourceKey: string, bookId: string, meta: C
   const rest = list.filter(e => !(e.sourceKey === sourceKey && e.bookId === bookId))
   if (meta && Object.keys(meta.chapters).length) {
     rest.push({
-      sourceKey, bookId,
+      sourceKey, bookId, private: true,
       title: meta.book?.title ?? titleHint ?? bookId,
       bytes: meta.bytes ?? 0,
       chapters: Object.keys(meta.chapters).length,
@@ -1878,11 +1844,11 @@ async function refreshCacheIndexEntry(sourceKey: string, bookId: string, meta: C
 port.on('message', ({ data: request }) => {
   if (request.type === 'init') {
     if (!owner && typeof request.pluginId === 'string') owner = request.pluginId
-    const ctx = (request as { context?: { protocolVersion?: number; packagePath?: string; appDataPath?: string } }).context
+    const ctx = (request as { context?: { protocolVersion?: number; packagePath?: string; appDataPath?: string; pluginDataPath?: string } }).context
     if (ctx && ctx.protocolVersion !== 1) throw new Error(`Unsupported backend protocol version: ${ctx.protocolVersion}`)
     if (ctx?.packagePath) packagePath = ctx.packagePath
-    if (ctx?.appDataPath) appDataPath = ctx.appDataPath
-    void loadCookieJar().catch(() => { /* best effort */ })
+    if (ctx?.appDataPath) cache = new OfflineCache({ appDataPath: ctx.appDataPath, pluginDataPath: ctx.pluginDataPath }, 'novel-house')
+    void cookies.load().catch(() => {})
     void loadProxyConfig().then(cfg => {
       if (cfg.mode !== 'shell') applyProxy(cfg.mode, cfg.url)
     }).catch(() => { /* best effort */ })
@@ -1908,9 +1874,16 @@ port.on('message', ({ data: request }) => {
     const handler = methods[request.method!]
     if (!handler) throw new Error(`Unknown backend method: ${request.method}`)
     if (/^sources\.(list|install\w+|setEnabled|remove|update)$/.test(request.method!)) {
-      const operation = sourceWrites.then(() => handler(request.args ?? []))
+      const args = request.args ?? []
+      const operation = sourceWrites.then(() => request.method === 'sources.remove'
+        ? cache.run(request.method, args, () => handler(args))
+        : handler(args))
       sourceWrites = operation.then(() => undefined, () => undefined)
       return operation
+    }
+    if (['cache.chapter', 'cache.book', 'cache.remove'].includes(request.method!)) {
+      const args = request.args ?? []
+      return cache.run(request.method!, args, () => handler(args))
     }
     return handler(request.args ?? [])
   })().then(

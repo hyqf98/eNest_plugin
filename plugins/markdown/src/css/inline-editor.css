@@ -1,6 +1,7 @@
 :root[data-md-theme^='enest-minimal'] .md-editor-pane #write.cm-content {
-  max-width: 840px;
-  padding-inline: clamp(var(--pk-space-4), 6cqw, 48px);
+  /* 留白也属于可点击的正文，宽屏只限制文字行长。 */
+  max-width: none;
+  padding-inline: max(clamp(18px, 6cqw, 48px), (100% - var(--md-text-width, 760px)) / 2);
   padding-block-start: clamp(var(--pk-space-4), 6cqh, 48px);
 }
 :root[data-md-theme^='enest-minimal'] .md-editor-pane #write.cm-content > .cm-line:is(.md-h1, .md-h2, .md-h3) {

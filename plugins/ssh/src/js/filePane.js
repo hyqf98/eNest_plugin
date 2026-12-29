@@ -85,8 +85,16 @@ export function createFilePane(element, { session, read, reveal, back, terminal,
     }
     target.focus({preventScroll:true});if (info.kind==='unsupported') { target.textContent=info.reason; target.classList.add('wb-preview-empty'); return }
     const parts=[]; let offset=0
+    const progress = document.createElement('div')
+    progress.className = 'enest-progress'
+    progress.setAttribute('role', 'progressbar')
+    progress.setAttribute('aria-label', '文件预览读取进度')
+    target.append(progress)
     try {
       while (offset<info.size && current()) {
+        const percent = Math.round(offset / info.size * 100)
+        progress.setAttribute('aria-valuenow', String(percent))
+        progress.style.setProperty('--enest-progress', `${percent}%`)
         status.textContent=`正在读取 ${formatBytes(offset)} / ${formatBytes(info.size)}`
         const encoded=await read(doc,'files.previewChunk',{stamp:{size:info.size,mtime:info.mtime},offset}); if (!current()) return
         const bytes=Uint8Array.from(atob(encoded),char=>char.charCodeAt(0)); if (!bytes.length || offset+bytes.length>info.size) throw Error('媒体数据不完整'); parts.push(bytes); offset+=bytes.length
@@ -97,6 +105,7 @@ export function createFilePane(element, { session, read, reveal, back, terminal,
       media.onerror=()=>{if(current())status.textContent='此设备无法解码该媒体，可下载或在系统中打开'}
       doc.url=URL.createObjectURL(new Blob(parts,{type:info.mime})); media.src=doc.url; target.append(media); status.textContent=info.mime
     } catch (failure) { if (current()) status.textContent=failure.message }
+    finally { progress.remove() }
   }
   element.addEventListener('keydown',event=>{ if (!event.isComposing && (event.metaKey||event.ctrlKey) && !event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='s' && active) { event.preventDefault(); event.stopPropagation(); void save(active).catch(error) } },true)
   return { open, hide, sync, hasDirty:id=>[...documents.values()].some(doc=>doc.sessionId===id&&(doc.dirty||doc.saving)), dispose(){themeObserver.disconnect();hide();for(const doc of documents.values())disposeDoc(doc)} }

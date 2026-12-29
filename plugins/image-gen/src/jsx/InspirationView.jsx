@@ -24,8 +24,12 @@ import { DEFAULT_GIF_OPTIONS } from '../js/gifOutput.mjs'
 import { CATEGORY_LABELS, CATEGORIES, pick, renderPrompt } from '../js/recipes.mjs'
 import { assetPreviewUrl } from '../js/assets.mjs'
 import { useMasonry } from '../js/useMasonry.js'
-import { Dialog, DialogContent, DialogOverlay, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/index.jsx'
-import { CheckIcon, CopyIcon, ExternalLinkIcon, LightbulbIcon, RotateIcon, SearchIcon, TrashIcon, XIcon } from '../ui/icons.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
+import {
+  Dialog, DialogContent, DialogOverlay, DialogTitle, DropdownMenu, DropdownMenuContent,
+  DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator, Select
+} from '../ui/index.jsx'
+import { ExternalLinkIcon, RotateIcon, SearchIcon, TrashIcon, XIcon } from '../ui/icons.jsx'
 
 const FILTERS = [
   { id: 'all', label: '全部' },
@@ -121,7 +125,22 @@ function filterItems(items, source, query, category) {
   return scored.sort((a, b) => b.score - a.score).map((s) => s.item)
 }
 
-export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt, mine = [], onDeleteMine, toast }) {
+function FilterGroup({ title, options, value, onChange }) {
+  return (
+    <>
+      <DropdownMenuLabel>{title}</DropdownMenuLabel>
+      {options.map(({ id, label }) => (
+        <DropdownMenuCheckboxItem key={id} checked={value === id} onSelect={event => {
+          // 选完使用条件后可以继续选模型或分类。
+          event.preventDefault()
+          onChange(id)
+        }}>{label}</DropdownMenuCheckboxItem>
+      ))}
+    </>
+  )
+}
+
+export function InspirationView({ onUsePrompt, onUseRecipe, onCopyPrompt, mine = [], onDeleteMine, toast }) {
   const [source, setSource] = useState('nano-banana')
   const [items, setItems] = useState([])
   const [adapter, setAdapter] = useState(null)
@@ -183,7 +202,7 @@ export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt
 
   /* 真正的瀑布流：先渲染前 shown 条，卡片量出高度后由「最短列优先」重新分配 */
   const visible = useMemo(() => filtered.slice(0, shown), [filtered, shown])
-  const masonry = useMasonry(visible, { minColumnWidth: 220, gap: 14 })
+  const masonry = useMasonry(visible, { minColumnWidth: 178, gap: 12 })
 
   /* 滚到底部哨兵 → 多显示一批。以瀑布流容器为观察根（判断「滚到底」更准）。
      这里故意不加「超时兜底」：哨兵的兜底如果也当成可见，会一次性把全部卡片渲染出来，
@@ -201,14 +220,8 @@ export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt
   }, [shown, filtered.length])
 
   const use = (item) => {
-    /* 配方：卡片上的快速带入不走详情，直接用各槽位的默认值渲染（想改空位就点卡片进详情）。
-       这里不能把带 {{槽位}} 的原始模板塞进输入框——那不是能直接画的提示词。 */
-    if (item.recipe) {
-      onUseRecipe(item, { values: {}, extra: '' })
-      toast(item.needsReference ? '配方已带入，记得添加参考图' : '配方已带入输入框', item.needsReference ? 'info' : 'success')
-      setDetail(null)
-      return
-    }
+    // 参数需要先预览，普通案例仅替换输入框正文。
+    if (item.recipe) { setDetail(item); return }
     const after = []
     if (item.hasPlaceholder) after.push(`替换 ${countPlaceholders(item.prompt)} 处占位符`)
     if (item.needsReference) after.push('添加参考图')
@@ -224,69 +237,58 @@ export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt
   const switchSource = (id) => {
     if (id === source) return
     loadEpoch.current++
+    setLoading(true); setError('')
     setItems([]); setDetail(null); setAdapter(null)
     setSource(id)
     setModel('all'); setCategory('all'); setQuery(''); setFilter('all')
   }
 
+  const filterCount = [filter, model, category].filter(value => value !== 'all').length
+  const filterLabel = filterCount ? '筛选，已选 ' + filterCount + ' 项' : '筛选'
   return (
     <div className="ig-insp">
-      {topbar}
       <div className="ig-insp-bar">
-        <div className="ig-insp-title">
-          <LightbulbIcon size={16} />
-          <span>灵感</span>
-          {adapter && (
-            <a className="ig-insp-source" href={adapter.homeUrl || undefined} target="_blank" rel="noreferrer"
-              title={adapter.homeUrl ? `${adapter.label} · 许可：${adapter.license}` : adapter.label}>
-              {/* 屏幕上只留来源名，许可证收进 hover 提示：四种许可全列出来要 299px，
-                  占了工具条三分之一宽，会把搜索框挤到第二行。逐条署名在配方详情里仍有 */}
-              {adapter.label}
-            </a>
-          )}
-        </div>
-        <div className="ig-insp-filters" role="group" aria-label="数据源">
-          {SOURCES.map(s => (
-            <button key={s.id} type="button" className="ig-insp-chip" aria-pressed={source === s.id}
-              onClick={() => switchSource(s.id)}>{s.label}</button>
-          ))}
-        </div>
-        <div className="ig-insp-filters" role="group" aria-label="筛选">
-          {FILTERS.map(f => (
-            <button key={f.id} type="button" className="ig-insp-chip" aria-pressed={filter === f.id}
-              onClick={() => setFilter(f.id)}>{f.label}</button>
-          ))}
-        </div>
-        {!isRecipeSource && models.length > 1 && (
-          <div className="ig-insp-filters" role="group" aria-label="适用模型">
-            <button type="button" className="ig-insp-chip" aria-pressed={model === 'all'} onClick={() => setModel('all')}>全部模型</button>
-            {models.map(m => (
-              <button key={m} type="button" className="ig-insp-chip" aria-pressed={model === m} onClick={() => setModel(m)}>{m}</button>
-            ))}
-          </div>
-        )}
+        <Select value={source} options={SOURCES.map(({ id, label }) => ({ value: id, label }))}
+          onChange={switchSource} ariaLabel="数据源" className="ig-insp-source" />
         <label className="ig-insp-search">
           <SearchIcon size={14} />
           <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索灵感或提示词" aria-label="搜索灵感" spellCheck={false} />
           {query && <button type="button" aria-label="清除搜索" onClick={() => setQuery('')}><XIcon size={12} /></button>}
         </label>
-        <span className="ig-insp-count">{loading ? '加载中…' : `${filtered.length} 条`}</span>
+        <span className="ig-insp-count">{loading ? (items.length ? '刷新中…' : '') : filtered.length + ' 条'}</span>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="ig-act-btn ig-insp-filter" title={filterLabel} aria-label={filterLabel}>
+              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('tools', 16) }} />
+              <span className="ig-insp-caption">筛选</span>
+              {filterCount > 0 && <span className="ig-insp-badge">{filterCount}</span>}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent aria-label="筛选灵感" className="ig-insp-menu">
+            <FilterGroup title="使用条件" options={FILTERS} value={filter} onChange={setFilter} />
+            {!isRecipeSource && (models.length > 1 || model !== 'all') && (
+              <>
+                <DropdownMenuSeparator />
+                <FilterGroup title="适用模型" value={model} onChange={setModel}
+                  options={[{ id: 'all', label: '全部模型' }, ...models.map(id => ({ id, label: id }))]} />
+              </>
+            )}
+            {isRecipeSource && (categories.length > 1 || category !== 'all') && (
+              <>
+                <DropdownMenuSeparator />
+                <FilterGroup title="配方分类" value={category} onChange={setCategory}
+                  options={[{ id: 'all', label: '全部分类' }, ...categories]} />
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
         {source !== MINE && (
-          <button type="button" className="ig-act-btn ig-act-icon" title="刷新" aria-label="刷新" disabled={loading} onClick={() => void load(true)}><RotateIcon size={14} /></button>
+          <button type="button" className="ig-act-btn ig-act-icon" title="刷新" aria-label="刷新" disabled={loading} onClick={() => void load(true)}>
+            {loading && items.length ? <span className="enest-runner" aria-hidden="true" /> : <RotateIcon size={14} />}
+          </button>
         )}
-        <ReferenceMenu toast={toast} />
+        <ReferenceMenu toast={toast} adapter={adapter} />
       </div>
-
-      {/* 分类行：只对配方/我的显示；一行放不下时横向滚动 */}
-      {isRecipeSource && categories.length > 1 && (
-        <div className="ig-insp-bar ig-insp-bar-sub" role="group" aria-label="配方分类">
-          <button type="button" className="ig-insp-chip" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部分类</button>
-          {categories.map(c => (
-            <button key={c.id} type="button" className="ig-insp-chip" aria-pressed={category === c.id}
-              onClick={() => setCategory(c.id)}>{c.label}</button>
-          ))}
-        </div>
-      )}
 
       {error ? (
         <div className="pk-empty-state" role="alert">
@@ -295,9 +297,7 @@ export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt
           <button type="button" className="pk-btn" onClick={() => void load(true)}>重试</button>
         </div>
       ) : loading && !items.length ? (
-        <div className="ig-insp-skeleton" aria-hidden="true">
-          {Array.from({ length: 12 }, (_, i) => <div key={i} className="ig-insp-card"><span className="ig-lib-skel" style={{ height: 120 + (i % 4) * 60 }} /></div>)}
-        </div>
+        <div className="pk-loading-state" role="status">正在加载灵感…</div>
       ) : filtered.length === 0 ? (
         <div className="pk-empty-state" role="status">
           <strong className="pk-empty-title">{items.length ? '没有匹配的灵感' : source === MINE ? '还没有自己的配方' : '暂无灵感'}</strong>
@@ -329,7 +329,7 @@ export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt
             onUseRecipe(detail, { values, extra })
             setDetail(null)
           }}
-          onCopy={() => void copy(detail)}
+          onCopy={prompt => void onCopyPrompt(prompt)}
           onDelete={source === MINE ? () => { onDeleteMine(detail); setDetail(null) } : null} />
       )}
     </div>
@@ -342,7 +342,7 @@ export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt
  * 点站点名打开主地址并收起菜单；「源码」打开对应仓库，菜单保持展开。
  * 打开失败（未授权、宿主不可用）给出提示，不静默失败。
  */
-function ReferenceMenu({ toast }) {
+function ReferenceMenu({ toast, adapter }) {
   const [open, setOpen] = useState(false)
   const visit = async (url, name, closeAfter) => {
     if (!(await openReference(url))) {
@@ -355,10 +355,18 @@ function ReferenceMenu({ toast }) {
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <button type="button" className="ig-act-btn" title="参考网站" aria-label="参考网站">
-          <ExternalLinkIcon size={13} />参考网站
+          <ExternalLinkIcon size={14} /><span className="ig-insp-caption">参考网站</span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="ig-ref-menu" aria-label="参考网站" side="bottom" align="end">
+        {adapter?.homeUrl && (
+          <div className="ig-ref-item pk-menu-item">
+            <button type="button" className="ig-ref-main" onClick={() => void visit(adapter.homeUrl, adapter.label, true)}>
+              <span className="ig-ref-name">当前来源 · {adapter.label}</span>
+              {adapter.license && <span className="ig-ref-desc" title={adapter.license}>许可 · {adapter.license}</span>}
+            </button>
+          </div>
+        )}
         <p className="ig-ref-head">提示词与风格参考站点，用默认浏览器打开</p>
         {REFERENCES.map(ref => (
           <div key={ref.id} className="ig-ref-item pk-menu-item">
@@ -394,6 +402,7 @@ function DetailDialog({ detail, isRecipe, onClose, onUse, onUseRecipe, onCopy, o
   }
 
   const r = isRecipe ? detail.recipe : null
+  const prompt = isRecipe ? renderPrompt(r, values, extra) : detail.prompt
   const source = r?.source
   const frames = r?.params?.frames
   return (
@@ -423,7 +432,8 @@ function DetailDialog({ detail, isRecipe, onClose, onUse, onUseRecipe, onCopy, o
             )}
           </div>
           {isRecipe && detail.note && <p className="ig-insp-note ig-recipe-summary">{detail.note}</p>}
-          {frames && <p className="ig-form-note">带入后切换为 GIF 动图，尺寸设为自动。生成需要已开通动图输出的 GPT Image 2.6 Images 渠道，参考图仅限静态图片。</p>}
+          {isRecipe && !frames && <p className="ig-form-note">套用参数后切换为静态图，尺寸为 {r.params?.size || '当前设置'}，保留参考图。</p>}
+          {frames && <p className="ig-form-note">套用参数后切换为 GIF 动图，尺寸设为自动，保留参考图。生成需要已开通动图输出的 GPT Image 2.6 Images 渠道，参考图仅限静态图片。</p>}
           {detail.note && !isRecipe && <p className="ig-insp-note">{detail.note}</p>}
           {isRecipe && (
             <>
@@ -454,7 +464,7 @@ function DetailDialog({ detail, isRecipe, onClose, onUse, onUseRecipe, onCopy, o
               )}
             </>
           )}
-          <pre className="ig-insp-prompt">{isRecipe ? renderPrompt(r, values, extra) : detail.prompt}</pre>
+          <pre className="ig-insp-prompt">{prompt}</pre>
         </div>
         <div className="ig-insp-detail-acts">
           {onDelete && (
@@ -463,10 +473,11 @@ function DetailDialog({ detail, isRecipe, onClose, onUse, onUseRecipe, onCopy, o
           {detail.sourceUrl && !isRecipe && (
             <a className="ig-act-btn" href={detail.sourceUrl} target="_blank" rel="noreferrer"><ExternalLinkIcon size={13} />原帖</a>
           )}
-          <button type="button" className="ig-act-btn ig-act-icon" title="复制提示词" aria-label="复制提示词" onClick={onCopy}><CopyIcon size={14} /></button>
+          <button type="button" className="ig-act-btn" onClick={() => onCopy(prompt)}>复制提示词</button>
           <span className="ig-insp-detail-spacer" />
+          {isRecipe && <button type="button" className="pk-btn" onClick={() => onUse({ prompt, needsReference: detail.needsReference })}>仅用正文</button>}
           <button type="button" className="pk-btn pk-btn-primary" onClick={submit}>
-            <CheckIcon size={13} />带入输入框
+            {isRecipe ? '连同参数套用' : '仅用正文'}
           </button>
         </div>
       </DialogContent>
@@ -491,7 +502,7 @@ function InspirationCard({ item, onOpen, onUse, onCopy, onHeight }) {
   const recipe = item.recipe
   return (
     <article ref={ref} className="ig-insp-card" tabIndex={0} onClick={onOpen}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}>
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}>
       <InspirationImage item={item} />
       <div className="ig-insp-card-body">
         <h3 className="ig-insp-card-title" title={item.title}>{item.title}</h3>
@@ -513,8 +524,8 @@ function InspirationCard({ item, onOpen, onUse, onCopy, onHeight }) {
         </div>
       </div>
       <div className="ig-insp-card-acts" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="ig-act-btn" onClick={onUse}><CheckIcon size={13} />带入</button>
-        <button type="button" className="ig-act-btn ig-act-icon" onClick={onCopy} aria-label="复制提示词" title="复制提示词"><CopyIcon size={13} /></button>
+        <button type="button" className="ig-act-btn" onClick={onUse}>{recipe ? '查看参数' : '仅用正文'}</button>
+        <button type="button" className="ig-act-btn" onClick={onCopy} aria-label="复制提示词">复制</button>
       </div>
     </article>
   )
@@ -540,7 +551,7 @@ function InspirationImage({ item, eager = false, large = false }) {
     const lease = item.coverAssetId ? null : acquireImage(item.image)
     const pending = lease ? lease.ready : assetPreviewUrl(item.coverAssetId)
     pending
-      // 资产已被删除时 assetPreviewUrl 返回 null：按「加载失败」处理，否则会永远停在骨架屏
+      // 资产已被删除时 assetPreviewUrl 返回 null：按「加载失败」处理，避免一直显示加载状态
       .then((u) => { if (alive) { if (u) setUrl(u); else setFailed(true) } })
       .catch(() => { if (alive) setFailed(true) })
     return () => { alive = false; lease?.release() }
@@ -550,9 +561,9 @@ function InspirationImage({ item, eager = false, large = false }) {
     <div ref={ref} className={`ig-insp-fig${large ? ' is-large' : ''}`} data-state={url ? 'ready' : failed ? 'failed' : 'loading'}>
       {/* 不加 loading="lazy"：取图已经由上面的可见性观察器按视口触发，这里再懒加载就是双重懒加载，
           多一层对浏览器调度的依赖（个别环境里原生 lazy 不触发，图会一直不解码）。 */}
-      {url ? <img src={url} alt={item.title} draggable={false} />
+      {url ? <img src={url} alt={item.title} draggable={false} onError={() => { setUrl(''); setFailed(true) }} />
         : failed ? <span className="ig-insp-fig-failed">图片加载失败</span>
-        : <span className="ig-lib-skel" aria-hidden="true" />}
+        : large ? <span className="pk-loading-state" role="status">正在加载示例图…</span> : null}
     </div>
   )
 }

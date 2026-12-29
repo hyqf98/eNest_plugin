@@ -9,6 +9,7 @@
 body { overflow: hidden; }
 html, body, #root { height: 100%; }
 h2, p { margin: 0; }
+.app h2 { font-family: var(--font, system-ui, sans-serif); }
 .muted { color: var(--muted); font-size: 12px; }
 .mono, .pk-mono { font-family: var(--mono); }
 
@@ -38,35 +39,52 @@ header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; bord
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* —— 右侧详情 —— */
-.detail { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.empty {
-  display: flex;
-  flex: 1 0 auto;
-  align-items: safe center;
-  justify-content: center;
-  padding: 16px;
-  text-align: center;
-  color: var(--muted);
-  line-height: 1.6;
-  font-size: 12.5px;
-}
-
+/* 详情区沿用顶栏边距，短窗可在标题内滚动查看较长的变量与路径。 */
+.detail { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-inline: 3px; }
 .overview {
-  display: flex; gap: 20px; margin: 14px 16px 0; padding: 16px;
-  max-height: 45%; overflow: auto; overflow-wrap: anywhere;
+  flex: none;
+  max-height: 45%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 14px 16px;
+  border-radius: var(--glass-radius-md);
+  background: var(--pk-glass-panel);
 }
-.overview-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.overview-name { font-size: 15px; font-weight: 600; }
-.keyvars { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-.overview-usage { flex: none; width: 220px; border-left: 1px solid var(--line); padding-left: 16px; }
-.usage-total { font-family: var(--mono); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.usage-breakdown { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
-.usage-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 11px; }
-.usage-label { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.usage-bytes { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.usage-row.total { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 4px; }
-.usage-row.total .usage-label { color: var(--ink); }
+/* 只提供版本、路径等只读信息的环境没有下方列表，按内容居中，长路径仍可换行和滚动。 */
+.overview:only-child {
+  box-sizing: border-box;
+  width: min(100%, 660px);
+  max-height: 100%;
+  margin: auto;
+  padding: clamp(14px, 4vh, 32px);
+}
+.overview:only-child .overview-main { gap: 8px; }
+.overview:only-child .overview-title { margin-bottom: 4px; }
+.overview:only-child .overview-usage { margin-top: 20px; padding-top: 16px; }
+@media (min-width: 640px) and (min-height: 440px) {
+  .overview:only-child .overview-head { gap: 20px; }
+  .overview:only-child .family-icon { width: 52px; height: 52px; }
+  .overview:only-child .overview-name { font-size: 24px; }
+  .overview:only-child :is(.overview-path, .overview-note, .overview-version, .usage-row) { font-size: 13px; }
+}
+.overview-head { display: flex; gap: 12px; align-items: flex-start; }
+.overview-head .family-icon { width: 38px; height: 38px; }
+.overview-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.overview-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.overview-name { font-size: var(--glass-text-lg, 20px); font-weight: 650; line-height: 1.25; }
+.overview-version { font-size: 12px; color: var(--glass-accent-ink); }
+.overview-path, .overview-note { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.overview-usage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-line, var(--line));
+}
+.usage-row { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--muted); }
+.usage-bytes { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.usage-total .usage-bytes { font-size: 14px; }
 
 .tabs-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 0; }
 .migrate-entry { display: flex; gap: 8px; }
@@ -136,7 +154,8 @@ header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; bord
 .move-data { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; }
 
 /* —— 包管理器 —— */
-.pm-toolbar { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.pm-toolbar { display: flex; align-items: center; gap: 8px; align-self: center; }
+.pm-update-error { margin-bottom: 8px; }
 .outdated-bar {
   display: flex; align-items: center; gap: 12px; padding: 9px 14px; margin-bottom: 10px;
   border: 1px solid color-mix(in srgb, var(--warning, #b8860b) 35%, var(--line));
@@ -156,8 +175,6 @@ header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; bord
 .taskbar { flex: none; }
 .taskbar-main { display: flex; align-items: center; gap: 10px; padding: 7px 16px; font-size: 12px; min-height: 34px; }
 .task-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--muted); flex: none; }
-.task-dot.on { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
 .task-label { font-weight: 600; flex: none; }
 .task-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
 .taskbar-actions { display: flex; gap: 6px; flex: none; }
@@ -174,6 +191,10 @@ header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; bord
 }
 .status[data-kind="error"] { color: var(--danger, #b44c50); }
 .status[data-kind="busy"] { color: var(--ink); }
+/* 宽窗的统计在顶栏，窄窗移到底部给搜索留出位置。 */
+@media (width > 640px) {
+  .status[data-kind="summary"] { display: none; }
+}
 
 /* —— 对话框 —— */
 .dev-dialog { width: min(520px, 92vw); max-height: calc(100dvh - 24px); overflow: auto; }
@@ -195,14 +216,18 @@ html[data-anim="high"] .env-row, html[data-anim="high"] .table-row, html[data-an
 
 /* —— 窄容器 —— */
 @media (max-width: 860px) {
-  .overview { gap: 12px; padding: 12px; }
-  .overview-usage { width: 168px; padding-left: 12px; }
+  .overview { padding: 10px 12px; }
+  .overview-name { font-size: 17px; }
+  .overview-head .family-icon { width: 32px; height: 32px; }
+  .overview-usage { gap: 4px 16px; margin-top: 8px; padding-top: 8px; }
   .col-size { display: none; }
 }
 @media (max-width: 640px) {
-  .overview { flex-direction: column; }
-  .overview-main { flex: none; }
-  .overview-usage { width: auto; border-left: 0; border-top: 1px solid var(--line); padding: 12px 0 0; }
+  .overview-head { flex-wrap: wrap; gap: 8px; }
+  .overview-main { flex-basis: 180px; }
+  .overview-usage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); }
+  .usage-row { justify-content: space-between; font-size: 11px; }
+  .usage-total .usage-bytes { font-size: 12px; }
   .app > header { gap: 8px; padding: 8px 10px; }
   .head-summary { display: none; }
   .tabs-row { flex-wrap: wrap; }

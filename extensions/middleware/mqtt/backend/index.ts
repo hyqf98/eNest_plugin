@@ -282,32 +282,45 @@ export const mqttDriver: MwDriver = {
     if (r.mgmt) {
       const mgmt = r.mgmt
       if (mgmt.version === 'v5') {
-        const [nodes, stats] = await Promise.all([
-          emqxGet<Array<Record<string, any>>>(r.mgmt, '/nodes').catch(() => []),
-          emqxGet<Record<string, any>>(r.mgmt, '/stats').catch(() => ({}))
+        const [nodeResult, statsResult, traffic] = await Promise.allSettled([
+          emqxGet<Array<Record<string, any>>>(r.mgmt, '/nodes'),
+          emqxGet<Record<string, any>>(r.mgmt, '/stats'),
+          emqxGet<Record<string, any>>(r.mgmt, '/metrics')
         ])
+        if (nodeResult.status === 'rejected' && statsResult.status === 'rejected' && traffic.status === 'rejected') throw nodeResult.reason
+        const nodes = nodeResult.status === 'fulfilled' ? nodeResult.value : []
+        const stats = statsResult.status === 'fulfilled' ? statsResult.value : {}
+        const counters = traffic.status === 'fulfilled' ? traffic.value : {}
+        // .count 是当前值，.max 是历史峰值；缺测时留空，避免用峰值或 0 填补。
+        const current = (key: string) => stats[key + '.count'] ?? stats[key]?.count
+        const messages = (key: string) => counters['messages.' + key] ?? counters.messages?.[key] ?? stats.messages?.[key] ?? stats['messages/' + key]
         return {
           kind: 'mqtt',
           clusterName: 'EMQX',
-          brokers: nodes.map(n => ({ id: String(n.node ?? ''), host: String(n.node ?? ''), roles: String(n.role ?? 'core'), alive: true, extras: { connections: Number(n.connections ?? 0), memUsed: Number(n.memory_used ?? 0) } })),
+          brokers: nodes.map(n => ({
+            id: String(n.node ?? ''), host: String(n.node ?? ''), roles: String(n.role ?? 'core'),
+            alive: n.node_status == null ? undefined : n.node_status === 'running',
+            extras: { connections: n.connections, memUsed: n.memory_used }
+          })),
           metrics: {
-            version: String((nodes[0] as any)?.version ?? '—'),
-            connections: Number((stats as any).connections?.max ?? 0),
-            topics: Number((stats as any).topics?.max ?? 0),
-            subscriptions: Number((stats as any).subscriptions?.max ?? 0),
-            retained: Number((stats as any).retained?.max ?? 0),
-            messagesReceived: Number((stats as any).messages?.received ?? (stats as any)['messages/received'] ?? 0)
+            version: String(nodes[0]?.version ?? '—'),
+            connections: current('connections'), topics: current('topics'),
+            subscriptions: current('subscriptions'), retained: current('retained'),
+            messagesReceived: messages('received'), messagesSent: messages('sent')
           },
           notes: [`EMQX ${mgmt.version} 管理面`]
         } as MwOverview
       }
-      const nodes = await emqxGet<Array<Record<string, any>>>(r.mgmt, '/nodes').catch(() => [])
+      const nodes = await emqxGet<Array<Record<string, any>>>(r.mgmt, '/nodes')
       const list = Array.isArray(nodes) ? nodes : [nodes]
       return {
         kind: 'mqtt',
         clusterName: 'EMQX',
         brokers: list.map(n => ({ id: String(n.name ?? ''), host: String(n.name ?? ''), alive: true, extras: { connections: n.connections, memUsed: n.memory_used } })),
-        metrics: { version: String(list[0]?.version ?? '—'), connections: list.reduce((s, n) => s + Number(n.connections ?? 0), 0) },
+        metrics: {
+          version: String(list[0]?.version ?? '—'),
+          ...(list.every(n => n.connections != null) ? { connections: list.reduce((s, n) => s + Number(n.connections), 0) } : {})
+        },
         notes: ['EMQX v4 管理面']
       } as MwOverview
     }

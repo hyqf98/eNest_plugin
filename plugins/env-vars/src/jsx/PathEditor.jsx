@@ -4,7 +4,7 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button } from '../ui/index.jsx'
 import { originLabel } from '../js/format.js'
 
-export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
+export function PathEditor({ mac, entries, sources, loading, onSave, status, onEditState }) {
   const [rows, setRows] = useState(entries)
   const [dirty, setDirty] = useState(false)
   const [draft, setDraft] = useState('')
@@ -14,7 +14,11 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
     if (!dirty) setRows(entries)
   }, [entries, dirty])
 
-  if (loading && !rows.length) return <div className="pk-empty-state">正在读取 PATH…</div>
+  useEffect(() => {
+    onEditState({ dirty: dirty || !!draft.trim(), saving })
+  }, [dirty, draft, saving, onEditState])
+
+  if (loading && !rows.length) return <div className="pk-loading-state" role="status">正在读取 PATH…</div>
 
   const move = (index, delta) => {
     const next = [...rows]
@@ -34,9 +38,11 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
   }
   const save = async () => {
     setSaving(true)
-    const saved = await onSave(rows.filter(Boolean))
-    setSaving(false)
-    if (saved) setDirty(false)
+    try {
+      if (await onSave(rows.filter(Boolean))) setDirty(false)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -48,7 +54,7 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
         </div>
         <div className="path-head-actions">
           {dirty && <Button size="sm" disabled={saving} onClick={() => { setRows(entries); setDirty(false) }}>还原</Button>}
-          <Button variant="primary" size="sm" disabled={!dirty || saving} onClick={() => void save()}>{saving ? '保存中…' : '保存'}</Button>
+          <Button variant="primary" size="sm" disabled={!dirty || saving} onClick={() => void save()}>{saving ? <><span className="enest-runner" aria-hidden="true" />保存中…</> : '保存'}</Button>
         </div>
       </div>
       <div className="path-rows">
@@ -70,7 +76,7 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
             </span>
           </div>
         ))}
-        {!rows.length && <div className="pk-empty-state">PATH 为空</div>}
+        {!rows.length && <div className="pk-empty-state is-compact"><span>PATH 为空</span></div>}
       </div>
       <div className="path-add">
         <input

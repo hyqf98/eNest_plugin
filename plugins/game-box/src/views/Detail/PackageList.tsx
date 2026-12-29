@@ -115,8 +115,8 @@ export function PackageList({ detail, onDownload, downloadBusy }: {
         </>
       ) : null}
       {error ? <ErrorBar message={error} onRetry={() => setError('')} /> : null}
-      {loading ? <Spinner label="正在加载文件夹内容…" /> : null}
-      {!loading && !items.length ? <p className="gh-pkg-empty">这个条目下暂时没有可下载的资源</p> : null}
+      {loading ? <Spinner compact label="正在加载文件夹内容…" /> : null}
+      {!loading && !items.length ? <div className="pk-empty-state is-compact"><span>这个条目下暂时没有可下载的资源</span></div> : null}
       <div className="gh-pkg-list">
         {items.map(pkg => {
           const isFolder = pkg.state === 'folder'
@@ -157,7 +157,7 @@ export function PackageList({ detail, onDownload, downloadBusy }: {
                   disabled={downloadBusy !== ''}
                   onClick={event => { event.stopPropagation(); onDownload(pkg) }}
                 >
-                  <Glyph icon={DownloadSimple} size={12} /><span>{downloadBusy === pkg.id ? '启动中…' : '下载'}</span>
+                  {downloadBusy === pkg.id ? <span className="enest-runner" aria-hidden="true" /> : <Glyph icon={DownloadSimple} size={12} />}<span>{downloadBusy === pkg.id ? '启动中…' : '下载'}</span>
                 </button>
               ) : null}
             </div>

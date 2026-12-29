@@ -233,6 +233,14 @@ export function upsertConnection(conn) {
   return idx >= 0 ? state.connections[idx] : state.connections[0]
 }
 
+// 同一连接可以改指其他服务器或文件。只记切换时间，避免把地址、账号复制到查询历史。
+function connectionTargetChanged(previous, next) {
+  const fields = ['driver', 'host', 'port', 'database', 'username', 'fileHandleId', 'org', 'bucket']
+  const options = ['uri', 'endpoint', 'connectString', 'org', 'bucket']
+  return fields.some(key => String(previous[key] ?? '') !== String(next[key] ?? '')) ||
+    options.some(key => (previous.options?.[key] ?? '') !== (next.options?.[key] ?? ''))
+}
+
 /** Commit a form only after the host confirms its durable write. */
 export function saveConnection(conn) {
   return enqueueWrite(async () => {
@@ -240,6 +248,11 @@ export function saveConnection(conn) {
     const saved = idx >= 0
       ? { ...state.connections[idx], ...conn, updatedAt: Date.now() }
       : { ...conn, id: conn.id || uid('conn'), createdAt: Date.now(), updatedAt: Date.now() }
+    if (idx >= 0 && connectionTargetChanged(state.connections[idx], saved)) {
+      saved.targetChangedAt = saved.updatedAt
+      delete saved.lastConnectedAt
+      delete saved.lastUsedAt
+    }
     const next = [...state.connections]
     if (idx >= 0) next[idx] = saved
     else next.unshift(saved)
@@ -313,7 +326,7 @@ export function createEditorTab(session, title, sql = '') {
   return editor
 }
 
-export function createSession({ connectionId, database, schema, name } = {}) {
+export function createSession({ connectionId, database, schema, name, activate = true } = {}) {
   if (state.sessions.length >= LIMITS.sessions) {
     toast(`控制台数量已达 ${LIMITS.sessions} 个，请从文档中删除不再需要的控制台`, 'warn')
     return null
@@ -333,9 +346,9 @@ export function createSession({ connectionId, database, schema, name } = {}) {
   }
   createEditorTab(session)
   state.sessions.unshift(session)
-  state.activeSessionId = session.id
-  schedulePersistSessions()
-  schedulePersist(StorageKeys.activeSessionId, state.activeSessionId, 0)
+  // 首页可在后台建立工作连接，只有打开标签时才切换当前控制台。
+  if (activate) setActiveSession(session.id)
+  else schedulePersistSessions()
   return session
 }
 

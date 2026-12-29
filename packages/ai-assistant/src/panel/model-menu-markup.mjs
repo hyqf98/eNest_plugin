@@ -20,7 +20,7 @@ export function modelGroupsMarkup(groups, hasProviders) {
   return [...groups.entries()].map(([name, options]) => `
       <div class="dbai-menu-group" role="group" aria-label="${esc(name)}">
         <div class="dbai-menu-group-label" aria-hidden="true">${esc(name)}</div>${options.map(modelOptionMarkup).join('')}
-      </div>`).join('') || `<div class="dbai-menu-empty">${hasProviders ? '没有匹配的模型' : '尚未配置模型'}</div>`
+      </div>`).join('') || `<div class="dbai-menu-empty pk-empty-state is-compact">${hasProviders ? '没有匹配的模型' : '尚未配置模型'}</div>`
 }
 
 export function modelRootMarkup({ model, hasEfforts, effortLabel }) {

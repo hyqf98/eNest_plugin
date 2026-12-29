@@ -173,6 +173,8 @@ export function ReaderPage({ params, onExit }) {
     if (which === 'outline' ? outlinePinned : toolsPinned) return
     if (hideTimers.current[which]) clearTimeout(hideTimers.current[which])
     hideTimers.current[which] = setTimeout(() => {
+      const side = which === 'outline' ? 'left' : 'right'
+      if (document.querySelector('.nh-dock-' + side + ':is(:hover,:focus-within,.is-pinned)')) return
       if (which === 'outline') setOutlineOpen(false); else setToolsOpen(false)
     }, AUTO_HIDE_MS)
   }
@@ -198,14 +200,23 @@ export function ReaderPage({ params, onExit }) {
     else if (toolsOpen) scheduleHide('tools')
   }, [toolsPinned])  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 进入阅读器时侧栏闪现一次，提示左右有浮动面板
-  useEffect(() => {
-    showOutline()
-    showTools()
-    const t1 = setTimeout(() => { if (!outlinePinned) setOutlineOpen(false) }, 1600)
-    const t2 = setTimeout(() => { if (!toolsPinned) setToolsOpen(false) }, 1600)
-    return () => { clearTimeout(t1); clearTimeout(t2) }
-  }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  // 文字入口打开后直接固定。键盘焦点或指针留在面板内时，悬停预览不自动收起。
+  const toggleDock = which => {
+    const left = which === 'outline'
+    const opening = left ? !outlineOpen : !toolsOpen
+    if (left || window.innerWidth < 960) {
+      setOutlinePinned(left && opening)
+      setOutlineOpen(left && opening)
+    }
+    if (!left || window.innerWidth < 960) {
+      setToolsPinned(!left && opening)
+      setToolsOpen(!left && opening)
+    }
+    if (opening) requestAnimationFrame(() => {
+      const side = left ? 'left' : 'right'
+      document.querySelector('.nh-dock-' + side + '.is-open button')?.focus()
+    })
+  }
 
   /* ---------------- 键盘 ---------------- */
   const goCh = useCallback((target) => {
@@ -219,7 +230,13 @@ export function ReaderPage({ params, onExit }) {
   }, [chId, recordProgress])
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') void exit()
+      if (e.defaultPrevented || e.isComposing) return
+      if (e.key === 'Escape') {
+        if (!outlineOpen && !toolsOpen) return void exit()
+        const side = toolsOpen && (!outlineOpen || e.target.closest?.('.nh-dock-right')) ? 'tools' : 'outline'
+        toggleDock(side)
+        document.getElementById('nh-' + side)?.focus()
+      } else if (e.target.matches?.('input, textarea, select, [role=slider]')) return
       else if (e.key === 'ArrowLeft') goCh(prevCh)
       else if (e.key === 'ArrowRight') goCh(nextCh)
     }
@@ -277,9 +294,13 @@ export function ReaderPage({ params, onExit }) {
       '--reader-para': `${settings.paraGap}px`,
       '--reader-width': `${settings.readerWidth}px`,
     }}>
+      <div className="nh-reader-nav">
+        <button type="button" id="nh-outline" className="pk-btn pk-btn-sm" aria-expanded={outlineOpen} onClick={() => toggleDock('outline')}>{outlineOpen ? '收起目录' : '目录'}</button>
+        <button type="button" id="nh-tools" className="pk-btn pk-btn-sm" aria-expanded={toolsOpen} onClick={() => toggleDock('tools')}>{toolsOpen ? '收起工具' : '工具'}</button>
+      </div>
       {/* 阅读视口 */}
       <div className="nh-reader-scroll" ref={scrollRef}>
-        {loading && <div className="nh-reader-loading"><span className="nh-reader-spin" /> 正在加载章节…</div>}
+        {loading && <div className="pk-loading-state" role="status">正在加载章节…</div>}
         {error && (
           <div className="nh-reader-error">
             <p>章节加载失败</p>
@@ -315,6 +336,8 @@ export function ReaderPage({ params, onExit }) {
       {/* 左：目录大纲浮动栏 */}
       <aside
         className={`nh-dock nh-dock-left ${outlineOpen ? 'is-open' : ''} ${outlinePinned ? 'is-pinned' : ''}`}
+        inert={outlineOpen ? undefined : ''}
+        onBlur={() => scheduleHide('outline')}
         onMouseEnter={() => showOutline()}
         onMouseLeave={() => scheduleHide('outline')}
         aria-label="目录"
@@ -348,6 +371,8 @@ export function ReaderPage({ params, onExit }) {
       {/* 右：功能浮动栏 */}
       <aside
         className={`nh-dock nh-dock-right ${toolsOpen ? 'is-open' : ''} ${toolsPinned ? 'is-pinned' : ''}`}
+        inert={toolsOpen ? undefined : ''}
+        onBlur={() => scheduleHide('tools')}
         onMouseEnter={() => showTools()}
         onMouseLeave={() => scheduleHide('tools')}
         aria-label="阅读工具"
@@ -375,7 +400,7 @@ export function ReaderPage({ params, onExit }) {
             onClick={() => void cacheThisChapter()}
             title="把当前章节缓存到本地，离线可读"
           >
-            {chapterCaching ? '缓存中…' : chapterCached ? '已缓存' : '缓存本章'}
+            {chapterCaching ? <><span className="enest-runner" aria-hidden="true" />缓存中…</> : chapterCached ? '已缓存' : '缓存本章'}
           </button>
           <div className="nh-zoom">
             <button className="pk-btn pk-btn-sm" onClick={() => setFont(-1)} title="减小字号">A−</button>

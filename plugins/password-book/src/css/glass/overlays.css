@@ -119,7 +119,7 @@ html[data-pk-glass] .pb-tag-new { gap: var(--glass-space-1); }
 
 #root .pb-tag-new input {
   width: 96px;
-  min-height: 24px;
+  min-height: 32px;
   padding: 0 var(--glass-space-2);
   border: 1px solid var(--glass-field-border);
   border-radius: var(--glass-radius-pill);
@@ -127,12 +127,10 @@ html[data-pk-glass] .pb-tag-new { gap: var(--glass-space-1); }
   font-size: var(--glass-text-sm);
 }
 
-/* 新标签旁的「+」按钮收成圆形，和胶囊输入框同一高度。 */
+/* 输入和添加按钮同高，窄窗保留标签编辑空间。 */
 #root .pb-tag-new .pk-btn {
-  width: 24px;
-  height: 24px;
-  min-height: 24px;
-  padding: 0;
+  min-height: 32px;
+  padding-inline: 8px;
   border-radius: var(--glass-radius-pill);
 }
 
@@ -220,5 +218,8 @@ html[data-anim="low"] .pb-row:hover { transform: none; }
 
 @media (forced-colors: active) {
   .pb-row.active { outline: 1px solid Highlight; }
-  .pb-chip.active { outline: 1px solid Highlight; }
 }
+
+#root .pb-dialog .pb-form { overflow: auto; min-height: 0; }
+#root .pb-dialog .pb-dialog-actions { flex: none; }
+#root .pb-drawer .pb-field-actions { flex-wrap: wrap; gap: 4px; }

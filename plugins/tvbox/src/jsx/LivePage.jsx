@@ -78,7 +78,7 @@ export function LivePage({ onBack, onGoConfig }) {
   useEffect(() => () => { artRef.current?.destroy() }, [])
 
   if (!sources.length && !groups.length) {
-    if (loading) return <div className="pk-empty-state" role="status">正在加载直播源…</div>
+    if (loading) return <div className="pk-loading-state" role="status">正在加载直播源…</div>
     return (
       <Empty title={error ? '无法加载直播源' : '暂无直播源'} hint={error || '请在设置中导入含直播频道的配置。'}>
         <button className="pk-btn pk-btn-primary" onClick={onGoConfig}>管理数据源</button>
@@ -137,10 +137,10 @@ export function LivePage({ onBack, onGoConfig }) {
               {g.name}
             </button>
           ))}
-          {loading && !groups.length ? <div className="tb-live-loading"><span className="tb-loading-ring" aria-hidden="true" />加载分组…</div> : null}
         </div>
         <div className="tb-live-channels">
           <input className="pk-input tb-live-search" aria-label="过滤频道名" placeholder="过滤频道名…" value={filter} onChange={e => setFilter(e.target.value)} />
+          {loading && !groups.length && <div className="pk-loading-state" role="status">正在加载频道…</div>}
           {channels.map((c, i) => {
             const key = `${groupIndex}:${c.name}`
             return (
@@ -156,7 +156,7 @@ export function LivePage({ onBack, onGoConfig }) {
               </button>
             )
           })}
-          {!loading && !channels.length ? <div className="pk-empty-state" role="status">没有频道{filter ? `匹配「${filter}」` : ''}</div> : null}
+          {!loading && !channels.length ? <div className="pk-empty-state is-compact" role="status"><span>没有频道{filter ? `匹配「${filter}」` : ''}</span></div> : null}
         </div>
       </div>
     </div>

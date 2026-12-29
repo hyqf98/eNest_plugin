@@ -7,11 +7,12 @@
 import { rt } from '@db/runtime.js'
 import { RIGHT_TOOLS, CHANGE_STATUS_LABEL } from '@db/constants.js'
 import { svgIcon } from '@db/icons.js'
-import { state, getResultState, setUiPref } from '@db/store.js'
+import { state, getResultState, setUiPref, updateSessionEditorSql } from '@db/store.js'
 import { driverLabel } from '@db/components/side-panel/treeModel.js'
 import { kindMeta } from '@db/completion.js'
 import { initAiLauncher } from '@db/ai/launcher.mjs'
 import { currentSession, currentEditor, currentConnection, currentConnected, currentDialect, quickDesktopPreview } from '@db/services/context.js'
+import { newSession, toggleConnect } from '@db/services/connections.js'
 import { openTableData } from '@db/services/results.js'
 import { execute, canCancelQuery, cancelQuery, commitChanges } from '@db/services/execute.js'
 import { activeWorkspaceTab, getWorkspace } from '@db/workspaceState.js'
@@ -73,6 +74,25 @@ export function renderToolbar() {
   rt.shell?.update?.()
 }
 
+/** 离线草稿在原标签保留，选定连接后在独立控制台载入副本，等用户手动运行。 */
+function chooseDraftConnection(button, tab) {
+  const workbench = rt.workbench
+  if (!state.connections.length) return workbench.newConnection()
+  const rect = button.getBoundingClientRect()
+  const surface = workbench.mode
+  const options = state.connections.map(connection => [connection.id, [connection.name, connection.database].filter(Boolean).join(' · ')])
+  openCtxMenu({ target: button, clientX: rect.left, clientY: rect.bottom + 4 }, options, async id => {
+    if (activeWorkspaceTab()?.id !== tab.id || surface !== workbench.mode || quickDesktopPreview() || !state.connections.some(item => item.id === id)) return
+    const sql = rt.editor.getValue()
+    const cursor = rt.editor.getCursor()
+    const session = await newSession(id)
+    if (!session || session !== currentSession() || surface !== workbench.mode) return
+    updateSessionEditorSql(currentEditor(), sql, cursor)
+    renderAll()
+    await toggleConnect(true, session)
+  })
+}
+
 /** Tab 条右侧主操作：查询 Tab = 执行当前语句；对象 Tab = 重新读取；其他 Tab 不显示 */
 export function renderPrimaryAction() {
   const button = rt.dom.primaryAction
@@ -81,20 +101,37 @@ export function renderPrimaryAction() {
   const kind = tab?.kind
   const busy = !!state.runtime.executing
   const quick = rt.workbench?.mode === 'quick'
+  const target = document.getElementById('query-target')
+  target.hidden = true
   if (!['query', 'object'].includes(kind) || (quick && (kind !== 'query' || quickDesktopPreview()))) { button.hidden = true; return }
   button.hidden = false
   if (kind === 'query') {
     const running = canCancelQuery()
-    button.setAttribute('aria-label', running ? '取消查询' : '执行')
-    button.disabled = busy && !running
-    button.innerHTML = `${running ? svgIcon('running') : svgIcon('play', { fill: true })}<span>${running ? '取消查询' : '执行'}</span>`
-    button.className = `btn ide-primary-action${running ? ' running' : ''}`
-    button.title = running ? '取消正在执行的查询 (Alt+Escape)' : '执行选区或当前语句 (⌘/Ctrl + Enter)'
-    button.onclick = () => running ? void cancelQuery() : void execute({ mode: 'selection' })
+    const connection = currentConnection()
+    const session = currentSession()
+    const connected = currentConnected()
+    const empty = !currentEditor()?.sql?.trim()
+    const action = running ? '停止' : !connection ? (state.connections.length ? '选择连接' : '新建连接') : !connected ? '连接' : '运行'
+    const database = session?.database || connection?.database
+    const address = [connection?.name, database, session?.origin === 'quick' || connection?.readOnly ? '只读' : ''].filter(Boolean).join(' · ')
+    target.hidden = false
+    target.textContent = address || '离线草稿'
+    target.title = target.textContent
+    button.textContent = action
+    button.setAttribute('aria-label', action)
+    button.disabled = !running && (busy || (connected && empty))
+    button.className = 'btn ide-primary-action' + (running ? ' running' : '')
+    button.title = running ? '停止正在运行的查询' : !connected ? '连接后再手动运行' : empty ? '请输入查询语句' : '运行选中内容，未选择时运行当前语句'
+    button.onclick = () => {
+      if (running) return void cancelQuery()
+      if (!connection) return chooseDraftConnection(button, tab)
+      if (!connected) return void toggleConnect(true, session)
+      void execute({ mode: 'selection' })
+    }
   } else {
     const results = tab && state.results.get(tab.editorId)
     // 只留图标：这一排已经有连接名和「数据 / 结构」切换，再放一个带字的按钮会把工具栏撑高
-    button.innerHTML = svgIcon('refresh', { strokeWidth: 1.6 })
+    button.innerHTML = results?.loading ? '<span class="enest-runner" aria-hidden="true"></span>' : svgIcon('refresh', { strokeWidth: 1.6 })
     button.className = `btn icon ide-primary-action${results?.loading ? ' running' : ''}`
     button.title = results?.loading ? '读取中…' : '重新读取当前对象数据'
     button.setAttribute('aria-label', results?.loading ? '读取中' : '重新读取当前对象数据')

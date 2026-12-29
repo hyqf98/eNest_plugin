@@ -295,7 +295,10 @@ export function createAgentBackend(options: BackendOptions) {
         const context = object(message.context)
         if (message.pluginId !== options.pluginId || !Number.isSafeInteger(message.generation) || Number(message.generation) < 1 || !Number.isSafeInteger(message.wcId)) throw new Error('Invalid backend owner')
         if (context.protocolVersion !== 1 || ![context.appDataPath, context.packagePath, context.appExecPath].every(value => typeof value === 'string' && isAbsolute(value))) throw new Error('Native backend control protocol v1 is required; update eNest')
-        service = createAgentConfigService({ homePath: options.homePath, appDataPath: String(context.appDataPath) })
+        service = createAgentConfigService({
+          homePath: options.homePath, appDataPath: String(context.appDataPath),
+          pluginDataPath: typeof context.pluginDataPath === 'string' && isAbsolute(context.pluginDataPath) ? context.pluginDataPath : undefined
+        })
         initialized = true
       } catch (error) {
         initializationError = messageError(error)

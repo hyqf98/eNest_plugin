@@ -4,8 +4,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { MoreMenu, PromptDialog, Select, SettingsGear } from '../ui/index.jsx'
-import { CompactNavigation } from './CompactNavigation.jsx'
+import { MoreMenu, PromptDialog, Select } from '../ui/index.jsx'
+import { ApplicationGuide, Navigation } from './Navigation.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { SwitchDialog } from './SwitchDialog.jsx'
 import {
@@ -18,7 +18,7 @@ import {
   getThemeTokens, onThemeChange, onEnter, onHotkey,
 } from '../js/api.js'
 import {
-  APPS, APP_MAP, tagsOf, loadProviders, sorted as sortedProviders,
+  APPS, APP_MAP, CHANGES_BUILDERS, tagsOf, loadProviders, sorted as sortedProviders,
   upsertProvider, removeProvider, reorder, applyProvider,
   extractCurrent, extractCurrentFromText, buildDiff,
   exportPayload, importPayload, liveToCards,
@@ -30,7 +30,7 @@ import { listSessions, readSession, removeSessions, resumeCommand, exportMarkdow
 import { aggregate as aggregateUsage, drawDaily, drawHeatmap, fmtTokens, testEndpoint } from '../js/usage.js'
 import { fetchModels, normalizeModelMeta, normalizeModelFetch, compactModelFetch, normalizeCustomKv, metaFromFetchedEntry, tokenInputValue, parseTokenCount, formatTokenCount, stripOneMMarker } from '../js/models.js'
 import { PRESETS, instantiate } from '../js/presets.js'
-import { ProviderFormExtras, ProviderFetchFields } from './ProviderFormExtras.jsx'
+import { ProviderFormExtras, ProviderFetchFields, ProviderModelPicker } from './ProviderFormExtras.jsx'
 
 const PREFS_KEY = 'ccswitch.prefs.v1'
 const PREFS_DEFAULTS = { defaultApp: 'claude-code', diffConfirm: true }
@@ -50,6 +50,10 @@ function host(hostname) {
 function sameEndpoint(a, b) {
   return Boolean(a && b) && String(a).replace(/\/+$/, '') === String(b).replace(/\/+$/, '')
 }
+const endpointKey = value => String(value ?? '').trim().replace(/\/+$/, '')
+const endpointScope = (baseUrl, modelFetch) => JSON.stringify([endpointKey(baseUrl), endpointKey(modelFetch?.modelsUrl)])
+const NEW_ENDPOINT_CREDENTIAL = '地址已变更。请为新地址填写凭据，或新建独立供应商。'
+
 const EMPTY_MODEL_META = { inputModalities: ['text'], contextWindow: 0, maxOutputTokens: 0 }
 const MODALITY_LABELS = { text: '文本', image: '图像', audio: '音频', video: '视频', pdf: 'PDF' }
 function metaCardText(p) {
@@ -97,6 +101,14 @@ const state = {
   presetTag: '',
 }
 const tagFilters = new Map() // app → tag
+const presetGroups = [...new Set(PRESETS.map(preset => preset.tag).filter(Boolean))].map(tag => ({ value: 'tag:' + tag, label: tag }))
+
+// 标签值与“全部”使用不同前缀，允许自定义标签取名为 all。
+function TagPicker({ options, tag, onChange }) {
+  return <Select className="cc-group" ariaLabel="按标签过滤" value={tag ? 'tag:' + tag : 'all'}
+    options={[{ value: 'all', label: '全部分组' }, ...options]}
+    onChange={value => onChange(value === 'all' ? '' : value.slice(4))} />
+}
 
 function EmptyState({ title, hint, role, children }) {
   return (
@@ -112,6 +124,15 @@ export function App() {
   const [, forceRender] = useState(0)
   const rerender = useCallback(() => forceRender((t) => t + 1), [])
   const kitRef = useRef(null)
+  const initialized = useRef(false)
+  const pageReads = useRef({})
+
+  // 切走后又回来时应用和页名可能都相同，只有本页最近一次读取能更新内容。
+  function beginRead(pageId) {
+    const request = Symbol()
+    pageReads.current[pageId] = request
+    return () => state.page === pageId && pageReads.current[pageId] === request
+  }
 
   // 渲染状态（原命令式 DOM 写回的等价镜像）
   const [appsReady, setAppsReady] = useState(false)
@@ -119,27 +140,38 @@ export function App() {
   const [page, setPage] = useState('providers')
   const [quick, setQuick] = useState(() => document.documentElement.dataset.mode === 'quick')
   const [compact, setCompact] = useState(() => window.matchMedia(COMPACT_NAV_QUERY).matches)
-  const [tagChips, setTagChips] = useState([])
+  const [tagOptions, setTagOptions] = useState([])
   const [providerCards, setProviderCards] = useState(null) // null = 加载中
+  const [selectedProvider, setSelectedProvider] = useState(null)
+  const [quickProvider, setQuickProvider] = useState(null)
   const [searchKw, setSearchKw] = useState('')
   const [mcpRows, setMcpRows] = useState(null)
-  const [sessionsView, setSessionsView] = useState({ mode: 'list', list: [], sub: '', error: null, detail: null })
+  const [sessionsView, setSessionsView] = useState({ mode: 'list', loading: true })
   const [sessionSearch, setSessionSearch] = useState('')
   const [sessionSelection, setSessionSelection] = useState(() => new Set())
   const [deletingSessions, setDeletingSessions] = useState(false)
-  const [usageView, setUsageView] = useState({ loading: false, sub: '', data: null, error: null })
+  const sessionSelectionRef = useRef(sessionSelection)
+  sessionSelectionRef.current = sessionSelection
+  const sessionRowsRef = useRef(sessionsView)
+  sessionRowsRef.current = sessionsView
+  const sessionAction = useRef(false)
+  const appDetection = useRef(null)
+  const [usageView, setUsageView] = useState({ loading: true })
   const [settings, setSettings] = useState({ ...PREFS_DEFAULTS })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [toasts, setToasts] = useState([])
   const plainSecretsRef = useRef(new Map())
+  const formCredentialScope = useRef(null)
+  const saveInProgress = useRef(false)
+  const [savingProvider, setSavingProvider] = useState(false)
   // 抽屉/弹层
   const [drawer, setDrawer] = useState({ open: false, title: '新建供应商' })
   const [modelDropdownOpen, setModelDropdownOpen] = useState(false)
-  const modelComboRef = useRef(null)
-  const [pf, setPf] = useState({ name: '', tags: '', baseurl: '', apikey: '', keyType: 'password', model: '', modelDisplayName: '', modelMeta: { ...EMPTY_MODEL_META, inputModalities: ['text'] }, modelFetch: normalizeModelFetch(null), customKv: [], contextText: '', outputText: '', reasoningEffort: '', modelOptions: [], modelEntries: [], modelFetching: false, modelFetchMsg: '', appsSel: new Set(['claude-code']), keyHint: '', testResult: '', formHint: '', presetChips: [] })
+  const drawerCloseTimer = useRef()
+  const modelRequest = useRef(0)
+  const [pf, setPf] = useState({ name: '', tags: '', baseurl: '', apikey: '', keyType: 'password', model: '', modelDisplayName: '', modelMeta: { ...EMPTY_MODEL_META, inputModalities: ['text'] }, modelFetch: normalizeModelFetch(null), customKv: [], contextText: '', outputText: '', reasoningEffort: '', modelEntries: [], modelFetching: false, modelFetchMsg: '', appsSel: new Set(['claude-code']), keyHint: '', testResult: '', formHint: '' })
   const [modalPresets, setModalPresets] = useState({ open: false, grid: [], source: '' })
   const [presetSearch, setPresetSearch] = useState('')
-  const [presetTagFilter, setPresetTagFilter] = useState([])
   const [modalMcp, setModalMcp] = useState({ open: false, title: '新建 MCP', tab: 'form', type: 'stdio' })
   const [modalDiff, setModalDiff] = useState(null)
   const [switching, setSwitching] = useState(false)
@@ -186,7 +218,7 @@ export function App() {
       await upsertProvider(t.undo)
       setToasts((prev) => prev.filter((x) => x.id !== t.id))
       showToast('已恢复「' + t.undo.name + '」', 'success')
-      if (state.page === 'providers') void refreshCurrentApp()
+      if (state.page === 'providers') void renderProviders()
     } catch (e) { showToast('恢复失败：' + AErrMsg(e), 'error') }
   }
 
@@ -201,42 +233,43 @@ export function App() {
     setAppsReady(true)
   }, [])
 
-  const onNavApp = (meta) => {
+  const onNavApp = async (meta) => {
     if (!state.installed.has(meta.id)) {
       showToast(meta.name + ' 未安装或未初始化，灰显不可操作', 'info')
       return
     }
     if (state.currentApp === meta.id) return
+    if (state.page === 'sessions' && !await acceptSelectionReset()) return
+    setSelectedProvider(null)
+    setQuickProvider(null)
+    // 标题和正文同帧切换，隐藏页也要清掉旧应用的内容。刷新和搜索沿用当前结果。
     state.currentApp = meta.id
+    pageReads.current = {}
+    setProviderCards(null)
+    setTagOptions([])
+    setMcpRows(null)
+    state.sessionsCache = null
+    state.sessionDetail = null
+    setSessionSelection(new Set())
+    setSessionsView({ mode: 'list', loading: true })
+    state.usageData = null
+    setUsageView({ loading: true })
     renderNavApps()
-    // 每个应用都有自己的一套子页：切换应用时刷新当前子页的数据
-    if (state.page === 'providers') void refreshCurrentApp()
-    else if (state.page === 'mcp') void renderMcp()
-    else if (state.page === 'sessions') { state.sessionsCache = null; state.sessionDetail = null; setSessionSelection(new Set()); void loadSessionsPage() }
-    else if (state.page === 'usage') { state.usageData = null; void loadUsagePage() }
+    navigate(state.page)
   }
 
-  async function ensureSnapshot(app) {
-    if (!state.snapshots.has(app)) {
-      try {
-        state.snapshots.set(app, await agentRead(app))
-      } catch (e) {
-        state.snapshots.set(app, { files: [], active: false, error: AErrMsg(e) })
-      }
-    }
-    return state.snapshots.get(app)
+  async function ensureSnapshot(app, isCurrent) {
+    if (state.snapshots.has(app)) return state.snapshots.get(app)
+    const snapshot = await agentRead(app).catch(e => ({ files: [], active: false, error: AErrMsg(e) }))
+    if (!isCurrent || isCurrent()) state.snapshots.set(app, snapshot)
+    return snapshot
   }
 
   /** 读应用配置文件里现有的供应商；配置被改写后由 invalidateConfig 清掉，下次重新读盘 */
-  async function ensureLive(app) {
-    if (!state.live.has(app)) {
-      try {
-        state.live.set(app, await agentLive(app))
-      } catch (e) {
-        state.live.set(app, { app, providers: [], model: null, error: AErrMsg(e) })
-      }
-    }
-    return state.live.get(app)
+  async function ensureLive(app, isCurrent) {
+    if (state.live.has(app)) return
+    const live = await agentLive(app).catch(e => ({ app, providers: [], model: null, error: AErrMsg(e) }))
+    if (isCurrent()) state.live.set(app, live)
   }
 
   /** 应用配置文件被改写后调用：丢掉该应用的快照和现有供应商缓存，下次读取时重新读盘 */
@@ -256,20 +289,22 @@ export function App() {
   }
 
   /* ================ 供应商页 ================ */
-  const refreshCurrentApp = useCallback(async () => {
-    renderNavApps()
-    await renderProviders()
-  }, [renderNavApps]) // eslint-disable-line react-hooks/exhaustive-deps
-
   const renderProviders = useCallback(async () => {
+    if (!initialized.current || state.page !== 'providers') return
     const app = state.currentApp
     if (!state.installed.has(app)) {
-      setTagChips([])
-      setProviderCards({ kind: 'guide', text: APP_MAP[app]?.name + ' 尚未安装或未初始化', hint: '首次运行该应用后即可管理供应商。' })
+      setTagOptions([])
+      setProviderCards({ kind: 'guide', app })
       return
     }
-    await Promise.all([loadProviders(), ensureSnapshot(app), ensureLive(app)])
-    if (app !== state.currentApp) return
+    const isCurrent = beginRead('providers')
+    try {
+      await Promise.all([loadProviders(), ensureSnapshot(app, isCurrent), ensureLive(app, isCurrent)])
+    } catch (e) {
+      if (isCurrent()) setProviderCards({ kind: 'error', hint: AErrMsg(e) })
+      return
+    }
+    if (!isCurrent()) return
     const all = sortedProviders().filter((p) => !p.apps || p.apps.length === 0 || p.apps.includes(app))
     // 应用配置文件里已经配好的供应商（不属于插件供应商库）
     const liveAll = liveToCards(app, state.live.get(app))
@@ -284,23 +319,20 @@ export function App() {
       .filter((liveCard) => !liveCard.baseUrl || !all.some((p) => sameEndpoint(p.baseUrl, liveCard.baseUrl)))
 
     if (all.length === 0 && liveCards.length === 0) {
-      setTagChips([])
-      setProviderCards({ kind: 'guide', text: '暂无供应商', hint: '从预设库添加，或新建自定义供应商。', actions: true })
+      setTagOptions([])
+      setProviderCards({ kind: 'guide', text: '暂无供应商', hint: '从预设库添加，或新建自定义供应商。' })
       return
     }
-    // 标签过滤 chips：自建供应商按自己的标签统计；现有配置卡片不带标签
+    // 分组数量只统计自建供应商，应用配置文件里的记录没有分组。
     const counts = new Map()
     for (const p of all) {
       const tags = tagsOf(p)
       if (!tags.length) counts.set('未分组', (counts.get('未分组') || 0) + 1)
       for (const t of tags) counts.set(t, (counts.get(t) || 0) + 1)
     }
+    if (!counts.has(tagFilters.get(app))) tagFilters.delete(app)
     const activeTag = tagFilters.get(app) || ''
-    const chips = [{ label: '全部', on: !activeTag && !state._kw, tag: '' }]
-    for (const [tag, n] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
-      chips.push({ label: tag + ' ' + n, on: activeTag === tag, tag })
-    }
-    setTagChips(chips.length > 1 ? chips : [])
+    setTagOptions([...counts].sort((a, b) => b[1] - a[1]).map(([tag, n]) => ({ value: 'tag:' + tag, label: tag + ' · ' + n })))
     const kw = (state._kw || '').trim().toLowerCase()
     const matchesKw = (p) => !kw || (p.name + ' ' + p.baseUrl + ' ' + p.model + ' ' + tagsOf(p).join(' ')).toLowerCase().includes(kw)
     const shownLive = liveCards.filter((p) => !activeTag && matchesKw(p))
@@ -378,7 +410,7 @@ export function App() {
       model: p.modelUnknown ? '' : p.model,
       apps: [app],
       apiKey,
-    }, { title: '编辑供应商' })
+    }, { title: '编辑供应商', importedLive: true })
     const keyHint = apiKey
       ? '已回显应用配置里的当前密钥；保存后转存到保险库'
       : readFailed
@@ -419,78 +451,106 @@ export function App() {
     }, { align: 'end' })
   }
 
-  /* —— 切换流程：diff 预览 → 确认 → write —— */
-  async function switchProvider(p) {
-    if (switchLock.current || p?.live) return
+  function providerTargets(provider, fallback = state.currentApp) {
+    const apps = Array.isArray(provider.apps) ? provider.apps : []
+    const candidates = provider.universal && apps.length > 1 ? apps : [apps.includes(fallback) || !apps.length ? fallback : apps[0]]
+    return [...new Set(candidates)].map(app => ({ app, reason: provider.needsCredential ? '待填写凭据' : !state.installed.has(app) ? '尚未初始化'
+      : !CHANGES_BUILDERS[app] ? '不支持切换' : '' }))
+  }
+
+  /* 切换只从明确的按钮进入，预览读盘后按应用列出实际目标。 */
+  async function switchProvider(provider) {
+    if (switchLock.current || !provider || provider.live) return
+    if (provider.needsCredential) { showToast('请先编辑供应商，填写新地址的凭据。', 'error'); return }
     const trigger = document.activeElement
     switchLock.current = true
     setSwitching(true)
-    const app = state.currentApp
     try {
-      const targetApps = p.universal && Array.isArray(p.apps) && p.apps.length > 1 ? p.apps.filter((a) => state.installed.has(a)) : [app]
       const diffs = []
-      for (const target of targetApps) {
-        const snap = await ensureSnapshot(target)
-        const diff = buildDiff(target, p, snap)
-        if (!diff) { showToast(APP_MAP[target]?.name + ' 不支持供应商切换，已跳过', 'info'); continue }
-        diffs.push({ app: target, provider: p, diff })
+      const skipped = []
+      for (const target of providerTargets(provider)) {
+        if (target.reason) { skipped.push(target); continue }
+        const snap = await agentRead(target.app).catch(error => ({ error: AErrMsg(error) }))
+        const diff = !snap.error && buildDiff(target.app, provider, snap)
+        if (!diff || !Object.keys(diff.changes).length) {
+          skipped.push({ ...target, reason: snap.error ? '无法读取当前配置' : '没有可写入的配置' })
+          continue
+        }
+        diffs.push({ app: target.app, provider, diff })
       }
-      if (diffs.length === 0) return
+      if (!diffs.length) {
+        setModalDiff({ diffs, skipped, trigger, result: [] })
+        return
+      }
       if (kitRef.current?.settings?.diffConfirm !== false) {
-        const confirmed = await new Promise(resolve => setModalDiff({ diffs, trigger, resolve }))
-        if (!confirmed) return
+        const confirmed = await new Promise(resolve => setModalDiff({ diffs, skipped, trigger, resolve }))
+        if (!confirmed) { setModalDiff(null); return }
       }
-      await applyDiffs(diffs)
-    } catch (e) {
-      showToast('切换失败：' + AErrMsg(e), 'error')
-    } finally {
+      const result = await applyDiffs(diffs)
+      if (skipped.length || result.some(item => item.error)) setModalDiff({ diffs, skipped, trigger, result })
+      else setModalDiff(null)
+      setQuickProvider(null)
+    } catch (error) {
       setModalDiff(null)
+      showToast('切换失败：' + AErrMsg(error), 'error')
+    } finally {
       switchLock.current = false
       setSwitching(false)
     }
   }
 
   async function applyDiffs(diffs) {
-    const failures = []
-    const written = []
+    const result = []
     for (const { app, provider } of diffs) {
       try {
         await applyProvider(app, provider)
-        invalidateConfig(app)
-        written.push(app)
+        result.push({ app })
       } catch (error) {
-        failures.push(`${APP_MAP[app]?.name || app}：${AErrMsg(error)}`)
-      }
+        result.push({ app, error: AErrMsg(error) })
+      } finally { invalidateConfig(app) }
     }
-    const provider = diffs[0].provider
-    if (failures.length) {
-      const status = written.length ? `已切换 ${written.length} 个应用，其余切换失败` : '切换失败'
-      showToast(`${status}：${failures.join('；')}`, 'error')
-    } else {
-      showToast(`已切换到 ${provider.name}`, 'success')
-      ANotify('供应商切换', `已切换到 ${provider.name}`)
+    if (result.every(item => !item.error)) {
+      const provider = diffs[0].provider
+      showToast('已切换到 ' + provider.name, 'success')
+      ANotify('供应商切换', '已切换到 ' + provider.name)
     }
     await renderProviders()
+    return result
   }
 
   /* ================ 编辑抽屉 ================ */
-  function openDrawer() {
-    setModelDropdownOpen(false)
-    setDrawer((d) => ({ ...d, open: true }))
-    requestAnimationFrame(() => drawerRef.current?.classList.add('open'))
-    setTimeout(() => document.getElementById('pf-name')?.focus(), 120)
-  }
+  // 打开时从表单顶端开始，重开与卸载都会取消上一次关闭的延时。
+  useEffect(() => {
+    if (!drawer.open) return
+    const frame = requestAnimationFrame(() => {
+      const panel = drawerRef.current
+      if (!panel) return
+      panel.classList.add('open')
+      panel.querySelector('.drawer-body').scrollTop = 0
+      panel.querySelector('#pf-name').focus({ preventScroll: true })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(drawerCloseTimer.current)
+    }
+  }, [drawer.open])
+
   function closeDrawer() {
+    if (saveInProgress.current) return
+    modelRequest.current++
     setModelDropdownOpen(false)
     const d = drawerRef.current
     if (!d || !drawer.open) return
+    clearTimeout(drawerCloseTimer.current)
     d.classList.remove('open')
     const done = () => setDrawer((prev) => ({ ...prev, open: false }))
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) done()
-    else setTimeout(done, 200)
+    else drawerCloseTimer.current = setTimeout(done, 200)
   }
 
   function fillProviderForm(p) {
+    // 重新打开或套用模板后不接收上一个端点的模型结果。
+    modelRequest.current++
     const selected = new Set(p.apps && p.apps.length ? p.apps : [state.currentApp])
     const hasMeta = Boolean(p.modelMeta)
     const meta = hasMeta ? normalizeModelMeta(p.modelMeta) : { ...EMPTY_MODEL_META, inputModalities: ['text'] }
@@ -508,7 +568,6 @@ export function App() {
       contextText: hasMeta ? tokenInputValue(meta.contextWindow) : '',
       outputText: hasMeta ? tokenInputValue(meta.maxOutputTokens) : '',
       reasoningEffort: p.reasoningEffort || '',
-      modelOptions: [],
       modelEntries: [],
       modelFetching: false,
       modelFetchMsg: '',
@@ -516,30 +575,71 @@ export function App() {
       keyHint: p.secretRef ? '已存密钥（保险库引用），留空则保持不变' : '密钥将存入保险库（vault），配置导出默认脱敏',
       testResult: '',
       formHint: '',
-      presetChips: [],
     })
   }
 
   function openProviderModal(existing, presetInit, options = {}) {
+    if (saveInProgress.current) return
     state.editProviderId = existing?.id || null
     const p = existing || presetInit || {}
-    setDrawer({ open: false, title: options.title || (existing ? '编辑供应商' : '新建供应商') })
+    // 应用配置带入的凭据，也只属于带入时的地址。
+    formCredentialScope.current = existing || options.importedLive
+      ? endpointScope(p.baseUrl, p.modelFetch) : null
+    clearTimeout(drawerCloseTimer.current)
+    setModelDropdownOpen(false)
+    setDrawer({ open: true, title: options.title || (existing ? '编辑供应商' : '新建供应商') })
+    if (drawer.open) drawerRef.current?.classList.add('open')
     fillProviderForm(p)
-    // 抽屉顶部「从模板开始」chips
-    const app = state.currentApp
-    const relevant = PRESETS.filter((x) => x.apps.includes(app))
-    const list = (relevant.length >= 4 ? relevant : PRESETS).slice(0, 8)
-    const chips = list.map((preset) => ({
-      name: preset.name,
-      title: preset.baseUrl || '官方默认端点',
-      apply: () => {
-        const inst = instantiate(preset, { apps: [state.currentApp] })
-        fillProviderForm(inst)
-        setPf((f) => ({ ...f, formHint: '已套用模板「' + preset.name + '」，补入 API Key 即可保存' }))
-      },
+    if (presetInit && !existing) setPf(f => ({ ...f, formHint: '已从预设库带入「' + presetInit.name + '」' }))
+  }
+
+  function changeDraftEndpoint(patch) {
+    if (saveInProgress.current) return
+    const baseurl = patch.baseurl ?? pf.baseurl
+    const modelFetch = { ...pf.modelFetch, ...patch.modelFetch }
+    const baseChanged = endpointKey(baseurl) !== endpointKey(pf.baseurl)
+    if (baseChanged) modelFetch.modelsUrl = ''
+    const changed = endpointScope(baseurl, modelFetch) !== endpointScope(pf.baseurl, pf.modelFetch)
+    if (changed) {
+      modelRequest.current++
+      setModelDropdownOpen(false)
+    }
+    setPf(previous => ({ ...previous, baseurl, modelFetch: changed ? { ...modelFetch, headers: '' } : modelFetch,
+      ...(changed ? { apikey: '', modelEntries: [], modelFetching: false, modelFetchMsg: '', testResult: '',
+        ...(baseChanged ? { customKv: [], formHint: '地址变更后，请重新核对模型列表地址、请求头和自定义键值。' } : {}) } : {}),
     }))
-    setPf((f) => ({ ...f, presetChips: chips, formHint: presetInit && !existing ? '已从预设库带入「' + presetInit.name + '」' : f.formHint }))
-    openDrawer()
+  }
+
+  async function applyPresetToDraft(preset) {
+    if (saveInProgress.current) return
+    const current = [...pf.appsSel]
+    const targets = current.filter(app => preset.apps.includes(app))
+    const next = targets.length ? targets : preset.apps
+    const replacement = instantiate(preset, { apps: next })
+    const original = formCredentialScope.current
+    const addressChanged = original !== null && endpointScope(replacement.baseUrl, replacement.modelFetch) !== original
+    const ok = await confirmDialog({
+      title: '套用「' + preset.name + '」？',
+      text: '目标应用 · ' + next.map(app => APP_MAP[app]?.name || app).join('、'),
+      hint: '将替换草稿中的名称、分组、地址、模型和高级选项，并清空草稿里填写的密钥。'
+        + (addressChanged ? NEW_ENDPOINT_CREDENTIAL : ''),
+      okText: '套用',
+    })
+    if (!ok || saveInProgress.current || formCredentialScope.current !== original) return
+    setModalPresets(value => ({ ...value, open: false }))
+    fillProviderForm(replacement)
+    setPf(value => ({ ...value, formHint: '已套用模板「' + preset.name + '」' }))
+    const body = drawerRef.current?.querySelector('.drawer-body')
+    if (body) body.scrollTop = 0
+  }
+
+  function presetItems() {
+    const relevant = PRESETS.filter(preset => preset.apps.includes(state.currentApp))
+    const choices = (relevant.length >= 4 ? relevant : PRESETS).slice(0, 8)
+    return [
+      { key: 'library', label: '浏览全部预设', onSelect: openPresetLib },
+      ...choices.map(preset => ({ key: preset.name, label: preset.name, onSelect: () => void applyPresetToDraft(preset) })),
+    ]
   }
 
   function applyFetchedModel(entry) {
@@ -559,8 +659,14 @@ export function App() {
     const url = pf.baseurl.trim()
     const customUrl = String(pf.modelFetch?.modelsUrl || '').trim()
     if (!url && !customUrl) { showToast('先填写 Base URL 或模型列表 URL', 'info'); return }
-    if (pf.modelFetching) return
-    const key = pf.apikey.trim() || (state.editProviderId ? plainSecretsRef.current.get(state.editProviderId) || '' : '')
+    if (pf.modelFetching || saveInProgress.current) return
+    const request = ++modelRequest.current
+    setModelDropdownOpen(false)
+    const currentScope = endpointScope(url, pf.modelFetch)
+    const cached = plainSecretsRef.current.get(state.editProviderId)
+    const reusable = !draftEndpointChanged && cached?.scope === currentScope ? cached.key : ''
+    const key = pf.apikey.trim() || reusable
+    if (draftEndpointChanged && !key) { showToast(NEW_ENDPOINT_CREDENTIAL, 'error'); return }
     setPf((f) => ({ ...f, modelFetching: true, modelFetchMsg: '正在拉取模型列表…' }))
     let res
     try {
@@ -568,8 +674,9 @@ export function App() {
     } catch (error) {
       res = { models: [], entries: [], url: '', error: AErrMsg(error) }
     }
+    if (modelRequest.current !== request) return
     if (res.error) {
-      setPf((f) => ({ ...f, modelFetching: false, modelOptions: [], modelEntries: [], modelFetchMsg: '拉取失败：' + res.error }))
+      setPf((f) => ({ ...f, modelFetching: false, modelEntries: [], modelFetchMsg: '拉取失败：' + res.error }))
       return
     }
     const entries = Array.isArray(res.entries) && res.entries.length
@@ -580,7 +687,6 @@ export function App() {
         ...f,
         modelFetching: false,
         modelEntries: entries,
-        modelOptions: entries.map((entry) => entry.id),
         modelFetchMsg: entries.length
           ? `从 ${host(res.url || url)} 获取 ${entries.length} 个模型${key ? '' : '（未填 API Key）'}`
           : '接口返回了空模型列表',
@@ -600,7 +706,15 @@ export function App() {
     })
   }
 
-  async function saveProviderModal() {
+  async function saveProviderModal(asNew = false) {
+    if (saveInProgress.current) return
+    const providerId = asNew ? null : state.editProviderId
+    const keyInput = pf.apikey.trim()
+    if (!asNew && draftEndpointChanged && !keyInput) {
+      showToast(NEW_ENDPOINT_CREDENTIAL, 'error')
+      drawerRef.current?.querySelector('#pf-apikey')?.focus()
+      return
+    }
     const base = {
       name: pf.name.trim(),
       tags: pf.tags.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
@@ -620,50 +734,61 @@ export function App() {
     })
     const apps = [...pf.appsSel]
     if (!apps.length) apps.push(state.currentApp)
-    const old = state.editProviderId ? (await loadProviders()).find((x) => x.id === state.editProviderId) : null
-    const item = {
-      id: state.editProviderId || '',
-      name: base.name,
-      tag: base.tags[0] || '',
-      tags: base.tags,
-      baseUrl: base.baseUrl,
-      model: base.model,
-      modelDisplayName: String(pf.modelDisplayName || '').trim(),
-      modelMeta: meta,
-      reasoningEffort: base.reasoningEffort,
-      apps,
-      universal: Boolean(old?.universal),
-    }
-    const fetchCfg = compactModelFetch(pf.modelFetch)
-    if (fetchCfg) item.modelFetch = fetchCfg
-    const customKv = normalizeCustomKv(pf.customKv)
-    if (customKv.length) item.customKv = customKv
-    if (old?.extraEnv) item.extraEnv = old.extraEnv
-    if (old?.tomlExtra) item.tomlExtra = old.tomlExtra
-    if (old?.quotaEndpoint) item.quotaEndpoint = old.quotaEndpoint
-    const keyInput = pf.apikey.trim()
-    if (keyInput) {
-      try {
-        const res = await vaultSet('ccswitch.' + (item.name || Date.now()), keyInput)
-        item.secretRef = res?.secretRef || ''
-        item.plainSecret = keyInput
-      } catch (e) {
-        showToast('密钥保存失败：' + AErrMsg(e), 'error')
+    saveInProgress.current = true
+    setSavingProvider(true)
+    try {
+      const providers = providerId || asNew ? await loadProviders() : []
+      const old = providers.find(provider => provider.id === providerId)
+      if (providerId && !old) throw new Error('原供应商已变化，请重新打开编辑。')
+      if (asNew && providers.some(provider => provider.name === base.name)) {
+        drawerRef.current?.querySelector('#pf-name')?.focus()
+        throw new Error('请为独立供应商使用不同的名称。')
       }
-    }
-    if (old) {
-      if (!item.secretRef) item.secretRef = old.secretRef
-      item.isDefault = old.isDefault
-      item.plainSecret = item.plainSecret || old.plainSecret
-    }
-    const plain = item.plainSecret
-    delete item.plainSecret
-    await upsertProvider(item)
-    item.plainSecret = plain
-    if (plain) plainSecretsRef.current.set(item.id, plain)
-    closeDrawer()
-    showToast('已保存 ' + item.name, 'success')
-    await renderProviders()
+      const scope = endpointScope(base.baseUrl, pf.modelFetch)
+      const endpointChanged = old && scope !== endpointScope(old.baseUrl, old.modelFetch)
+      const baseChanged = old && endpointKey(base.baseUrl) !== endpointKey(old.baseUrl)
+      if (endpointChanged && !keyInput) throw new Error(NEW_ENDPOINT_CREDENTIAL)
+      const item = {
+        id: providerId || '',
+        name: base.name,
+        tag: base.tags[0] || '',
+        tags: base.tags,
+        baseUrl: base.baseUrl,
+        model: base.model,
+        modelDisplayName: String(pf.modelDisplayName || '').trim(),
+        modelMeta: meta,
+        reasoningEffort: base.reasoningEffort,
+        apps,
+        universal: Boolean(old?.universal),
+      }
+      const fetchCfg = compactModelFetch(pf.modelFetch)
+      if (fetchCfg) item.modelFetch = fetchCfg
+      const customKv = normalizeCustomKv(pf.customKv)
+      if (customKv.length) item.customKv = customKv
+      if (old && !baseChanged) {
+        if (old.extraEnv) item.extraEnv = old.extraEnv
+        if (old.tomlExtra) item.tomlExtra = old.tomlExtra
+        if (old.quotaEndpoint) item.quotaEndpoint = old.quotaEndpoint
+      }
+      if (keyInput) {
+        // 新凭据使用独立引用。即使名称相同，原记录也继续引用原来的凭据。
+        const saved = await vaultSet('ccswitch.' + crypto.randomUUID(), keyInput)
+        if (!saved?.secretRef) throw new Error('保存密钥失败，请重试。')
+        item.secretRef = saved.secretRef
+      } else if (old && !endpointChanged) {
+        item.secretRef = old.secretRef
+      }
+      if (!keyInput && (old?.needsCredential || (asNew && draftEndpointChanged))) item.needsCredential = true
+      if (old) item.isDefault = old.isDefault
+      await upsertProvider(item)
+      if (keyInput) plainSecretsRef.current.set(item.id, { scope, key: keyInput })
+      else if (old?.plainSecret && !old.secretRef && !endpointChanged) item.plainSecret = old.plainSecret
+      saveInProgress.current = false
+      closeDrawer()
+      showToast('已保存 ' + item.name, 'success')
+      await renderProviders()
+    } catch (error) { showToast('保存失败：' + AErrMsg(error), 'error') }
+    finally { saveInProgress.current = false; setSavingProvider(false) }
   }
 
   /* ================ 测试 ================ */
@@ -711,7 +836,7 @@ export function App() {
 
   function openPresetLib() {
     state.presetTag = ''
-    setPresetTagFilter([...new Set(PRESETS.map((p) => p.tag))])
+    setPresetSearch('')
     setModalPresets((m) => ({ ...m, open: true }))
     renderPresetGrid('')
   }
@@ -763,23 +888,24 @@ export function App() {
 
   /* ================ MCP 页（读取当前应用自己的 MCP 配置） ================ */
   const renderMcp = useCallback(async () => {
+    if (!initialized.current || state.page !== 'mcp') return
     const app = state.currentApp
     const appName = APP_MAP[app]?.name || app
     if (!state.installed.has(app)) {
       setMcpRows({ kind: 'guide', text: `${appName} 尚未安装或未初始化`, hint: '首次运行该应用后即可读取其 MCP 配置。' })
       return
     }
-    setMcpRows(null)
+    const isCurrent = beginRead('mcp')
     try {
       const entries = await readAppMcp(app)
-      if (state.currentApp !== app || state.page !== 'mcp') return
+      if (!isCurrent()) return
       if (entries.length === 0) {
         setMcpRows({ kind: 'guide', text: '暂无 MCP 服务器', hint: `从模板添加，或新建服务器；将写入 ${appName} 自己的配置文件。` })
         return
       }
       setMcpRows({ kind: 'list', app, entries })
     } catch (e) {
-      if (state.currentApp !== app) return
+      if (!isCurrent()) return
       setMcpRows({ kind: 'error', text: '无法读取 MCP 配置', hint: AErrMsg(e) })
     }
   }, [])
@@ -884,34 +1010,53 @@ export function App() {
   }
 
   /* ================ 会话页 ================ */
-  const loadSessionsPage = useCallback(async () => {
+  const loadSessionsPage = useCallback(async (retain = null) => {
     const app = state.currentApp
-    setSessionSelection(new Set())
-    setSessionsView({ mode: 'list', list: [], sub: '', error: null, loading: true })
+    const isCurrent = beginRead('sessions')
+    if (!retain) setSessionSelection(new Set())
+    state.sessionDetail = null
     try {
       if (!state.sessionsCache || state.sessionListApp !== app) {
-        state.sessionsCache = await listSessions(app)
+        setSessionsView({ mode: 'list', loading: true })
+        const list = await listSessions(app)
+        if (!isCurrent()) return
+        state.sessionsCache = list
         state.sessionListApp = app
       }
-      renderSessionList()
+      renderSessionList(retain)
     } catch (e) {
+      if (!isCurrent()) return
       setSessionsView({ mode: 'list', list: [], sub: '', error: '会话目录读取失败：' + AErrMsg(e) + '（该应用可能不支持会话浏览）' })
     }
   }, [])
 
-  const renderSessionList = useCallback(() => {
+  const renderSessionList = useCallback((retain = null) => {
     const kw = (state._sessionKw || '').trim().toLowerCase()
     const list = kw
       ? state.sessionsCache.filter((s) => (s.title + s.project + s.sessionId).toLowerCase().includes(kw))
       : state.sessionsCache
-    setSessionsView({ mode: 'list', list: list.slice(0, 200), total: state.sessionsCache.length, sub: `${state.sessionsCache.length} 个会话` })
+    const visible = list.slice(0, 200)
+    if (retain) setSessionSelection(new Set(visible.filter(session => retain.has(session.file)).map(session => session.file)))
+    const total = state.sessionsCache.length
+    setSessionsView({ mode: 'list', list: visible, total,
+      sub: '已载入 ' + visible.length + ' · 命中 ' + list.length + ' · 全部 ' + total })
   }, [])
 
-  const changeSessionSearch = (value) => {
+  async function acceptSelectionReset() {
+    if (sessionAction.current) return false
+    if (!sessionSelectionRef.current.size) return true
+    sessionAction.current = true
+    try {
+      return await confirmDialog({ title: '清除选中的会话？', text: '更换筛选或应用会清除当前选择。', okText: '清除选择' })
+    } finally { sessionAction.current = false }
+  }
+
+  const changeSessionSearch = async value => {
+    if (value === state._sessionKw || !await acceptSelectionReset()) return
     state._sessionKw = value
     setSessionSearch(value)
     setSessionSelection(new Set())
-    if (!state.sessionDetail && state.sessionsCache) renderSessionList()
+    if (sessionRowsRef.current.mode === 'list' && state.sessionsCache) renderSessionList()
   }
 
   function toggleSessionSelection(s, checked) {
@@ -934,39 +1079,45 @@ export function App() {
     })
   }
 
-  async function deleteSelectedSessions(files = [...sessionSelection]) {
-    if (!files.length || deletingSessions) return
-    const ok = await confirmDialog({
-      title: '删除会话',
-      text: `确定删除选中的 ${files.length} 个会话？`,
-      hint: '只删除当前应用白名单会话目录中的选中文件，删除后不可恢复。',
-      okText: '删除',
-      danger: true,
-    })
-    if (!ok) return
-    setDeletingSessions(true)
+  async function deleteSelectedSessions() {
+    if (sessionAction.current || deletingSessions) return
+    const app = state.currentApp
+    const selection = sessionSelectionRef.current
+    const view = sessionRowsRef.current
+    const files = (view.list ?? []).filter(session => selection.has(session.file)).map(session => session.file)
+    if (!files.length) return
+    sessionAction.current = true
     try {
-      const res = await removeSessions(state.currentApp, files)
-      state.sessionsCache = null
-      state.sessionDetail = null
-      setSessionSelection(new Set())
-      showToast(`已删除 ${res?.deleted?.length ?? files.length} 个会话`, 'success')
-      await loadSessionsPage()
-    } catch (e) {
-      showToast('删除失败：' + AErrMsg(e), 'error')
-    } finally {
-      setDeletingSessions(false)
-    }
+      const ok = await confirmDialog({ title: '删除会话', text: '删除当前列表中选中的 ' + files.length + ' 个会话？',
+        hint: '删除后无法恢复。', okText: '删除', danger: true })
+      if (!ok || state.currentApp !== app || state.page !== 'sessions' || sessionRowsRef.current !== view || sessionSelectionRef.current !== selection) return
+      setDeletingSessions(true)
+      let remaining = new Set(files)
+      let message = ''
+      try {
+        const response = await removeSessions(app, files)
+        const deleted = new Set(response?.deleted ?? [])
+        remaining = new Set(files.filter(file => !deleted.has(file)))
+        message = '已删除 ' + (files.length - remaining.size) + ' 项' + (remaining.size ? '，仍有 ' + remaining.size + ' 项待核对' : '')
+      } catch (error) { message = '删除未全部完成：' + AErrMsg(error) }
+      if (state.currentApp === app && state.page === 'sessions') {
+        state.sessionsCache = null
+        await loadSessionsPage(remaining)
+      }
+      showToast(message, remaining.size ? 'error' : 'success')
+    } finally { sessionAction.current = false; setDeletingSessions(false) }
   }
 
   async function openSessionDetail(s) {
-    setSessionsView((v) => ({ ...v, mode: 'detail', loading: true }))
+    const isCurrent = beginRead('sessions')
+    setSessionsView({ mode: 'detail', loading: true })
     try {
       const detail = await readSession(state.currentApp, s.file)
+      if (!isCurrent()) return
       state.sessionDetail = { session: s, detail }
       setSessionsView({ mode: 'detail', session: s, detail, sub: `${s.sessionId.slice(0, 8)} · ${detail.turns.length} 轮${detail.truncated ? ' · 文件超 512KB 已截断' : ''}` })
     } catch (e) {
-      setSessionsView({ mode: 'list', list: [], error: '读取失败：' + AErrMsg(e) })
+      if (isCurrent()) setSessionsView({ mode: 'list', list: [], error: '读取失败：' + AErrMsg(e) })
     }
   }
 
@@ -984,14 +1135,23 @@ export function App() {
   /* ================ 用量页 ================ */
   const loadUsagePage = useCallback(async () => {
     const app = state.currentApp
-    setUsageView({ loading: true, sub: '', data: null, error: null })
+    const isCurrent = beginRead('usage')
+    if (!state.usageData) setUsageView({ loading: true })
     try {
       const data = await aggregateUsage(app, {
-        onProgress: (done, total) => setUsageView((v) => ({ ...v, sub: `解析中 ${done}/${total} …` })),
+        onProgress: (done, total) => {
+          if (isCurrent() && !state.usageData) {
+            const percent = total > 0 ? done / total * 100 : undefined
+            setUsageView({ loading: true, percent, sub: `解析中 ${done}/${total} …` })
+          }
+        },
       })
+      if (!isCurrent()) return
       state.usageData = data
       setUsageView({ loading: false, sub: `${data.files} 个会话文件 · ${data.records} 条请求记录`, data })
     } catch (e) {
+      if (!isCurrent()) return
+      state.usageData = null
       setUsageView({ loading: false, sub: '', data: null, error: '用量统计失败：' + AErrMsg(e) })
     }
   }, [])
@@ -1014,7 +1174,7 @@ export function App() {
 
   /* ================ 页面路由 ================ */
   const PAGE_LOADERS = {
-    providers: refreshCurrentApp,
+    providers: renderProviders,
     mcp: renderMcp,
     sessions: loadSessionsPage,
     usage: loadUsagePage,
@@ -1023,9 +1183,11 @@ export function App() {
   const navigate = useCallback((next) => {
     state.page = next
     setPage(next)
+    // 首次进入可能早于应用检测和偏好读取，待默认应用确定后加载用户选定的页面。
+    if (!initialized.current) return
     const loader = PAGE_LOADERS[next]
     if (loader) Promise.resolve(loader()).catch((e) => console.warn('[ccswitch] page load:', e))
-  }, [loadSessionsPage, loadUsagePage, refreshCurrentApp, renderMcp]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadSessionsPage, loadUsagePage, renderProviders, renderMcp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const query = window.matchMedia(COMPACT_NAV_QUERY)
@@ -1038,7 +1200,7 @@ export function App() {
   /* ================ Quick provider ================ */
   async function registerQuick() {
     try {
-      const r = await registerQuickProvider({ id: 'ccswitch-providers', explain: '供应商切换：cc <名称> 直达切换' })
+      const r = await registerQuickProvider({ id: 'ccswitch-providers', explain: '供应商切换：cc <名称> 预览目标' })
       if (!r || r.ok !== true) return
       return onQuickQuery(async (event) => {
         try {
@@ -1047,14 +1209,13 @@ export function App() {
           const providers = sortedProviders()
           const hits = providers.filter((p) => p.name.toLowerCase().includes(q) || (p.baseUrl || '').toLowerCase().includes(q)).slice(0, 5)
           if (hits.length === 0) return
-          await respondQuickQuery(event.reqId, hits.map((p) => ({
-            id: p.id,
-            title: 'cc 切换 → ' + p.name,
-            subtitle: [p.baseUrl ? host(p.baseUrl) : '官方默认', p.model].filter(Boolean).join(' · '),
-            explain: '切换到该供应商（默认应用）',
-            code: 'quick-switch:' + p.id,
-            payload: { providerId: p.id },
-          })))
+          await respondQuickQuery(event.reqId, hits.map(provider => {
+            const app = kitRef.current?.settings.defaultApp || state.currentApp
+            const targets = providerTargets(provider, app).filter(target => !target.reason)
+            const scope = targets.length ? targets.map(target => APP_MAP[target.app]?.name || target.app).join('、') : '没有可切换的应用'
+            return { id: provider.id, title: provider.name, subtitle: scope,
+              explain: '预览 ' + targets.length + ' 个目标应用', code: 'quick-switch:' + provider.id, payload: { providerId: provider.id } }
+          }))
         } catch { /* quick 查询失败静默 */ }
       })
     } catch { /* contribute 能力缺失时静默 */ }
@@ -1064,9 +1225,13 @@ export function App() {
     const providers = await loadProviders()
     const p = providers.find((x) => x.id === providerId)
     if (!p || switchLock.current) return
-    const defaultApp = kitRef.current?.settings?.defaultApp || state.currentApp
-    state.currentApp = state.installed.has(defaultApp) ? defaultApp : state.currentApp
-    await switchProvider(p)
+    const fallback = kitRef.current?.settings?.defaultApp || state.currentApp
+    const targets = providerTargets(p, fallback)
+    const target = targets.find(item => !item.reason)
+    if (target && target.app !== state.currentApp) await onNavApp(APP_MAP[target.app])
+    navigate('providers')
+    setQuickProvider(p)
+    setSelectedProvider(p.id)
   }
 
   /* ================ 主题 ================ */
@@ -1102,7 +1267,9 @@ export function App() {
         setSettings({ ...kit.settings })
         const defaultApp = kit.settings.defaultApp
         if (state.installed.has(defaultApp)) state.currentApp = defaultApp
-        navigate('providers')
+        initialized.current = true
+        renderNavApps()
+        navigate(state.page)
         const off = await registerQuick()
         if (disposed) off?.()
         else offQuickQuery = off
@@ -1143,10 +1310,17 @@ export function App() {
       }
       state.installed = new Set(state.apps.filter((a) => a.installed).map((a) => a.app))
       state.active = new Set(state.apps.filter((a) => a.active).map((a) => a.app))
-      if (!disposed) renderNavApps()
+    }
+    appDetection.current = async () => {
+      await loadApps()
+      renderNavApps()
+      void renderProviders()
     }
     return () => {
+      appDetection.current = null
       disposed = true
+      initialized.current = false
+      pageReads.current = {}
       offEnter?.()
       offMode?.()
       offTheme?.()
@@ -1161,30 +1335,22 @@ export function App() {
   // Esc 先关模型下拉，再关抽屉
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape' || e.isComposing || !drawer.open) return
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !drawer.open || modalPresets.open || modalConfirm) return
       e.preventDefault()
       if (modelDropdownOpen) { setModelDropdownOpen(false); return }
       closeDrawer()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [drawer.open, modelDropdownOpen]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // 点击模型组合框外部时收起下拉
-  useEffect(() => {
-    if (!modelDropdownOpen) return
-    const onDown = (e) => {
-      if (!modelComboRef.current?.contains(e.target)) setModelDropdownOpen(false)
-    }
-    document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
-  }, [modelDropdownOpen])
+  }, [drawer.open, modelDropdownOpen, modalPresets.open, modalConfirm]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ============ 渲染（DOM 结构 / 类名与原 index.html 一致） ============ */
   const filterProviders = async () => {
     const value = await promptDialog({ title: '筛选供应商', description: '按名称、端点、模型或标签筛选。留空可清除关键词。', defaultValue: searchKw, okText: '应用' })
     if (value !== null) changeProviderSearch(value)
   }
+  const draftEndpointChanged = formCredentialScope.current !== null
+    && endpointScope(pf.baseurl, pf.modelFetch) !== formCredentialScope.current
   const sessionDetail = sessionsView.mode === 'detail'
   const filterSessions = async () => {
     const value = await promptDialog({
@@ -1196,6 +1362,7 @@ export function App() {
   }
   const pageActions = {
     providers: [
+      { key: 'detect', label: '重新检测', onSelect: () => void appDetection.current?.() },
       ...((quick || compact) ? [{ key: 'filter', label: '筛选供应商…', onSelect: filterProviders }] : []),
       ...((quick || compact) && (searchKw || tagFilters.get(state.currentApp)) ? [{ key: 'clear', label: '清除筛选', onSelect: clearProviderFilters }] : []),
       { key: 'presets', label: '打开预设库', onSelect: openPresetLib },
@@ -1220,21 +1387,20 @@ export function App() {
   }[page]
 
   const renderProviderGrid = () => {
-    if (!providerCards) return <EmptyState title="正在读取供应商…" role="status" />
+    if (!providerCards) return <div className="pk-loading-state" role="status">正在读取供应商…</div>
+    if (providerCards.kind === 'error') return (
+      <EmptyState title="无法读取供应商" hint={providerCards.hint} role="alert">
+        <button className="pk-btn" type="button" onClick={() => void renderProviders()}>重试</button>
+      </EmptyState>
+    )
     if (providerCards.kind === 'guide') {
+      if (providerCards.app) return <ApplicationGuide app={APP_MAP[providerCards.app]} apps={navApps} onApp={onNavApp} onRefresh={() => void appDetection.current?.()} />
       return (
         <EmptyState title={providerCards.text} hint={providerCards.hint}>
-          {!providerCards.actions && state.installed.size > 0 && <div className="empty-actions">
-            {navApps.filter(app => app.installed).map(app => (
-              <button key={app.id} type="button" className="pk-btn" onClick={() => onNavApp(app)}>查看 {app.name}</button>
-            ))}
-          </div>}
-          {providerCards.actions && (
-            <div className="empty-actions">
-              <button className="pk-btn pk-btn-primary" onClick={openPresetLib}>打开预设库</button>
-              <button className="pk-btn" onClick={() => openProviderModal(null)}>新建供应商</button>
-            </div>
-          )}
+          <div className="empty-actions">
+            <button className="pk-btn pk-btn-primary" onClick={openPresetLib}>打开预设库</button>
+            <button className="pk-btn" onClick={() => openProviderModal(null)}>新建供应商</button>
+          </div>
         </EmptyState>
       )
     }
@@ -1245,11 +1411,11 @@ export function App() {
     )
     return (
       <div className="grid">
-        {providerCards.cards.map(({ p, isCurrent, mode }) => (
+        {providerCards.cards.map(({ p, isCurrent }) => (
           <div
             key={p.id}
-            className={'card provider-card' + (isCurrent ? ' current' : '') + (p.live ? ' is-live' : '')}
-            title={p.live || isCurrent ? undefined : mode === 'additive' ? '点击供应商可添加或切换' : '点击供应商即可启用'}
+            className={'card provider-card' + (selectedProvider === p.id ? ' is-selected' : '') + (isCurrent ? ' current' : '') + (p.live ? ' is-live' : '')}
+            title={p.live ? undefined : '选择供应商'}
             draggable={!p.live}
             data-id={p.id}
             tabIndex={0}
@@ -1257,9 +1423,9 @@ export function App() {
             aria-label={p.name + (isCurrent ? '（当前使用）' : '')}
             data-row-actions
             onClick={(e) => {
-              if (p.live || isCurrent || switching || dragActiveRef.current) return
+              if (p.live || switching || dragActiveRef.current) return
               if (e.target.closest('button, input, select, textarea, a')) return
-              void switchProvider(p)
+              setSelectedProvider(p.id)
             }}
             onContextMenu={(e) => providerCardMenu(e, p, isCurrent)}
             onDragStart={p.live ? undefined : (e) => {
@@ -1285,7 +1451,7 @@ export function App() {
             onKeyDown={(e) => {
               if (e.target !== e.currentTarget || e.isComposing || e.key !== 'Enter') return
               e.preventDefault()
-              if (!p.live && !isCurrent && !switching) void switchProvider(p)
+              if (!p.live && !switching) setSelectedProvider(p.id)
             }}
           >
             <div className="card-row">
@@ -1295,6 +1461,7 @@ export function App() {
               <span className="name">{p.name}</span>
               {p.isDefault && <span className="tag">默认</span>}
               {p.universal && <span className="tag">通用</span>}
+              {p.needsCredential && <span className="tag">待填写凭据</span>}
               {isCurrent && <span className="badge">当前使用</span>}
             </div>
             <div className="card-row">
@@ -1340,6 +1507,9 @@ export function App() {
                   else openProviderModal(p)
                 }}
               >编辑</button>
+              {!p.live && (!isCurrent || p.universal) && <button type="button"
+                className={'pk-btn pk-btn-sm' + (selectedProvider === p.id ? ' pk-btn-primary' : '')} disabled={switching}
+                onClick={event => { event.stopPropagation(); setSelectedProvider(p.id); void switchProvider(p) }}>切换</button>}
             </div>
           </div>
         ))}
@@ -1348,7 +1518,7 @@ export function App() {
   }
 
   const renderMcpBody = () => {
-    if (!mcpRows) return <EmptyState title="正在读取 MCP 服务器…" role="status" />
+    if (!mcpRows) return <div className="pk-loading-state" role="status">正在读取 MCP 服务器…</div>
     if (mcpRows.kind === 'guide') return <EmptyState title={mcpRows.text} hint={mcpRows.hint} />
     if (mcpRows.kind === 'error') {
       return (
@@ -1405,7 +1575,7 @@ export function App() {
 
   const renderSessionsBody = () => {
     if (sessionsView.error) return <EmptyState title="无法读取会话" hint={sessionsView.error} role="alert" />
-    if (sessionsView.loading) return <EmptyState title="正在读取会话…" role="status" />
+    if (sessionsView.loading) return <div className="pk-loading-state" role="status">正在读取会话…</div>
     if (sessionDetail) {
       const { detail } = sessionsView
       if (!detail.turns.length) return <EmptyState title="暂无对话" hint="未从会话文件中读到对话内容。" />
@@ -1431,9 +1601,10 @@ export function App() {
               type="checkbox"
               checked={allSelected}
               ref={(el) => { if (el) el.indeterminate = selectedCount > 0 && !allSelected }}
+              disabled={deletingSessions}
               onChange={(e) => toggleAllSessions(list, e.target.checked)}
             />
-            <span>全选</span>
+            <span>选中当前 {list.length} 项</span>
           </label>
           {selectedCount > 0 && <span className="session-selected-count">已选 {selectedCount} 项</span>}
           <div className="spacer"></div>
@@ -1442,7 +1613,7 @@ export function App() {
             type="button"
             disabled={!selectedCount || deletingSessions}
             onClick={() => void deleteSelectedSessions()}
-          >{deletingSessions ? '删除中…' : '删除所选'}</button>
+          >{deletingSessions ? <><span className="enest-runner" aria-hidden="true" />删除中…</> : '删除所选'}</button>
         </div>
         <div className="session-list">
           {list.map((s) => {
@@ -1466,7 +1637,7 @@ export function App() {
                   <input
                     type="checkbox"
                     className="session-check"
-                    checked={checked}
+                    checked={checked} disabled={deletingSessions}
                     aria-label={'选择会话：' + (s.title || s.sessionId)}
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) => toggleSessionSelection(s, e.target.checked)}
@@ -1525,7 +1696,12 @@ export function App() {
 
   const renderUsageBody = () => {
     if (usageView.error) return <EmptyState title="无法读取用量" hint={usageView.error} role="alert" />
-    if (usageView.loading) return <EmptyState title="正在统计用量…" hint={usageView.sub} role="status" />
+    if (usageView.loading) return (
+      <div className="pk-loading-state" role="status" data-determinate={usageView.percent != null}
+        style={usageView.percent == null ? undefined : { '--enest-progress': usageView.percent + '%' }}>
+        {usageView.sub || '正在统计用量…'}
+      </div>
+    )
     if (!usageView.data?.records) return <EmptyState title="暂无用量记录" hint="当前应用没有可统计的请求记录。" />
     const data = usageView.data
     const maxM = Math.max(1, ...data.models.map((m) => m.tokens))
@@ -1564,62 +1740,35 @@ export function App() {
     )
   }
 
-  const pickerEntries = pf.modelEntries.length
-    ? pf.modelEntries
-    : (pf.modelOptions || []).map((id) => ({ id }))
-
   return (
     <div className="app" id="app">
-      {/* 先选择当前应用，再切换该应用的供应商、工具、会话和用量。 */}
-      {!compact && <nav className="cc-app-switcher" aria-label="应用与功能">
-        <Select
-          ariaLabel="选择应用" value={state.currentApp} disabled={!appsReady}
-          options={navApps.map(app => ({
-            value: app.id,
-            label: app.installed ? app.name : `${app.name}（未初始化）`,
-            disabled: !app.installed,
-          }))}
-          onChange={value => {
-            const app = navApps.find(item => item.id === value)
-            if (app?.installed) onNavApp(app)
-          }}
-        />
-        <div className="cc-pages">
-          {APP_PAGES.map(({ id, glyph, label }) => <button key={id} type="button" aria-current={page === id ? 'page' : undefined}
-            data-page={id} onClick={() => navigate(id)}>
-            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(glyph, 16) }} />{label}
-          </button>)}
-        </div>
-        <div className="cc-nav-actions">
-          {actions.length > 0 && <MoreMenu key={page} ariaLabel={page === 'mcp' ? 'MCP 页更多操作' : pageLabel + '页更多操作'} items={actions} />}
-          {pagePrimary && (
-            <button type="button" className="pk-btn pk-btn-primary" id={pagePrimary.id} aria-label={pagePrimary.label} onClick={pagePrimary.onClick}>
-              <span className="btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 14) }} />{pagePrimary.text}
-            </button>
-          )}
-          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-        </div>
-      </nav>}
+      <Navigation
+        compact={compact} app={APP_MAP[state.currentApp]} apps={navApps} appsReady={appsReady}
+        pages={APP_PAGES} page={page} pageLabel={pageLabel} actions={actions} primary={pagePrimary}
+        onApp={onNavApp} onPage={navigate} onSettings={() => setSettingsOpen(true)}
+      />
       <main className="main" aria-label={pageLabel}>
-        {compact && <CompactNavigation appName={APP_MAP[state.currentApp]?.name ?? state.currentApp} page={page} pageLabel={pageLabel} pages={APP_PAGES}
-          apps={navApps} appsReady={appsReady} actions={actions} primary={pagePrimary} onApp={onNavApp}
-          onPage={navigate} onSettings={() => setSettingsOpen(true)} />}
         {/* 供应商页 */}
         <section className="page" id="page-providers" hidden={page !== 'providers'}>
-          <div className="toolbar" hidden={!providerCards || providerCards.kind === 'guide' || (quick && !tagChips.length)}>
+          <div className="toolbar" hidden={!providerCards || providerCards.kind === 'guide' || (quick && !tagOptions.length)}>
             <input id="provider-search" className="shell-only" type="search" placeholder="搜索名称 / 端点 / 模型" aria-label="搜索供应商" value={searchKw} onChange={(event) => changeProviderSearch(event.target.value)} />
-            <div className="chips" id="provider-tags" aria-label="按标签过滤" hidden={!tagChips.length}>
-              {tagChips.map((c) => (
-                <button key={c.label} className={'chip' + (c.on ? ' active' : '')} type="button"
-                  onClick={() => {
-                    if (!c.tag) { clearProviderFilters(); return }
-                    tagFilters.set(state.currentApp, c.on ? '' : c.tag)
-                    void renderProviders()
-                  }}>{c.label}</button>
-              ))}
-            </div>
+            {tagOptions.length > 0 && <TagPicker options={tagOptions} tag={tagFilters.get(state.currentApp)}
+              onChange={tag => {
+                if (!tag) { clearProviderFilters(); return }
+                tagFilters.set(state.currentApp, tag)
+                void renderProviders()
+              }} />}
           </div>
-          <div className="content" id="providers-body">{renderProviderGrid()}</div>
+          <div className="content" id="providers-body">
+            {quickProvider && <div className="cc-quick-preview">
+              <div><strong>{quickProvider.name}</strong><span>{providerTargets(quickProvider).filter(item => !item.reason)
+                .map(item => APP_MAP[item.app]?.name || item.app).join('、') || '没有可切换的应用'}</span></div>
+              <button type="button" className="pk-btn" onClick={() => setQuickProvider(null)}>关闭</button>
+              <button type="button" className="pk-btn pk-btn-primary" disabled={switching || !providerTargets(quickProvider).some(item => !item.reason)}
+                onClick={() => void switchProvider(quickProvider)}>切换</button>
+            </div>}
+            {renderProviderGrid()}
+          </div>
         </section>
 
         {/* MCP 页 */}
@@ -1633,7 +1782,7 @@ export function App() {
             <button className="pk-iconbtn" id="btn-session-back"
               hidden={!sessionDetail}
               aria-label="返回" title="返回"
-              onClick={() => { state.sessionDetail = null; setSessionsView((v) => ({ ...v, mode: 'list' })); renderSessionList() }}
+              onClick={() => void loadSessionsPage()}
               dangerouslySetInnerHTML={{ __html: pkIcon('back') }}
             />
             <div className="page-sub" id="sessions-sub">{sessionsView.sub}</div>
@@ -1651,97 +1800,17 @@ export function App() {
       </main>
 
       {/* 三区之三：详情编辑抽屉 */}
-      <aside className={'drawer' + (drawer.open ? '' : '')} id="drawer-provider" hidden={!drawer.open} aria-hidden={!drawer.open} ref={drawerRef}>
+      <aside className="drawer" id="drawer-provider" hidden={!drawer.open} aria-hidden={!drawer.open} ref={drawerRef}>
         <div className="drawer-scrim" data-drawer-close onClick={closeDrawer}></div>
         <div className="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="provider-modal-title">
           <header className="drawer-head">
-            <div>
-              <div className="drawer-title" id="provider-modal-title">{drawer.title}</div>
-              <div className="drawer-sub">保存后写入插件存储，切换时才落到应用配置</div>
-            </div>
-            <button className="icon-btn" data-drawer-close title="关闭（Esc）" onClick={closeDrawer}><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} /></button>
+            <div className="drawer-title" id="provider-modal-title">{drawer.title}</div>
+            {drawer.open && <MoreMenu label="从模板开始" ariaLabel="从模板开始" disabled={savingProvider} buttonClassName="pk-btn-sm" items={presetItems()} />}
+            <button type="button" className="icon-btn" data-drawer-close aria-label="关闭" title="关闭（Esc）" onClick={closeDrawer}><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} /></button>
+            <div className="drawer-sub">保存到插件后，切换供应商时才写入应用配置</div>
           </header>
           <div className="drawer-body">
-            <div className="preset-quick" id="pf-preset-quick">
-              <span className="preset-quick-label">从模板开始</span>
-              <div className="chips" id="pf-preset-chips">
-                {pf.presetChips.map((c) => (
-                  <button key={c.name} className="chip" type="button" title={c.title} onClick={c.apply}>{c.name}</button>
-                ))}
-                <button className="chip" type="button" onClick={() => { closeDrawer(); openPresetLib() }}>预设库…</button>
-              </div>
-            </div>
             <label className="field"><span>名称</span><input id="pf-name" type="text" placeholder="如 DeepSeek" value={pf.name} onInput={(e) => setPf((f) => ({ ...f, name: e.target.value }))} /></label>
-            <label className="field"><span>分组标签（逗号分隔）</span><input id="pf-tags" type="text" placeholder="如 官方, 常用" value={pf.tags} onInput={(e) => setPf((f) => ({ ...f, tags: e.target.value }))} /></label>
-            <label className="field"><span>Base URL</span><input id="pf-baseurl" type="text" className="mono" placeholder="https://api.example.com" value={pf.baseurl} onInput={(e) => setPf((f) => ({ ...f, baseurl: e.target.value }))} /></label>
-            <label className="field"><span>API Key</span>
-              <div className="key-row">
-                <input id="pf-apikey" type={pf.keyType} className="mono" placeholder="sk-…（存入保险库，不落配置导出）" value={pf.apikey} onInput={(e) => setPf((f) => ({ ...f, apikey: e.target.value }))} />
-                <button className="pk-btn pk-btn-sm" id="pf-key-view" type="button" onClick={() => setPf((f) => ({ ...f, keyType: f.keyType === 'password' ? 'text' : 'password' }))}>{pf.keyType === 'password' ? '显示' : '隐藏'}</button>
-              </div>
-              <div className="field-hint" id="pf-key-hint">{pf.keyHint}</div>
-            </label>
-            <ProviderFetchFields pf={pf} setPf={setPf} />
-            <div className="field model-field"><span>模型</span>
-              <div className="key-row">
-                <div className="model-combo" ref={modelComboRef}>
-                  <input
-                    id="pf-model"
-                    type="text"
-                    className="mono"
-                    placeholder="如 deepseek-chat / gpt-5，也可从列表选择"
-                    autoComplete="off"
-                    role="combobox"
-                    aria-expanded={modelDropdownOpen}
-                    aria-controls="pf-model-options"
-                    aria-autocomplete="list"
-                    value={pf.model}
-                    onInput={(e) => setPf((f) => ({ ...f, model: e.target.value }))}
-                    onKeyDown={(e) => {
-                      if (e.key === 'ArrowDown' && pickerEntries.length) { e.preventDefault(); setModelDropdownOpen(true) }
-                      else if (e.key === 'Escape' && modelDropdownOpen) { e.preventDefault(); e.stopPropagation(); setModelDropdownOpen(false) }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="model-combo-toggle"
-                    aria-label="选择模型"
-                    title={pickerEntries.length ? `从 ${pickerEntries.length} 个模型中选择` : '先拉取模型列表'}
-                    disabled={!pickerEntries.length}
-                    onClick={() => setModelDropdownOpen((open) => !open)}
-                  dangerouslySetInnerHTML={{ __html: pkIcon(modelDropdownOpen ? 'chevronUp' : 'chevronDown', 14) }} />
-                  {modelDropdownOpen && pickerEntries.length > 0 && (
-                    <div className="model-combo-list" id="pf-model-options" role="listbox" aria-label="选择模型">
-                      {pickerEntries.map((entry) => {
-                        const selected = entry.id === pf.model
-                        const details = [
-                          entry.displayName && entry.displayName !== entry.id ? entry.displayName : '',
-                          entry.contextWindow ? '上下文 ' + formatTokenCount(entry.contextWindow) : '',
-                        ].filter(Boolean).join(' · ')
-                        return (
-                          <button
-                            key={entry.id}
-                            type="button"
-                            role="option"
-                            aria-selected={selected}
-                            className={'model-combo-option' + (selected ? ' selected' : '')}
-                            onClick={() => { applyFetchedModel(entry); setModelDropdownOpen(false) }}
-                          >
-                            <span className="model-combo-id mono">{entry.id}</span>
-                            {details && <span className="model-combo-meta">{details}</span>}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-                <button className="pk-btn pk-btn-sm" id="btn-model-fetch" type="button" disabled={pf.modelFetching} onClick={fetchProviderModels}>
-                  {pf.modelFetching ? '拉取中…' : '拉取模型'}
-                </button>
-              </div>
-              {pf.modelFetchMsg && <div className="field-hint" id="pf-model-fetch-msg" aria-live="polite">{pf.modelFetchMsg}</div>}
-            </div>
-            <ProviderFormExtras pf={pf} setPf={setPf} />
             <div className="field"><span>目标应用</span><div className="chips" id="pf-apps">
               {APPS.map((meta) => (
                 <button
@@ -1757,16 +1826,41 @@ export function App() {
                 >{meta.name}</button>
               ))}
             </div></div>
+            <label className="field"><span>分组标签（逗号分隔）</span><input id="pf-tags" type="text" placeholder="如 官方, 常用" value={pf.tags} onInput={(e) => setPf((f) => ({ ...f, tags: e.target.value }))} /></label>
+            <label className="field"><span>Base URL</span><input id="pf-baseurl" type="text" className="mono" placeholder="https://api.example.com" value={pf.baseurl} disabled={savingProvider} onInput={event => changeDraftEndpoint({ baseurl: event.target.value })} /></label>
+            <label className="field"><span>API Key</span>
+              <div className="key-row">
+                <input id="pf-apikey" type={pf.keyType} className="mono" placeholder="sk-…（存入保险库，不落配置导出）" value={pf.apikey} disabled={savingProvider} aria-describedby="pf-key-hint" onInput={(e) => setPf((f) => ({ ...f, apikey: e.target.value }))} />
+                <button className="pk-btn pk-btn-sm" id="pf-key-view" type="button" onClick={() => setPf((f) => ({ ...f, keyType: f.keyType === 'password' ? 'text' : 'password' }))}>{pf.keyType === 'password' ? '显示' : '隐藏'}</button>
+              </div>
+              <div className="field-hint" id="pf-key-hint">{draftEndpointChanged ? NEW_ENDPOINT_CREDENTIAL : pf.keyHint}</div>
+            </label>
+            <details className="cc-fetch-details"><summary>模型拉取设置</summary>
+              <ProviderFetchFields pf={pf} setPf={setPf} onModelsUrlChange={value => changeDraftEndpoint({ modelFetch: { modelsUrl: value } })} />
+            </details>
+            <div className="field model-field"><span>模型</span>
+              <div className="key-row">
+                <ProviderModelPicker value={pf.model} entries={pf.modelEntries} onSelect={applyFetchedModel}
+                  open={modelDropdownOpen} onOpenChange={setModelDropdownOpen}
+                  onChange={model => setPf(f => ({ ...f, model }))} />
+                <button className="pk-btn pk-btn-sm" id="btn-model-fetch" type="button" disabled={pf.modelFetching || savingProvider} onClick={fetchProviderModels}>
+                  {pf.modelFetching ? <><span className="enest-runner" aria-hidden="true" />拉取中…</> : '拉取模型'}
+                </button>
+              </div>
+              {pf.modelFetchMsg && <div className="field-hint" id="pf-model-fetch-msg" aria-live="polite">{pf.modelFetchMsg}</div>}
+            </div>
+            <ProviderFormExtras pf={pf} setPf={setPf} />
             <div className="field-actions">
               <button className="pk-btn pk-btn-sm" id="btn-provider-test" type="button" onClick={testFromDrawer}>测试</button>
-              <span className="field-hint" id="pf-test-result" aria-live="polite">{pf.testResult}</span>
+              <span className="field-hint" id="pf-test-result" aria-live="polite">{pf.testResult === '测试中…' && <span className="enest-runner" aria-hidden="true" />}{pf.testResult}</span>
             </div>
           </div>
           <footer className="drawer-foot">
             <div className="field-hint" id="pf-form-hint">{pf.formHint}</div>
             <div className="spacer"></div>
-            <button className="pk-btn" data-drawer-close onClick={closeDrawer}>取消</button>
-            <button className="pk-btn pk-btn-primary" id="btn-provider-save" onClick={saveProviderModal}>保存</button>
+            <button className="pk-btn" data-drawer-close onClick={closeDrawer} disabled={savingProvider}>取消</button>
+            {draftEndpointChanged && <button type="button" className="pk-btn" disabled={savingProvider} onClick={() => void saveProviderModal(true)}>新建独立供应商</button>}
+            <button className="pk-btn pk-btn-primary" id="btn-provider-save" disabled={savingProvider} onClick={() => void saveProviderModal()}>{savingProvider ? '保存中…' : '保存'}</button>
           </footer>
         </div>
       </aside>
@@ -1776,28 +1870,19 @@ export function App() {
         <div className="modal-card wide">
           <div className="modal-head">
             <div className="modal-title">预设库</div>
-            <input id="preset-search" type="search" placeholder="搜索预设（官方 / DeepSeek / GLM / 中转 …）"
+            <TagPicker options={presetGroups} tag={state.presetTag} onChange={tag => {
+              state.presetTag = tag
+              renderPresetGrid(presetSearch)
+            }} />
+            <input id="preset-search" type="search" placeholder="搜索预设" aria-label="搜索预设"
               value={presetSearch}
               onInput={(e) => { setPresetSearch(e.target.value); renderPresetGrid(e.target.value) }}
             />
             <button className="icon-btn modal-close" data-close="modal-presets" onClick={() => setModalPresets((m) => ({ ...m, open: false }))}><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} /></button>
           </div>
           <div className="modal-body">
-            <div className="chips preset-tag-filter" id="preset-tag-filter">
-              {presetTagFilter.map((t) => (
-                <button
-                  key={t}
-                  className={'chip' + (state.presetTag === t ? ' active' : '')}
-                  onClick={() => {
-                    state.presetTag = state.presetTag === t ? '' : t
-                    setModalPresets((m) => ({ ...m }))
-                    renderPresetGrid(presetSearch)
-                  }}
-                >{t}</button>
-              ))}
-            </div>
             <div className="preset-grid" id="preset-grid">
-              {modalPresets.grid.length === 0 ? <EmptyState title="没有匹配的预设" /> : modalPresets.grid.map(({ preset }) => (
+              {modalPresets.grid.length === 0 ? <div className="pk-empty-state is-compact"><span>没有匹配的预设</span></div> : modalPresets.grid.map(({ preset }) => (
                 <div className="preset-card" key={preset.id}>
                   <div className="card-row">
                     <span className="name">{preset.name}</span>
@@ -1806,8 +1891,9 @@ export function App() {
                   <div className="url mono">{preset.baseUrl ? host(preset.baseUrl) : '官方默认端点'}</div>
                   <div className="url mono">{preset.model || ''}</div>
                   <div className="card-actions">
-                    <button className="pk-btn pk-btn-sm pk-btn-primary" onClick={() => void onPresetInstantiate(preset)}>实例化</button>
-                    <button className="pk-btn pk-btn-sm" onClick={() => { setModalPresets((m) => ({ ...m, open: false })); openProviderModal(null, instantiate(preset)) }}>编辑后添加</button>
+                    {drawer.open ? <button className="pk-btn pk-btn-sm pk-btn-primary" onClick={() => void applyPresetToDraft(preset)}>套用模板</button> : <>
+                    <button className="pk-btn pk-btn-sm pk-btn-primary" onClick={() => void onPresetInstantiate(preset)}>添加预设</button>
+                    <button className="pk-btn pk-btn-sm" onClick={() => { setModalPresets((m) => ({ ...m, open: false })); openProviderModal(null, instantiate(preset)) }}>编辑后添加</button></>}
                   </div>
                 </div>
               ))}
@@ -1863,7 +1949,7 @@ export function App() {
       </div>
 
       {/* 弹层：切换 diff 确认 */}
-      {modalDiff && <SwitchDialog diffs={modalDiff.diffs} trigger={modalDiff.trigger} onDecision={modalDiff.resolve} />}
+      {modalDiff && <SwitchDialog key={modalDiff.result ? 'result' : 'review'} {...modalDiff} onDecision={modalDiff.resolve || (() => setModalDiff(null))} />}
 
       {/* 弹层：MCP 模板 */}
       <div className="modal" id="modal-mcp-templates" hidden={!modalMcpTpl} onClick={(e) => { if (e.target === e.currentTarget) setModalMcpTpl(false) }}>

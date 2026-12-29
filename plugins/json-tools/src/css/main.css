@@ -68,9 +68,11 @@ textarea {
 
 /* 处理模式在左，窄窗切换编辑区时允许整组换行。 */
 .app-head .toolbar { flex: 1 0 auto; max-inline-size: 100%; min-inline-size: 0; padding: 0; }
-.app-head .pk-set-trigger { margin-inline-start: auto; }
-#mode-switch { padding: 0; box-shadow: none; background: none; }
-#mode-switch button[aria-pressed="true"] { background: color-mix(in srgb, var(--brand) 10%, transparent); }
+.app-head .json-settings { margin-inline-start: auto; }
+.json-actions { display: flex; align-items: center; gap: 4px; }
+@media (max-width: 620px) {
+  .json-actions .pk-btn { padding-inline: 6px; }
+}
 .segmented {
   display: inline-flex;
   flex-wrap: wrap;
@@ -247,8 +249,7 @@ input::placeholder {
 .view-actions,
 .tree-toolbar,
 .query-bar,
-.diff-actions,
-.code-tools {
+.diff-actions {
   display: flex;
   flex: none;
   min-width: 0;
@@ -258,10 +259,10 @@ input::placeholder {
   border-bottom: 1px solid var(--line);
 }
 .view-actions,
-.diff-actions,
-.code-tools {
+.diff-actions {
   flex-wrap: wrap;
 }
+.tree-toolbar { flex-wrap: wrap; }
 .tree-toolbar .pk-input,
 .query-bar .pk-input {
   flex: 1;
@@ -377,16 +378,13 @@ input::placeholder {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.query-body:has(> .query-empty:only-child),
-#diff-results:has(> .diff-empty:only-child) {
-  display: grid;
+.view :is(.tree-body, .query-body, #diff-results):has(> .pk-empty-state:only-child) {
+  display: flex;
   flex: 1;
-  place-items: safe center;
-  text-align: center;
+  font-family: inherit;
   padding: 0;
 }
-.query-empty,
-.diff-empty {
+.query-empty {
   margin: 0;
   overflow-wrap: anywhere;
   padding: 18px 12px;
@@ -446,7 +444,7 @@ input::placeholder {
   list-style: none;
   font-size: 12px;
 }
-.stat-list li {
+.stat-list li:not(.pk-empty-state) {
   display: flex;
   justify-content: space-between;
   gap: 10px;
@@ -465,13 +463,6 @@ input::placeholder {
   font-family: var(--mono);
   color: var(--muted);
 }
-.stat-list .stat-empty {
-  justify-content: center;
-  padding: 18px 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-
 /* ── 差异视图 ── */
 #compare {
   min-height: clamp(68px, 22vh, 110px);
@@ -569,11 +560,8 @@ html[data-mode="quick"] footer {
 }
 @container json-pane (max-width: 380px) {
   .pane-head, .view, textarea { --pane-inset: var(--pk-space-2, 8px); }
-  .pane-head .segmented button, .code-tools .pk-btn { padding-inline: var(--pk-space-1, 4px); }
+  .pane-head .segmented button { padding-inline: var(--pk-space-1, 4px); }
   .stats-cols { grid-template-columns: minmax(0, 1fr); }
-}
-@container json-pane (max-width: 330px) {
-  .code-tools .count-hint { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -585,19 +573,13 @@ html[data-mode="quick"] footer {
 }
 
 /* ── 文本视图：高亮 + 行号 + 折叠 ── */
-.code-tools {
-  padding-block: var(--pk-space-1, 4px);
-  background: var(--pk-glass-panel);
-}
 .code-render {
   flex: 1;
   min-height: 0;
   overflow: auto;
   margin: 0;
   padding: 8px 0;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 1.62;
+  font: 12px/1.7 var(--mono);
   white-space: pre;
   tab-size: 2;
   user-select: text;

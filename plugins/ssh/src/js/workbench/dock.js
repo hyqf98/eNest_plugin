@@ -6,6 +6,7 @@
  */
 import { createDialog, escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { icon } from '../icons.js'
+import { transferProgressHtml } from '../templates/sftp.js'
 
 const bytes = n => n == null ? '—' : n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`
 export const formatBytes = bytes
@@ -53,7 +54,7 @@ export function createDock(ctx) {
     const revision = ++ctx.toolRevision, selectedTool = ctx.tool, sessionId = ctx.remoteSession()?.sessionId, body = dock.querySelector('.wb-tool-body'), scroll = body.scrollTop
     if (!silent) {
       ctx.toolData = []
-      body.innerHTML = '<div class="pk-empty-state" role="status">正在读取…</div>'
+      body.innerHTML = '<div class="pk-loading-state" role="status">正在读取…</div>'
     }
     let data, platform
     try {
@@ -104,7 +105,7 @@ export function createDock(ctx) {
     if (ctx.tool === 'docker') body.innerHTML = table(['容器', '镜像', '状态', '端口', '操作'], rows.map(x =>
       `<tr><td>${esc(x.Names)}</td><td>${esc(x.Image)}</td><td>${esc(x.Status)}</td><td>${esc(x.Ports)}</td><td>${more}</td></tr>`))
     if (ctx.tool === 'history') body.innerHTML = table(['命令','时间','操作'], rows.map((x,i) => `<tr><td><code>${esc(x.command)}</code></td><td>${new Date(x.ts).toLocaleString()}</td><td><button data-history="${i}">填入终端</button></td></tr>`))
-    if (ctx.tool === 'transfers') body.innerHTML = table(['传输','来源 → 目标','进度','状态','操作'], rows.map(x => `<tr><td>${({ upload: '上传', download: '下载', copy: '服务器复制', move: '移动' })[x.direction] || x.direction}</td><td title="${esc(x.source)} → ${esc(x.destination)}">${esc(x.source.split(/[\\/]/).pop())} → ${esc(x.destination)}</td><td>${bytes(x.transferred)} / ${x.total ? bytes(x.total) : '计算中'}</td><td title="${esc(x.error || '')}">${({ queued:'等待中',running:'传输中',completed:'完成',failed:'失败',cancelled:'已取消' })[x.status]}${x.error ? `<small>${esc(x.error)}</small>` : ''}</td><td>${['running','queued'].includes(x.status) ? `<button data-cancel-transfer="${esc(x.id)}">取消</button>` : ['failed','cancelled'].includes(x.status) && x.canRetry !== false ? `<button data-retry-transfer="${esc(x.id)}">${x.resumable ? '校验并续传' : '重试'}</button>${x.resumable ? `<button data-restart-transfer="${esc(x.id)}">重新开始…</button>` : ''}${/已存在/.test(x.error || '') ? `<button data-overwrite-transfer="${esc(x.id)}">覆盖重试…</button>` : ''}` : ''}</td></tr>`))
+    if (ctx.tool === 'transfers') body.innerHTML = table(['传输','来源 → 目标','进度','状态','操作'], rows.map(x => `<tr><td>${({ upload: '上传', download: '下载', copy: '服务器复制', move: '移动' })[x.direction] || x.direction}</td><td title="${esc(x.source)} → ${esc(x.destination)}">${esc(x.source.split(/[\\/]/).pop())} → ${esc(x.destination)}</td><td>${bytes(x.transferred)} / ${x.total ? bytes(x.total) : '计算中'}${x.status === 'running' ? transferProgressHtml(x.transferred, x.total) : ''}</td><td title="${esc(x.error || '')}">${({ queued:'等待中',running:'传输中',completed:'完成',failed:'失败',cancelled:'已取消' })[x.status]}${x.error ? `<small>${esc(x.error)}</small>` : ''}</td><td>${['running','queued'].includes(x.status) ? `<button data-cancel-transfer="${esc(x.id)}">取消</button>` : ['failed','cancelled'].includes(x.status) && x.canRetry !== false ? `<button data-retry-transfer="${esc(x.id)}">${x.resumable ? '校验并续传' : '重试'}</button>${x.resumable ? `<button data-restart-transfer="${esc(x.id)}">重新开始…</button>` : ''}${/已存在/.test(x.error || '') ? `<button data-overwrite-transfer="${esc(x.id)}">覆盖重试…</button>` : ''}` : ''}</td></tr>`))
     bindRowActions(body, rows)
   }
 

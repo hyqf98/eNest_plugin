@@ -1,11 +1,5 @@
-/**
- * App —— 主组件。管页面切换和全局状态。
- * 页面：发现（默认）、已安装、详情（左右对照）、编辑。设置是右侧滑出的弹层。
- * 侧栏：只有图标，鼠标贴左边缘滑出，移开 600 毫秒自动收回。
- * 顶栏右上角：「下载」菜单（从链接安装、扫描本机）和「设置」。
- */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { pkIcon } from '@enest/plugin-kit/icons'
+/** 列表保留在来源页，详情与编辑独占可操作区域。 */
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { logError } from '@enest/plugin-kit/log'
 import { TooltipProvider } from '../ui/index.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
@@ -20,26 +14,51 @@ import { InstallDialog } from './InstallDialog.jsx'
 import { TopTools } from './TopTools.jsx'
 
 const SOURCE = 'skill-manager'
-const RAIL_CLOSE_MS = 600
+
+function installedMatch(entry, skills) {
+  if (!entry) return null
+  const candidates = (skills ?? []).filter(skill => !skill.invalid && !skill.isLink)
+  const matches = candidates.filter(skill => {
+    const origin = skill.origin
+    if (!origin) return false
+    if (entry.clawhub) return entry.clawhub.slug === origin.clawhub?.slug && entry.clawhub.ownerHandle === origin.clawhub?.ownerHandle && entry.source === origin.source
+    if (!entry.repo || !origin.repo) return false
+    return entry.repo.owner === origin.repo.owner && entry.repo.repo === origin.repo.repo
+      && String(entry.repo.subpath ?? '') === String(origin.repo.subpath ?? '')
+      && (entry.source !== 'skillssh' || skill.name === entry.name)
+  })
+  if (matches.length) return matches[0]
+  const legacy = candidates.filter(skill => !skill.origin && skill.name === entry.name)
+  return legacy.length === 1 ? legacy[0] : null
+}
+
 
 export function App() {
   const [view, setView] = useState({ name: 'discover' })
   const [data, setData] = useState(null)       // { home, settings, tools, skills, errors }
   const [error, setError] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [grant, setGrant] = useState(null)
   const [installAsk, setInstallAsk] = useState(null)   // { entry } 或 { repo, skills }
   const [toast, setToast] = useState(null)
-  const [railOpen, setRailOpen] = useState(false)
-  const railTimer = useRef(0)
+  const [queries, setQueries] = useState({ discover: '', installed: '' })
+  const [favs, setFavs] = useState(() => new Set())
+  const [jobs, setJobs] = useState([])
+  const scanId = useRef(0)
+  const toastTimer = useRef(0)
+  const returnFocus = useRef(null)
   const alive = useRef(true)
 
   const load = useCallback(async () => {
+    const id = ++scanId.current
     try {
       const result = await backend.scanInstalled()
-      if (alive.current) { setData(result); setError('') }
+      if (!alive.current || id !== scanId.current) return
+      setData(result); setError('')
+      return result
     } catch (e) {
       logError(SOURCE, `扫描本机技能失败：${e?.message ?? e}`)
-      if (alive.current) setError(`扫描失败：${e?.message ?? e}`)
+      if (alive.current && id === scanId.current) setError(`扫描失败：${e?.message ?? e}`)
     }
   }, [])
 
@@ -47,7 +66,9 @@ export function App() {
     alive.current = true
     void load()
     // 文件变化：技能目录增删了就重扫。macOS 的递归监听会连父目录一起报，一次改动来好几条事件，去抖 300 毫秒
-    void startWatch()
+    void grantState().then(state => {
+      if (alive.current) setGrant(previous => previous ?? state)
+    }).catch(() => {})
     let rescanTimer = 0
     const off = onFileChange(events => {
       if (events[0]?.kind === 'overflow') { void load(); return }
@@ -57,13 +78,19 @@ export function App() {
       clearTimeout(rescanTimer)
       rescanTimer = setTimeout(() => void load(), 300)
     })
-    return () => { alive.current = false; off(); stopWatch(); clearTimeout(rescanTimer) }
+    return () => { alive.current = false; off(); clearTimeout(rescanTimer); clearTimeout(toastTimer.current) }
   }, [load])
+
+  useEffect(() => {
+    if (!grant?.active) return
+    void startWatch(grant)
+    return stopWatch
+  }, [grant])
 
   const notify = useCallback(message => {
     setToast(message)
-    clearTimeout(notify._t)
-    notify._t = setTimeout(() => setToast(null), 2800)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), 2800)
   }, [])
 
   const patchSettings = useCallback(async patch => {
@@ -72,65 +99,66 @@ export function App() {
     return next
   }, [])
 
-  const openInstall = useCallback(ask => setInstallAsk(ask), [])
-  const closeInstall = useCallback(() => setInstallAsk(null), [])
-
-  const installedIds = useMemo(() => new Set((data?.skills ?? []).filter(s => !s.invalid).map(s => s.name)), [data])
-  const grant = data ? grantState() : null
-
+  const openInstall = ask => {
+    returnFocus.current = document.activeElement
+    setInstallAsk(ask)
+  }
+  const closeInstall = () => {
+    setInstallAsk(null)
+    requestAnimationFrame(() => returnFocus.current?.focus({ preventScroll: true }))
+  }
+  const scan = async () => {
+    const result = await load()
+    if (result) notify(result.errors?.length ? '部分目录无法读取，详情见已安装' : '已扫描本机')
+  }
+  const toggleFav = key => setFavs(prev => {
+    const next = new Set(prev)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return next
+  })
   const nav = view.from ?? view.name
-  const armClose = () => { clearTimeout(railTimer.current); railTimer.current = setTimeout(() => setRailOpen(false), RAIL_CLOSE_MS) }
-
-  // 键盘：[ 切换侧栏，/ 聚焦搜索，Esc 收侧栏和设置。靠悬停唤出对键盘和动作慢的人都不友好
+  const listing = nav === view.name
+  const match = entry => installedMatch(entry, data?.skills)
+  const skill = view.skill ?? match(view.entry)
+  const running = jobs.some(job => ['pending', 'running'].includes(job.status))
+  const pending = jobs.filter(job => job.status !== 'success').length
+  const favKey = view.entry ? view.entry.source + ':' + view.entry.id : skill?.path
   useEffect(() => {
-    const inEditable = t => t instanceof Element && !!t.closest('input, textarea, [contenteditable]')
     const onKey = e => {
-      if (e.key === 'Escape') { if (settingsOpen) { setSettingsOpen(false); return } if (railOpen) { setRailOpen(false); return } }
-      if (e.key === '[' && !inEditable(e.target)) { setRailOpen(o => !o); e.preventDefault() }
-      if (e.key === '/' && view.name === 'discover' && !inEditable(e.target)) { e.preventDefault(); document.querySelector('.sm-search input')?.focus() }
+      if (settingsOpen && e.key === 'Escape' && !e.defaultPrevented) setSettingsOpen(false)
+      if (settingsOpen || installAsk || !listing || e.target.closest?.('input,textarea,[contenteditable]')) return
+      if (e.key === '[') { e.preventDefault(); document.querySelector('.sm-top-tools [aria-current="page"]')?.focus() }
+      if (e.key === '/') { e.preventDefault(); document.querySelector('.sm-search input')?.focus() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [railOpen, settingsOpen, view.name])
+  }, [installAsk, settingsOpen, listing])
 
   return (
     <ErrorBoundary>
     <TooltipProvider>
       <div className="sm-root" data-view={view.name}>
-        {/* 左边缘唤出区 */}
-        <div className="sm-edge" onMouseEnter={() => setRailOpen(true)} onMouseMove={() => setRailOpen(true)} />
-        {!railOpen && <div className="sm-edge-hint" aria-hidden="true" />}
-        <nav className={`sm-rail${railOpen ? ' sm-rail-open' : ''}`} aria-label="导航" aria-hidden={!railOpen} onFocus={() => clearTimeout(railTimer.current)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) armClose() }} onMouseEnter={() => clearTimeout(railTimer.current)} onMouseLeave={armClose}>
-          <button type="button" className="sm-rail-btn" aria-current={nav === 'discover' ? 'page' : 'false'} onClick={() => { setView({ name: 'discover' }); setRailOpen(false) }} title="发现">
-            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search') }} /><span className="sm-rail-label">发现</span>
-          </button>
-          <button type="button" className="sm-rail-btn" aria-current={nav === 'installed' ? 'page' : 'false'} onClick={() => { setView({ name: 'installed' }); setRailOpen(false) }} title="已安装">
-            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('download') }} />
-            {data ? <span className="sm-rail-badge">{data.skills.filter(s => !s.invalid).length}</span> : null}
-            <span className="sm-rail-label">已安装</span>
-          </button>
-        </nav>
+        <div className="sm-listing" hidden={!listing} inert={settingsOpen ? '' : undefined}>
+          <TopTools nav={nav} onNav={name => setView({ name })} query={queries[nav]} onQuery={query => setQueries(prev => ({ ...prev, [nav]: query }))}
+            onInstallFromLink={() => openInstall(running ? { results: true } : { askUrl: true })}
+            onScan={scan} pending={pending} hasResults={jobs.length > 0} onResults={() => openInstall({ results: true })}
+            onSettings={() => setSettingsOpen(true)} />
+          {nav === 'discover' && <Discover query={queries.discover} match={match} jobs={jobs} favs={favs} toggleFav={toggleFav}
+            onOpen={entry => setView({ name: 'detail', entry, from: nav })} />}
+          {nav === 'installed' && <Installed query={queries.installed} data={data} error={error} grant={grant}
+            onOpen={skill => setView({ name: 'detail', skill, from: nav })} onRelink={skill => openInstall({ skill, relink: true })} onChanged={load} notify={notify} />}
+        </div>
+        {view.name === 'detail' && <Detail entry={view.entry} skill={skill} data={data} onSettings={() => setSettingsOpen(true)}
+          onBack={() => setView({ name: nav })} onChanged={load} favorite={favs.has(favKey)} toggleFav={() => toggleFav(favKey)}
+          onEdit={file => setView({ ...view, name: 'editor', skill, file })}
+          onInstall={entry => openInstall(running ? { results: true } : { entry })} running={running} notify={notify} />}
+        {view.name === 'editor' && <Editor key={skill.path + '/' + view.file} skill={skill} file={view.file}
+          onPick={file => setView({ ...view, file })} onBack={() => setView({ ...view, name: 'detail' })} notify={notify} />}
 
-        <TopTools
-          onInstallFromLink={() => openInstall({ repo: null, skills: null, askUrl: true })}
-          onScan={() => { void load().then(() => notify('已扫描本机')) }}
-          onSettings={() => setSettingsOpen(true)}
-        />
-
-        {view.name === 'discover' && <Discover installedIds={installedIds} tools={data?.tools ?? []} grant={grant} onOpen={entry => setView({ name: 'detail', entry, from: 'discover' })} onInstall={entry => openInstall({ entry })} />}
-        {view.name === 'installed' && <Installed data={data} error={error} grant={grant} onOpen={skill => setView({ name: 'detail', skill, from: 'installed' })} onRelink={skill => openInstall({ skill, relink: true })} onChanged={load} notify={notify} />}
-        {view.name === 'detail' && <Detail entry={view.entry} skill={view.skill} data={data} onSettings={() => setSettingsOpen(true)}
-          onBack={() => setView({ name: view.from ?? 'discover' })}
-          onEdit={file => setView({ name: 'editor', skill: view.skill, file, from: view.from ?? 'discover' })}
-          onInstall={entry => openInstall({ entry })} notify={notify} />}
-        {view.name === 'editor' && <Editor skill={view.skill} file={view.file} onBack={() => setView({ name: 'detail', skill: view.skill, from: view.from ?? 'discover' })} notify={notify} />}
-
-        <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={data?.settings} tools={data?.tools ?? []} onChange={patchSettings} onPathGranted={() => { void startWatch(); void load() }} />
-        <InstallDialog ask={installAsk} onClose={closeInstall} tools={data?.tools ?? []} settings={data?.settings} onInstalled={() => { void load(); setView({ name: 'installed' }) }} notify={notify} />
-
-        {toast && <div className="sm-toast" role="status">
-          <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('success') }} />{toast}
-        </div>}
+        <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={data?.settings} tools={data?.tools ?? []} onChange={patchSettings} onGrantChange={state => { setGrant(state); void load() }} />
+        <InstallDialog ask={installAsk} onClose={closeInstall} data={data} onInstalled={load} jobs={jobs} setJobs={setJobs} notify={notify} />
+        {toast && <div className="sm-toast" role="status">{toast}</div>}
       </div>
     </TooltipProvider>
     </ErrorBoundary>

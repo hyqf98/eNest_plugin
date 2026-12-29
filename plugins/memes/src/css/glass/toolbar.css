@@ -3,56 +3,29 @@
  * 由 glass.css 聚合，级联顺序不可调换。
  */
 
-/* ── 顶栏：固定 50px，内容垂直居中 ────────────────────────── */
-
-html[data-pk-glass] .mm-top {
-  flex: none;
-  height: var(--glass-toolbar-h);
-  min-height: var(--glass-toolbar-h);
-  gap: var(--glass-space-3);
-  padding: 0 var(--glass-space-4);
-  border-bottom: 0;
-}
-
-/* ── 数据源分段控件 ───────────────────────────────────────── */
-
-html[data-pk-glass] .mm-source-tabs {
-  flex: none;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--glass-radius-pill);
-  background: var(--pk-action-bg);
-}
-
-/* kit 的通配圆角规则特异性 (0,5,2)，带 html 前缀抬到 (1,4,2) 才能保住胶囊圆角。 */
-html[data-pk-glass] #root .mm-source-tabs .mm-tab {
-  min-height: 26px;
-  padding: 0 var(--glass-space-3);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-pill);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-medium);
-  line-height: 1;
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-
-html[data-pk-glass] #root .mm-source-tabs .mm-tab:hover {
+/* 来源与搜索左对齐，收藏夹和设置固定在工具条尾部。 */
+#root .mm-top { gap: 10px; padding: 15px var(--glass-space-4) 8px; border: 0; }
+#root .mm-source { display: flex; align-items: center; gap: 8px; flex: none; }
+#root .mm-source img { transform: rotate(-8deg); }
+#root .mm-source .pk-select-trigger {
+  min-width: 0;
   color: var(--text);
-  background: color-mix(in srgb, var(--surface, #ffffff) 62%, transparent);
+  font-size: 15px;
+  font-weight: 650;
+  padding: 5px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }
-
-html[data-pk-glass] #root .mm-source-tabs .mm-tab.is-active {
-  color: var(--glass-accent-ink);
-  background: var(--glass-row-selected);
-  font-weight: var(--glass-weight-semibold);
-}
-
-html[data-pk-glass] #root .mm-source-tabs .mm-tab:active:not(:disabled) {
-  transform: scale(0.96);
-}
+#root .mm-top .mm-search { margin-left: 8px; max-width: 500px; }
+#root .mm-top .mm-search-input { min-width: 0; height: 37px; border-radius: 14px; }
+#root .mm-navigation { gap: 6px; }
+#root .mm-library { border-radius: 12px; color: var(--text); background: color-mix(in srgb, #f5b953 17%, transparent); }
+#root .mm-library svg { display: block; color: #e69a2f; fill: #f3bd52; }
+#root .mm-filter-trigger { flex: none; min-width: 64px; white-space: nowrap; }
+#root .mm-filter-trigger > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#root .mm-top .mm-icon-btn { background: transparent; border: 0; box-shadow: none; }
+#root .mm-top .mm-icon-btn:hover { background: var(--glass-row-hover); }
 
 /* ── 搜索框：玻璃输入材质 ─────────────────────────────────── */
 
@@ -165,60 +138,27 @@ html[data-pk-glass] .mm-icon-btn:active:not(:disabled) {
 }
 
 html[data-pk-glass] .mm-icon-btn svg { width: 15px; height: 15px; }
-html[data-pk-glass] .mm-icon-btn .mm-spinner { width: 14px; height: 14px; }
+html[data-pk-glass] .mm-icon-btn .enest-runner { --runner-size: 16px; }
 
-/* ── 筛选条 ───────────────────────────────────────────────── */
-
-html[data-pk-glass] .mm-filters {
-  flex: none;
-  gap: var(--glass-space-2);
-  padding: var(--glass-space-2) var(--glass-space-4);
-  border-bottom: 1px solid var(--glass-line);
-  background: var(--pk-glass-inset);
+/* 筛选项独立滚动，动作一直可见。 */
+#root .mm-filters {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  width: min(92vw, 620px);
+  max-width: 92vw;
+  max-height: min(85dvh, 620px);
 }
-
-html[data-pk-glass] .mm-filter-row {
-  gap: var(--glass-space-3);
-}
-
-html[data-pk-glass] .mm-filter-name {
-  min-width: 3.5em;
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-medium);
-  line-height: var(--glass-control-sm);
-  color: var(--text-2);
-  text-align: end;
-}
-
-html[data-pk-glass] .mm-chips {
-  gap: var(--glass-space-1) var(--glass-space-2);
-}
-
-/* 折叠态：两行芯片（26×2 + 4 间距），底部渐隐提示可展开 */
-html[data-pk-glass] .mm-chips.is-clamped { max-height: 56px; }
-
-html[data-pk-glass] .mm-chips.is-clamped::after {
-  height: 14px;
-  background: linear-gradient(to bottom, transparent, var(--surface, #ffffff));
-}
-
-html[data-pk-glass] .mm-chips-toggle {
-  align-self: center;
-  min-height: var(--glass-control-sm);
-  margin: 0;
-  padding: 0 var(--glass-space-2);
-  border: 0;
-  border-radius: var(--glass-radius-xs);
-  background: transparent;
-  color: var(--glass-accent-ink);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-medium);
-  cursor: pointer;
-}
-
-html[data-pk-glass] .mm-chips-toggle:hover {
-  text-decoration: none;
-  background: color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
+#root .mm-filter-options { overflow: auto; padding: 4px; }
+#root .mm-filter-options h3 { margin: 0 0 8px; font-size: 13px; color: var(--text-2); }
+#root .mm-filter-options section + section { margin-top: 18px; }
+#root .mm-filter-foot { display: flex; gap: 8px; }
+#root .mm-filter-foot > :first-child { margin-right: auto; }
+@media (max-width: 680px) {
+  #root .mm-top { gap: 6px; padding: 8px 10px 0; }
+  #root .mm-top .mm-search { margin: 0; max-width: none; }
+  #root .mm-source img { width: 26px; height: 26px; }
+  #root .mm-filter-trigger { max-width: 100px; }
 }
 
 html[data-pk-glass] #root .mm-chip {
@@ -248,4 +188,17 @@ html[data-pk-glass] #root .mm-chip.is-active {
   background: var(--glass-row-selected);
   font-weight: var(--glass-weight-semibold);
   box-shadow: none;
+}
+
+/* 搜索先收窄，按钮保留文字宽度；小窗把低频动作收到同一菜单。 */
+#root .mm-top :is(.pk-btn, .pk-select-trigger, .mm-search-input) { min-height: 34px; height: 34px; border-radius: 10px; }
+#root .mm-top .mm-search { min-width: 0; }
+#root .mm-top .mm-fav-search { min-width: 0; padding-inline: 12px; }
+#root .mm-fav-tools { flex: none; }
+#root .mm-more { display: none; }
+#root .mm-manage { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px; }
+#root .mm-manage span { margin-right: auto; }
+@media (max-width: 800px) {
+  #root .mm-more { display: inline-flex; }
+  #root .mm-wide { display: none; }
 }

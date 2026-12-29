@@ -12,6 +12,8 @@ import './css/workbench.css'
 import './css/settings.css'
 // 工作台外观在业务样式与 kit 之后加载。
 import './css/glass.css'
+import '@enest/plugin-kit/dashboard.css'
+import './css/home.css'
 // AI 助手面板样式（三个插件共用，--dbai-* 前缀）：在工作台外观之后。
 import '@enest/ai-assistant/styles.css'
 import '@enest/plugin-kit'

@@ -69,7 +69,9 @@ export function renderMetrics() {
 
   const last = s.metrics[s.metrics.length - 1]
   if (!last) {
-    body.innerHTML = '<div class="empty">' + (s.metricsOn ? '采样中…' : '未开启监控') + '</div>'
+    body.innerHTML = s.metricsOn
+      ? '<div class="pk-loading-state" role="status">采样中…</div>'
+      : '<div class="empty">未开启监控</div>'
     return
   }
   if (last.error) {

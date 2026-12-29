@@ -1,14 +1,8 @@
-/**
- * com.enest.remote-desktop — 应用界面 React 版（原 src/js/app.js 命令式逻辑等价迁移）
- * 外围（连接工具、资产树、最近列表、会话、对话框和通知）由 React 渲染。
- * 画布区保持命令式：session wrap（statusbar / canvas / overlay / info-pop）按原
- * innerHTML 模板创建并挂入 #sessions，noVNC / RDP wasm 的连接与数据流零改动；
- * 业务核心 store.js / connection.js / vnc-session.js / rdp-session.js / novnc-loader.js 原样复用。
- */
+/** 远程桌面连接库与会话控制。会话挂在独立节点上，切窗和打开资料时复用原画布。 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { logWarn } from '@enest/plugin-kit/log'
-import { pkIcon } from '@enest/plugin-kit/icons'
-import { MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { confirmAction, releaseInput, suspendInputs, syncInput } from '../js/sessionControl.js'
+import { MoreMenu } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { createNativeSurfaces } from '@enest/native-surfaces'
 import '../js/novnc-loader.js'
@@ -45,7 +39,7 @@ export function App() {
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [notice, setNotice] = useState(null) // { text, type }
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settings, setSettings] = useState({ viewOnly: false, quality: 'auto' })
+  const [settings, setSettings] = useState({ quality: 'auto' })
 
   const sessionsRef = useRef(new Map()) // sessionId → { id, profile, session, input?, wrap, overlay, infoPop, stateEl, zoom, startedAt, connectedAt }
   const collapsedGroupsRef = useRef(new Set())
@@ -55,7 +49,6 @@ export function App() {
   const searchRef = useRef(null)
   const modeRef = useRef(mode)
   modeRef.current = mode
-  const recentRef = useRef([])
   const compactSessionActionsRef = useRef([])
 
   useEffect(() => {
@@ -76,12 +69,19 @@ export function App() {
   }, [])
   const safely = useCallback((fn) => (...args) => Promise.resolve().then(() => fn(...args)).catch((err) => toast(friendlyError(err), 'error')), [toast])
 
+  const releaseAll = useCallback(() => {
+    for (const entry of sessionsRef.current.values()) releaseInput(entry)
+  }, [])
+
   /* ── 模式 ── */
   const applyMode = useCallback((next) => {
     if (next && typeof next === 'object') next = next.mode
     const m = next === 'quick' ? 'quick' : 'shell'
+    if (modeRef.current !== m) {
+      for (const entry of sessionsRef.current.values()) releaseInput(entry)
+    }
     setMode(m)
-    if (m === 'quick') host?.ui?.setHeight?.(360).catch?.(() => {})
+    if (m === 'quick') host?.ui?.setHeight?.(480).catch?.(() => {})
     bump()
   }, [bump])
 
@@ -138,7 +138,7 @@ export function App() {
         toast('已复制地址', 'success')
       }) },
       { sep: true },
-      { key: 'remove', label: '删除', danger: true, onSelect: safely(() => removeProfileFlow(p)) },
+      { key: 'remove', label: '删除配置', danger: true, onSelect: safely(() => removeProfileFlow(p)) },
     ]
   }
 
@@ -154,8 +154,11 @@ export function App() {
 
   /* ── 最近列表（原 renderRecent / reconnectRecent 等价） ── */
   const reconnectRecent = useCallback(async (entry) => {
-    const profile = store.state.profiles.find((p) => p.id === entry.profileId) ||
-      { ...entry, id: entry.profileId, tunnel: { enabled: false }, viewOnly: false }
+    const profile = store.state.profiles.find(p => p.id === entry.profileId)
+    if (!profile || profile.host !== entry.host || profile.port !== entry.port || profile.protocol !== entry.protocol) {
+      openProfileDialog(null, entry)
+      return
+    }
     await openSession(profile)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -164,14 +167,31 @@ export function App() {
     const sessions = sessionsRef.current
     const existing = [...sessions.values()].find((s) => s.profile.id === profile.id)
     if (existing) { activateSession(existing.id); return existing.id }
-    if (sessions.size >= 4 && modeRef.current === 'shell') { toast('最多同时保持 4 个会话', 'error'); return null }
+    if (profile.tunnel.enabled && !profile.tunnel.connection?.secretRef && !options.sshSessionId) {
+      openProfileDialog(profile)
+      return null
+    }
+    if (sessions.size >= 4) { toast('最多同时保持 4 个会话', 'error'); return null }
     const id = 's_' + profile.id
+    const saved = store.state.profiles.includes(profile)
+    // 会话单独持有目标快照。重连前复核原资料，禁止对新主机复用旧凭据或悄悄直连。
+    profile = { ...profile }
+    const checkProfile = () => {
+      if (!saved) return
+      const latest = store.state.profiles.find(p => p.id === profile.id)
+      if (!latest || latest.host !== profile.host || latest.port !== profile.port || latest.protocol !== profile.protocol ||
+        latest.username !== profile.username || JSON.stringify(latest.tunnel) !== JSON.stringify(profile.tunnel)) {
+        throw new Error('连接资料已删除或目标已修改，请断开后从连接簿重新核对。')
+      }
+      profile.viewOnly = latest.viewOnly
+    }
     const wrap = document.createElement('div')
     wrap.className = 'session'
     wrap.dataset.id = id
     wrap.innerHTML = `
       <div class="statusbar">
         <span class="state">连接中</span>
+        <span class="input-status" role="status">本地控制</span>
         <span class="metric latency mono"></span>
         <span class="metric fps mono"></span>
         <span class="metric res mono"></span>
@@ -179,16 +199,16 @@ export function App() {
         <div class="zoom-seg" role="group" aria-label="缩放">
           <button data-zoom="fit">适应</button><button data-zoom="1:1">1:1</button><button data-zoom="stretch">拉伸</button>
         </div>
-        <button class="pk-iconbtn" data-cmd="more" title="会话更多操作" aria-label="会话更多操作" aria-haspopup="menu">${pkIcon('more')}</button>
+        <button class="pk-btn pk-btn-ghost" data-cmd="input" disabled>启用远程输入</button>
+        <button class="pk-btn pk-btn-ghost" data-cmd="more" aria-label="会话更多操作" aria-haspopup="menu">更多</button>
         <button class="pk-btn pk-btn-danger pk-btn-sm" data-cmd="close" title="断开">断开</button>
       </div>
       <div class="canvas-wrap" data-zoom="fit">
         <div class="canvas-viewport" role="region" aria-label="远程桌面视口" title="1:1 时可用滚动条移动视口；滚轮仍发送到远端">
-          <canvas tabindex="0" aria-label="远程桌面画布"></canvas>
+          ${profile.protocol === 'rdp' ? '<canvas tabindex="0" aria-label="远程桌面画布" inert></canvas>' : '<div class="vnc-screen" inert></div>'}
         </div>
         <div class="session-overlay">
-          <div class="skeleton"></div>
-          <div>正在建立${profile.protocol === 'rdp' ? ' RDP' : ' VNC'} 连接…</div>
+          <div class="pk-loading-state" role="status">正在建立${profile.protocol === 'rdp' ? ' RDP' : ' VNC'} 连接…</div>
           <div class="hint">${esc(profile.host)}:${profile.port}${profile.tunnel.enabled ? ' · SSH 隧道' : ''}</div>
         </div>
         <dl class="info-pop"></dl>
@@ -196,13 +216,13 @@ export function App() {
     sessionsElRef.current.append(wrap)
     setHasSessions(true)
 
-    const canvas = wrap.querySelector('canvas')
+    const canvas = wrap.querySelector('canvas, .vnc-screen')
     const overlay = wrap.querySelector('.session-overlay')
     const infoPop = wrap.querySelector('.info-pop')
     const stateEl = wrap.querySelector('.state')
 
     const entry = {
-      id, profile, canvas, wrap, overlay, infoPop, stateEl,
+      id, profile, canvas, wrap, overlay, infoPop, stateEl, local: false, restricted: false,
       session: null, input: null, zoom: 'fit', startedAt: Date.now(), connectedAt: 0
     }
     sessions.set(id, entry)
@@ -212,6 +232,7 @@ export function App() {
     const factory = profile.protocol === 'rdp' ? window.RdpSession : window.VncSession
     const session = factory.create(profile, {
       canvas,
+      checkProfile,
       sshSessionId: options.sshSessionId,
       password: options.password,
       quality: kitRef.current?.settings.quality ?? 'auto',
@@ -225,29 +246,48 @@ export function App() {
       canvas.addEventListener('focusin', () => host?.ui?.setInputContext?.('overlay')?.catch?.(() => {}))
     }
 
+    const inputButton = wrap.querySelector('[data-cmd="input"]')
+    inputButton.onclick = () => {
+      entry.local = !canvas.inert
+      syncInput(entry)
+      if (!canvas.inert) {
+        if (session.focus) session.focus()
+        else canvas.focus({ preventScroll: true })
+      }
+    }
+    canvas.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !event.shiftKey || (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        releaseInput(entry)
+      }
+    }, true)
     session.on('state', (payload) => {
+      if (sessions.get(id) !== entry) return
+      syncInput(entry)
       const { phase, reason } = payload
       stateEl.textContent = phaseText(phase)
       stateEl.className = 'state ' + phase
       if (phase === 'connected') {
         entry.connectedAt = Date.now()
         overlay.hidden = true
-        canvas.focus({ preventScroll: true })
+        if (!canvas.inert) {
+          if (session.focus) session.focus()
+          else canvas.focus({ preventScroll: true })
+        }
       } else if (phase === 'error') {
         overlay.hidden = false
         overlay.innerHTML = `<div class="reason">${esc(reason || '连接失败')}</div>
           <div class="session-actions">
             <button class="pk-btn pk-btn-primary" data-retry>重试</button>
-            <button class="pk-iconbtn pk-iconbtn--lg" data-back aria-label="返回" title="返回">${pkIcon('back', 18)}</button>
+            <button class="pk-btn pk-btn-ghost" data-back>返回</button>
           </div>`
-        overlay.querySelector('[data-retry]').onclick = () => { overlay.hidden = true; session.reconnectNow() }
+        overlay.querySelector('[data-retry]').onclick = () => session.reconnectNow()
         overlay.querySelector('[data-back]').onclick = () => void closeSession(id)
       } else if (phase === 'reconnecting') {
         overlay.hidden = false
-        overlay.innerHTML = `<div class="skeleton"></div><div>${esc(reason || '重连中…')}</div><div class="hint">重连不清屏，画面保留</div>`
+        overlay.innerHTML = `<div class="pk-loading-state" role="status">${esc(reason || '重连中…')}</div><div class="hint">重连不清屏，画面保留</div>`
       } else if (phase === 'closed') {
         overlay.hidden = false
-        overlay.innerHTML = `<div>${esc(reason || '已断开')}</div><button class="pk-iconbtn pk-iconbtn--lg" data-back aria-label="返回" title="返回">${pkIcon('back', 18)}</button>`
+        overlay.innerHTML = `<div>${esc(reason || '已断开')}</div><button class="pk-btn pk-btn-ghost" data-back>返回</button>`
         overlay.querySelector('[data-back]').onclick = () => void closeSession(id)
       }
       bump()
@@ -265,6 +305,7 @@ export function App() {
         <dt>时长</dt><dd class="mono">${formatDuration(entry.connectedAt ? Date.now() - entry.connectedAt : 0)}</dd>`
     })
     session.on('disconnect', async (payload) => {
+      if (saved && !store.state.profiles.some(p => p.id === profile.id)) return
       await store.pushRecent({
         profileId: profile.id, name: profile.name, host: profile.host, port: profile.port,
         protocol: profile.protocol, when: Date.now(),
@@ -277,8 +318,14 @@ export function App() {
     })
 
     // 状态条命令
-    wrap.querySelector('[data-cmd="close"]').onclick = () => void closeSession(id)
+    wrap.querySelector('[data-cmd="close"]').onclick = async () => {
+      const restore = suspendInputs(sessions)
+      try {
+        if (await confirmAction(profile, '断开', '结束当前会话，保留连接配置。') && sessions.get(id) === entry) await closeSession(id)
+      } finally { restore() }
+    }
     wrap.querySelector('[data-cmd="more"]').onclick = (event) => {
+      releaseInput(entry)
       window.PluginKit.openMenu(event.currentTarget, [
         { key: 'info', label: '会话信息', checked: infoPop.classList.contains('show'), onSelect: () => infoPop.classList.toggle('show') },
         { key: 'reconnect', label: '重新连接', onSelect: () => session.reconnectNow() },
@@ -306,7 +353,12 @@ export function App() {
 
   const activateSession = useCallback((id) => {
     setLibraryOpen(false)
-    for (const [key, entry] of sessionsRef.current) entry.wrap.classList.toggle('active', key === id)
+    for (const [key, entry] of sessionsRef.current) {
+      entry.wrap.inert = key !== id
+      entry.wrap.classList.toggle('active', key === id)
+      if (key !== id) releaseInput(entry)
+      else syncInput(entry)
+    }
     setActiveId(id)
   }, [])
 
@@ -314,6 +366,7 @@ export function App() {
     const sessions = sessionsRef.current
     const entry = sessions.get(id)
     if (!entry) return
+    releaseInput(entry)
     sessions.delete(id)
     try { await entry.session.disconnect() } catch { /* 已断 */ }
     entry.input?.destroy?.()
@@ -323,7 +376,7 @@ export function App() {
     else {
       setActiveId(null)
       setHasSessions(false)
-      if (modeRef.current === 'quick') host?.ui?.setHeight?.(360).catch?.(() => {})
+      if (modeRef.current === 'quick') host?.ui?.setHeight?.(480).catch?.(() => {})
     }
     bump()
   }, [activateSession, bump])
@@ -342,15 +395,19 @@ export function App() {
   }
 
   /* ── 资产对话框（原 openProfileDialog 等价；dialog 内容保持命令式模板） ── */
-  const openProfileDialog = useCallback((profile) => {
+  const openProfileDialog = useCallback((profile, recent) => {
     const dialog = dialogRef.current
+    if (dialog.open) return
     const isEdit = !!profile
-    const value = profile || { name: '', host: '', port: 5901, protocol: 'vnc', username: '', groupId: '', tags: [], tunnel: { enabled: false, sshProfileId: '' }, viewOnly: false }
+    const value = profile || { name: recent?.name || '', host: recent?.host || '', port: recent?.port || 5901, protocol: recent?.protocol || 'vnc', username: '', groupId: '', tags: [], tunnel: { enabled: false, sshProfileId: '' }, viewOnly: !!recent }
     const groups = store.state.groups
+    const tunnelProfiles = store.state.profiles.filter(p => p.tunnel.connection?.secretRef)
+    const initial = value.tunnel?.connection
     dialog.innerHTML = `
       <form method="dialog">
-        <div class="dlg-head"><h3>${isEdit ? '编辑连接' : '新建连接'}</h3><button type="button" class="pk-btn pk-btn-ghost pk-btn-sm" data-close aria-label="关闭">✕</button></div>
+        <div class="dlg-head"><h3>${isEdit ? '编辑连接' : recent ? '核对最近连接' : '新建连接'}</h3><button type="button" class="pk-btn pk-btn-ghost pk-btn-sm" data-close aria-label="关闭">关闭</button></div>
         <div class="dlg-body">
+          ${recent ? '<div class="form-hint">原资料已缺失或目标已变化，请核对地址、隧道和只读。保存后从连接簿连接。</div>' : ''}
           <div class="form-grid">
             <div class="form-row"><label for="f-name">名称</label><input id="f-name" name="name" value="${esc(value.name)}" placeholder="如：办公机" required maxlength="80" pattern=".*\\S.*" title="请填写连接名称" data-input-context="editor" /></div>
             <div class="form-row"><label for="f-group">分组</label>
@@ -365,27 +422,70 @@ export function App() {
                 <option value="rdp" ${value.protocol === 'rdp' ? 'selected' : ''}>RDP</option>
               </select>
             </div>
-            <div class="form-row"><label for="f-port">端口</label><input id="f-port" name="port" type="number" min="1" max="65535" value="${value.port}" class="mono" required data-input-context="editor" /></div>
-            <div class="form-row"><label for="f-host">主机</label><input id="f-host" name="host" value="${esc(value.host)}" placeholder="host 或 IP" required maxlength="200" pattern=".*\\S.*" title="请填写主机地址" data-input-context="editor" /></div>
             <div class="form-row"><label for="f-username">用户名</label><input id="f-username" name="username" value="${esc(value.username)}" autocomplete="off" data-input-context="editor" /></div>
+            <div class="form-row"><label for="f-host">主机</label><input id="f-host" name="host" value="${esc(value.host)}" placeholder="host 或 IP" required maxlength="200" pattern=".*\\S.*" title="请填写主机地址" data-input-context="editor" /></div>
+            <div class="form-row"><label for="f-port">端口</label><input id="f-port" name="port" type="number" min="1" max="65535" value="${value.port}" class="mono" required data-input-context="editor" /></div>
             <div class="form-row form-row-full"><label for="f-password">密码 ${isEdit && value.hasPassword ? '（已保存，留空 = 不修改）' : ''}</label><input id="f-password" name="password" type="password" autocomplete="new-password" placeholder="${isEdit && value.hasPassword ? '••••••（不修改请留空）' : '无密码可留空'}" data-input-context="editor" /></div>
             <div class="form-row form-row-full"><label for="f-tags">标签（逗号分隔）</label><input id="f-tags" name="tags" value="${esc((value.tags || []).join(', '))}" placeholder="生产, 内网" data-input-context="editor" /></div>
-            <label class="form-check"><input type="checkbox" name="tunnelEnabled" ${value.tunnel?.enabled ? 'checked' : ''} />经 SSH 隧道（需本插件独立 SSH 连接资料）</label>
-            <label class="form-check"><input type="checkbox" name="viewOnly" ${value.viewOnly ? 'checked' : ''} />只读（禁止远端键鼠）</label>
+            <label class="form-check"><input type="checkbox" name="tunnelEnabled" ${value.tunnel?.enabled ? 'checked' : ''} />经 SSH 隧道连接</label>
+            <label class="form-check"><input type="checkbox" name="viewOnly" ${value.viewOnly ? 'checked' : ''} />只读，禁止远程输入</label>
+            <fieldset class="form-grid form-row-full" id="ssh-options">
+              <legend>本插件的隧道资料</legend>
+              <div class="form-row form-row-full"><label for="ssh-source">选择资料</label>
+                <select id="ssh-source"><option value="">手动填写</option>
+                  ${tunnelProfiles.map(p => `<option value="${esc(p.id)}" ${p.id === profile?.id ? 'selected' : ''}>${esc(p.name)} · ${esc(p.tunnel.connection.host)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-row"><label for="ssh-host">隧道主机</label><input id="ssh-host" required maxlength="200" pattern=".*\\S.*" /></div>
+              <div class="form-row"><label for="ssh-port">隧道端口</label><input id="ssh-port" required type="number" min="1" max="65535" /></div>
+              <div class="form-row"><label for="ssh-user">隧道用户名</label><input id="ssh-user" required maxlength="80" pattern=".*\\S.*" /></div>
+              <div class="form-row"><label for="ssh-pass">隧道密码</label><input id="ssh-pass" type="password" autocomplete="new-password" /></div>
+              <div class="form-hint form-row-full" id="ssh-note"></div>
+            </fieldset>
           </div>
-          <div class="form-hint">密码经 vault 加密保存，任何界面不回读明文。</div>
+          <div class="form-hint">密码由系统密钥库保存。保存后可从连接簿发起连接。</div>
         </div>
         <div class="dlg-foot">
-          ${isEdit ? `<button type="button" class="pk-iconbtn f-delete" data-tone="danger" id="f-delete" aria-label="删除" title="删除">${pkIcon('trash')}</button>` : ''}
+          ${isEdit ? '<button type="button" class="pk-btn pk-btn-ghost f-delete" id="f-delete">删除配置</button>' : ''}
           <span class="form-error" role="alert"></span>
           <button type="button" class="pk-btn pk-btn-ghost" data-close>取消</button>
           <button type="submit" class="pk-btn pk-btn-primary">保存</button>
         </div>
       </form>`
     dialog.showModal()
+    dialog.addEventListener('close', suspendInputs(sessionsRef.current), { once: true })
     const protocolSel = dialog.querySelector('#f-protocol')
     const portInput = dialog.querySelector('#f-port')
-    protocolSel.onchange = () => { portInput.value = protocolSel.value === 'rdp' ? 3389 : 5901 }
+    let customPort = value.port !== (value.protocol === 'rdp' ? 3389 : 5901)
+    portInput.oninput = () => { customPort = true }
+    protocolSel.onchange = () => { if (!customPort) portInput.value = protocolSel.value === 'rdp' ? 3389 : 5901 }
+    const toggle = dialog.querySelector('[name="tunnelEnabled"]')
+    const fields = dialog.querySelector('#ssh-options')
+    const source = dialog.querySelector('#ssh-source')
+    const sshHost = dialog.querySelector('#ssh-host')
+    const sshPort = dialog.querySelector('#ssh-port')
+    const sshUser = dialog.querySelector('#ssh-user')
+    const sshPass = dialog.querySelector('#ssh-pass')
+    let selected
+    const updateTunnel = () => {
+      fields.hidden = fields.disabled = !toggle.checked
+      const reuse = selected?.secretRef && sshHost.value.trim() === selected.host &&
+        Number(sshPort.value) === selected.port && sshUser.value.trim() === selected.username
+      sshPass.required = !reuse
+      dialog.querySelector('#ssh-note').textContent = reuse ? '密码留空沿用所选隧道凭据。' : '请补齐本插件独立的隧道资料后再保存。'
+    }
+    const fillTunnel = connection => {
+      selected = connection
+      sshHost.value = connection?.host || ''
+      sshPort.value = connection?.port || 22
+      sshUser.value = connection?.username || ''
+      sshPass.value = ''
+      updateTunnel()
+    }
+    toggle.onchange = updateTunnel
+    fields.oninput = updateTunnel
+    source.onchange = () => fillTunnel(tunnelProfiles.find(p => p.id === source.value)?.tunnel.connection)
+    fillTunnel(initial)
     dialog.querySelectorAll('[data-close]').forEach(button => { button.onclick = () => dialog.close() })
     const errorText = dialog.querySelector('.form-error')
     const buttons = dialog.querySelectorAll('.dlg-head button, .dlg-foot button')
@@ -397,7 +497,7 @@ export function App() {
       errorText.textContent = ''
       buttons.forEach(button => { button.disabled = true })
       try {
-        await operation()
+        if (await operation() === false) return
         dialog.close()
         bump()
         toast(success, 'success')
@@ -409,12 +509,13 @@ export function App() {
       }
     }
     const deleteBtn = dialog.querySelector('#f-delete')
-    if (deleteBtn) deleteBtn.onclick = () => commit(() => store.removeProfile(profile.id), '已删除', '删除失败，请重试。')
+    if (deleteBtn) deleteBtn.onclick = () => commit(() => removeProfileFlow(profile), '已删除配置', '删除失败，请重试。')
     dialog.querySelector('form').onsubmit = event => {
       event.preventDefault()
       const values = Object.fromEntries(new FormData(event.target))
       const next = {
         ...profile,
+        id: profile?.id || store.uid('rdp'),
         name: String(values.name || '').trim() || String(values.host),
         host: String(values.host || '').trim(),
         port: Number(values.port),
@@ -423,26 +524,49 @@ export function App() {
         groupId: String(values.groupId || ''),
         tags: String(values.tags || '').split(/[,，]/).map((t) => t.trim()).filter(Boolean),
         hasPassword: (isEdit && profile.hasPassword) || String(values.password || '').length > 0,
-        tunnel: { enabled: values.tunnelEnabled === 'on', sshProfileId: profile?.tunnel?.sshProfileId || '' },
+        tunnel: { enabled: toggle.checked, sshProfileId: source.value },
         viewOnly: values.viewOnly === 'on'
       }
       const password = String(values.password || '')
-      void commit(() => store.upsertProfile(next, password || undefined), isEdit ? '已保存' : '已创建', '保存失败，请重试。')
+      const tunnelSecret = sshPass.value
+      if (toggle.checked) next.tunnel.connection = {
+        host: sshHost.value.trim(), port: Number(sshPort.value), username: sshUser.value.trim(),
+        secretRef: sshPass.required ? '' : selected.secretRef
+      }
+      void commit(async () => {
+        if (next.tunnel.enabled && tunnelSecret) {
+          const result = await host.vault.set(store.uid('rdp-ssh'), tunnelSecret)
+          next.tunnel.connection.secretRef = result.secretRef
+        }
+        await store.upsertProfile(next, password || undefined)
+        const active = sessionsRef.current.get('s_' + next.id)
+        if (active && next.viewOnly) { active.profile.viewOnly = true; syncInput(active) }
+      }, isEdit ? '已保存' : '已创建', '保存失败，请重试。')
     }
   }, [bump, toast])
 
   const removeProfileFlow = useCallback(async (profile) => {
-    await store.removeProfile(profile.id)
+    const active = sessionsRef.current.get('s_' + profile.id)
+    const restore = suspendInputs(sessionsRef.current)
+    const message = active ? '删除配置和最近记录。已打开的会话将保留，断开后需重新配置。' : '删除这份连接配置及其最近记录。'
+    try {
+      if (!await confirmAction(profile, '删除配置', message)) return false
+      await store.removeProfile(profile.id)
+      if (active && sessionsRef.current.get(active.id) === active) releaseInput(active)
+    } finally { restore() }
     bump()
-    toast('已删除', 'success')
+    if (!dialogRef.current.open) toast('已删除配置', 'success')
+    return true
   }, [bump, toast])
 
   /* ── 连接测试 ── */
   const runTest = useCallback(async (profile) => {
+    if (profile.tunnel.enabled && !profile.tunnel.connection?.secretRef) return openProfileDialog(profile)
     toast(`正在测试 ${profile.name} …`)
     const result = await testConnection(profile)
     const ok = result.ok ? '成功' : '失败'
     toast(`${profile.name}：连接${ok}${result.reason ? ' — ' + result.reason : ''}`, result.ok ? 'success' : 'error')
+    if (!store.state.profiles.some(p => p.id === profile.id)) return
     await store.pushRecent({
       profileId: profile.id, name: profile.name, host: profile.host, port: profile.port,
       protocol: profile.protocol, when: Date.now(), durationMs: 0, ok: result.ok
@@ -489,6 +613,7 @@ export function App() {
       username: uri.username, hasPassword: false, viewOnly: uri.viewOnly,
       tunnel: { enabled: false }, tags: []
     }
+    if (input.value.includes('@')) input.value = ''
     await openSession(profile, { password: uri.password })
   }, [openSession, toast]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -498,7 +623,7 @@ export function App() {
     const kit = PluginKit.create({
       title: '远程桌面',
       prefs: true,
-      defaults: { viewOnly: false, quality: 'auto' },
+      defaults: { quality: 'auto' },
     })
     kitRef.current = kit
     kit.onSettings((next) => setSettings({ ...next }))
@@ -515,21 +640,23 @@ export function App() {
       setLoaded(true)
       host?.ui?.setTitle?.('远程桌面')?.catch?.(() => {})
     })()
+    window.addEventListener('blur', releaseAll)
     const offMode = host?.onModeChange?.(applyMode)
     const offEnter = host?.onEnter?.((event) => applyMode(event?.mode || modeRef.current))
     const offClose = host?.onBeforeClose?.(async () => {
+      releaseAll()
       await Promise.allSettled([...sessionsRef.current.values()].map((entry) => entry.session.disconnect()))
     })
     return () => {
       alive = false
+      window.removeEventListener('blur', releaseAll)
       offMode?.(); offEnter?.(); offClose?.()
     }
-  }, [applyMode])
+  }, [applyMode, releaseAll])
 
   /* ── 渲染派生（原 renderTree / renderRecent / renderTabs 等价的视图层投影） ── */
   const buckets = loaded ? renderTreeBuckets() : null
   const recent = store.state.recent
-  recentRef.current = recent
   const recentHidden = recent.length === 0
 
   const treeGroups = []
@@ -543,14 +670,17 @@ export function App() {
   }
   const treeEmpty = buckets && treeGroups.every((g) => g.items.length === 0)
   const isQuick = mode === 'quick'
-  const showLibrary = !hasSessions || (!isQuick && libraryOpen)
+  const showLibrary = !hasSessions || libraryOpen
+  const showSaved = !isQuick || store.state.profiles.length > 0
+  const continueInShell = safely(async () => {
+    releaseAll()
+    if (!await host?.ui?.openInShell?.()) toast('切换失败，已交还本地控制。请重试。', 'error')
+  })
   const newProfile = () => openProfileDialog(null)
-  const settingsAction = { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) }
+  const settingsAction = { key: 'settings', label: '设置', onSelect: () => { releaseAll(); setSettingsOpen(true) } }
   const profileMenu = [
     { key: 'import', label: '导入 JSON / 粘贴 URI', onSelect: safely(importFlow) },
-    isQuick
-      ? { key: 'expand', label: '在主窗口展开', onSelect: () => host?.ui?.openInShell?.() }
-      : { key: 'export', label: '导出 JSON（密码为空）', onSelect: safely(exportFlow) },
+    ...(isQuick ? [] : [{ key: 'export', label: '导出 JSON（密码为空）', onSelect: safely(exportFlow) }]),
   ]
   compactSessionActionsRef.current = compactTools ? [
     { key: 'new', label: '新建连接', onSelect: newProfile },
@@ -560,16 +690,16 @@ export function App() {
   ] : []
   const profileTools = (
     <div className="connection-actions">
-      <button type="button" className="pk-btn pk-btn-ghost" aria-label="新建连接" title="新建连接" onClick={newProfile}>＋ 新建</button>
-      <MoreMenu ariaLabel="连接更多操作" items={profileMenu} />
-      <SettingsGear className="pk-set-inline" onClick={settingsAction.onSelect} />
+      <button type="button" className="pk-btn pk-btn-ghost" aria-label="新建连接" title="新建连接" onClick={newProfile}>新建</button>
+      <MoreMenu label="更多" ariaLabel="连接更多操作" items={profileMenu} />
+      <button type="button" className="pk-btn pk-btn-ghost" onClick={settingsAction.onSelect}>设置</button>
     </div>
   )
 
   return (
-    <div className="app" id="app" data-mode={mode}>
-      {!isQuick && hasSessions && <header className="topbar" id="topbar">
-        <button type="button" className="pk-btn library-toggle" aria-pressed={showLibrary} onClick={() => setLibraryOpen(open => !open)}>
+    <div className="app" id="app" data-mode={mode} data-saved={showSaved || undefined}>
+      {hasSessions && <header className="topbar" id="topbar">
+        <button type="button" className="pk-btn library-toggle" aria-pressed={showLibrary} onClick={() => { releaseAll(); setLibraryOpen(open => !open) }}>
           {showLibrary ? '返回会话' : '连接簿'}
         </button>
         <nav className="tabs" id="tabs" aria-label="会话">
@@ -582,8 +712,6 @@ export function App() {
                   <span className="label">{entry.profile.name}</span>
                   <span className="proto">{entry.profile.protocol.toUpperCase()}</span>
                 </button>
-                <button type="button" className="close" title="关闭" aria-label={'关闭 ' + entry.profile.name}
-                  onClick={() => void closeSession(entry.id)}>✕</button>
               </div>
             )
           })}
@@ -593,18 +721,18 @@ export function App() {
 
       <div className="workspace" id="workspace" data-library={showLibrary || undefined}>
         {/* 连接簿只在浏览或选择连接时显示，已开的远程会话继续复用原画布。 */}
-        <section className="side" id="side" aria-label="已保存的连接" hidden={!showLibrary || isQuick}>
+        <section className="side" id="side" aria-label="已保存的连接" hidden={!showLibrary || !showSaved} data-empty={!store.state.profiles.length || undefined}>
           <div className="side-tools">
             <h2>已保存的连接</h2>
             <input
-              id="search" ref={searchRef} type="search" placeholder="搜索连接"
+              hidden={!store.state.profiles.length} id="search" ref={searchRef} type="search" placeholder="搜索连接"
               aria-label="搜索连接资产" title="按名称、主机或标签搜索" data-input-context="editor"
               onInput={safely(async (event) => { await store.setUi({ search: event.target.value }); bump() })}
             />
           </div>
           <div className="tree" id="tree">
-            {!loaded ? <div className="pk-empty-state" role="status">正在读取连接…</div> : treeEmpty ? (
-              <div className="pk-empty-state">
+            {!loaded ? <div className="pk-loading-state" role="status">正在读取连接…</div> : treeEmpty ? (
+              <div className="pk-empty-state is-compact">
                 <strong className="pk-empty-title">{store.state.profiles.length ? '没有匹配的连接' : '暂无连接'}</strong>
                 {store.state.profiles.length ? <p className="pk-empty-hint">试试其他关键词，或切回全部分组。</p> : (
                   !hasSessions && <p className="pk-empty-hint">点「新建」保存常用连接。</p>
@@ -619,7 +747,7 @@ export function App() {
               />
             ))}
           </div>
-          <div className="side-foot">
+          {store.state.profiles.length > 0 && <div className="side-foot">
             <select
               id="group-jump" aria-label="分组筛选" value={store.state.ui.selectedGroupId}
               onChange={event => { void store.setUi({ selectedGroupId: event.target.value }); bump() }}
@@ -627,7 +755,7 @@ export function App() {
               <option value="">全部分组</option>
               {store.state.groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
             </select>
-          </div>
+          </div>}
         </section>
 
         {/* 主区：未连接=欢迎/最近；连接后=会话画布 */}
@@ -647,8 +775,11 @@ export function App() {
                 <button className="pk-btn pk-btn-primary" id="btn-uri-go" onClick={safely(uriGo)}>连接</button>
               </div>
             </div>
+            {isQuick && loaded && recentHidden && !showSaved && (
+              <div className="pk-empty-state is-compact"><span>暂无最近连接</span></div>
+            )}
             <div className="recent" id="recent-panel" hidden={recentHidden}>
-              <div className="panel-head"><h3>最近连接</h3><MoreMenu buttonClassName="pk-btn-sm" ariaLabel="最近连接更多操作" items={[
+              <div className="panel-head"><h3>最近连接</h3><MoreMenu label="更多" buttonClassName="pk-btn-sm" ariaLabel="最近连接更多操作" items={[
                 { key: 'clear', label: '清空最近记录', danger: true, onSelect: safely(async () => { await store.clearRecent(); bump() }) },
               ]} /></div>
               <div className="recent-list" id="recent-list">
@@ -677,15 +808,28 @@ export function App() {
         </main>
       </div>
 
+      {isQuick && <footer className="quick-footer">
+        <span>{hasSessions ? '已打开 ' + sessionsRef.current.size + ' 个会话' : '尚未连接'}</span>
+        <button className="pk-btn pk-btn-ghost" type="button" onClick={continueInShell}>桌面继续</button>
+      </footer>}
       <dialog id="profile-dialog" ref={dialogRef}></dialog>
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         settings={settings}
+        count={sessionsRef.current.size}
+        restricted={[...sessionsRef.current.values()].filter(entry => entry.restricted).length}
         onChange={(key, value) => {
+          if (key === 'viewOnly') {
+            for (const entry of sessionsRef.current.values()) {
+              entry.restricted = value
+              syncInput(entry)
+            }
+            bump()
+            return
+          }
           kitRef.current?.setPref(key, value)
           if (key === 'quality') for (const entry of sessionsRef.current.values()) entry.session?.setQuality?.(value)
-          if (key === 'viewOnly') for (const entry of sessionsRef.current.values()) entry.session?.setViewOnly?.(value)
         }}
       />
       <div className="notice" id="notice" role="status" aria-live="polite" hidden={!notice} data-type={notice?.type}>
@@ -701,7 +845,7 @@ function GroupBlock({ label, items, groupId, collapsed, onToggle, onItemClick, o
   return (
     <section className="connection-group">
       <button type="button" className="group-head" aria-expanded={!collapsed} onClick={() => onToggle(groupId)}>
-        <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span><span className="group-label" title={label}>{label}</span><span className="count mono">{items.length}</span>
+        <span>{collapsed ? '展开' : '收起'}</span><span className="group-label" title={label}>{label}</span><span className="count mono">{items.length}</span>
       </button>
       {!collapsed && items.map((p) => (
         <div
@@ -715,7 +859,7 @@ function GroupBlock({ label, items, groupId, collapsed, onToggle, onItemClick, o
           {p.tunnel.enabled ? <span className="tunnel" title="经 SSH 隧道">隧道</span> : null}
           <span className="meta mono" title={`${p.host}:${p.port}`}>{p.host}:{p.port}</span>
           <span className="pk-row-actions" onClick={event => event.stopPropagation()}>
-            <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={p.name + ' 的更多操作'} items={menuItems(p)} />
+            <MoreMenu label="更多" buttonClassName="pk-btn-sm" ariaLabel={p.name + ' 的更多操作'} items={menuItems(p)} />
           </span>
         </div>
       ))}

@@ -72,7 +72,7 @@ async function walk(signal: AbortSignal, hashing: boolean) {
           } catch { status.skipped++ }
         }
       }
-      if (!signal.aborted && skipped === status.skipped) prune(root.rootId, started)
+      if (!signal.aborted && skipped === status.skipped) await prune(root.rootId, started)
     }
   } finally { await release() }
 }

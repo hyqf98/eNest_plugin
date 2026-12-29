@@ -97,6 +97,7 @@ export function createController(bridge, hooks = {}) {
     loading: true,
     refreshing: false,
     busy: new Set(),
+    launching: new Map(),
     notice: null,
     visible: false,
   }
@@ -114,6 +115,43 @@ export function createController(bridge, hooks = {}) {
   let readmeAbort
   let offAppearance
   let offCommand
+  let offTabs
+  let tabs = new Map()
+  const opening = new Map()
+
+  // 点击时记录入口，排队后由标签快照接管，直到就绪、失败或关闭。
+  function syncLaunches() {
+    const launching = new Map()
+    for (const [id, status] of tabs) {
+      if (status !== 'queued' && status !== 'loading') continue
+      const pending = opening.get(id)
+      if (pending) pending.awaitingTab = false
+      launching.set(id, pending?.source ?? state.launching.get(id) ?? null)
+    }
+    for (const [id, pending] of opening) {
+      if (pending.awaitingTab) launching.set(id, pending.source)
+    }
+    if (state.launching.size !== launching.size || [...launching].some(([id, source]) => state.launching.get(id) !== source)) {
+      patch({ launching })
+    }
+  }
+
+  function acceptTabs(snapshot) {
+    if (disposed || !Array.isArray(snapshot?.tabs)) return
+    tabs = new Map()
+    for (const tab of snapshot.tabs) {
+      if (!tab.lazy && !tab.crashed) tabs.set(tab.id.replace(/^t-/, ''), tab.status)
+    }
+    syncLaunches()
+  }
+
+  // 旧宿主只提供操作回执。读取期间收到的主动推送优先于补读结果。
+  async function refreshTabs() {
+    if (!bridge.getTabs) return
+    const previous = tabs
+    const snapshot = await bridge.getTabs().catch(() => undefined)
+    if (tabs === previous) acceptTabs(snapshot)
+  }
 
   const patch = next => {
     if (disposed) return
@@ -206,9 +244,25 @@ export function createController(bridge, hooks = {}) {
     patch({ basePage: page })
   }
 
-  async function openPlugin(pluginId) {
-    try { await act({ type: 'openPlugin', pluginId }) }
-    catch (error) { patch({ notice: error.message }) }
+  async function launch(pluginId, request, source) {
+    if (disposed || opening.has(pluginId)) return
+    const previous = tabs
+    const pending = { source, awaitingTab: tabs.get(pluginId) !== 'ready' }
+    opening.set(pluginId, pending)
+    syncLaunches()
+    try {
+      await act(request)
+      if (!disposed && pending.awaitingTab && tabs === previous) await refreshTabs()
+    } catch (error) {
+      patch({ notice: error.message })
+    } finally {
+      opening.delete(pluginId)
+      syncLaunches()
+    }
+  }
+
+  function openPlugin(pluginId, featured) {
+    return launch(pluginId, { type: 'openPlugin', pluginId }, { featured })
   }
 
   async function openSettings() {
@@ -217,7 +271,10 @@ export function createController(bridge, hooks = {}) {
   }
 
   async function activateSearchHandle(handle) {
-    try { await act({ type: 'activateSearchResult', handle, query: state.query }) }
+    const request = { type: 'activateSearchResult', handle, query: state.query }
+    const item = state.quickResults?.items.find(entry => entry.handle === handle)
+    if (item?.kind === 'plugin' && item.pluginId) return launch(item.pluginId, request, { handle })
+    try { await act(request) }
     catch (error) { patch({ notice: error.message }) }
   }
 
@@ -376,6 +433,8 @@ export function createController(bridge, hooks = {}) {
   async function start() {
     offAppearance = bridge.onAppearance(acceptAppearance)
     offCommand = bridge.onCommand(handleCommand)
+    offTabs = bridge.onTabs?.(acceptTabs)
+    void refreshTabs()
     const [appearance, config, catalog] = await Promise.allSettled([
       bridge.getAppearance(), bridge.getConfig(), bridge.getCatalog(),
     ])
@@ -407,7 +466,7 @@ export function createController(bridge, hooks = {}) {
     clearTimeout(searchTimer)
     cancelReadme()
     pending.length = 0
-    offAppearance?.(); offCommand?.(); listeners.clear()
+    offAppearance?.(); offCommand?.(); offTabs?.(); listeners.clear()
   }
 
   return {

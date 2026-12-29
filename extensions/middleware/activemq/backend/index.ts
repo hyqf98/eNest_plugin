@@ -111,8 +111,9 @@ function toMwTopic(name: string, kindIsTopic: boolean, d: AmqDestination): MwTop
   return {
     name,
     entity: kindIsTopic ? 'topic' : 'queue',
-    messageCount: d?.QueueSize ?? d?.EnqueueCount ?? 0,
-    consumerCount: d?.ConsumerCount ?? 0,
+    // 入队累计量不能充当当前队列积压。
+    messageCount: kindIsTopic ? d?.EnqueueCount : d?.QueueSize,
+    consumerCount: d?.ConsumerCount,
     type: isDlq ? 'dlq' : (kindIsTopic ? 'topic' : 'queue'),
     internal: isDlq,
     extras: {
@@ -163,17 +164,23 @@ export const activemqDriver: MwDriver = {
       read(h, rt(h).brokerMBean, 'TempPercentUsage').catch(() => null),
       read(h, rt(h).brokerMBean, 'UptimeMillis').catch(() => null)
     ])
-    const destinations = await read(h, rt(h).brokerMBean, 'Destinations').catch(() => null) as Record<string, unknown> | null
-    let queues = 0, topics = 0, consumers = 0
+    const destinations = await read(h, rt(h).brokerMBean, 'Destinations').catch(error => {
+      if (!version && [memoryPercent, storePercent, tempPercent, uptime].every(value => value == null)) throw error
+      return null
+    }) as Record<string, unknown> | null
+    let queues = 0, topics = 0, consumers = 0, backlog = 0
+    let hasConsumers = true, hasBacklog = true
     if (destinations && typeof destinations === 'object') {
       for (const key of Object.keys(destinations)) {
-        if (key.startsWith('org.apache.activemq:brokerName')) {
-          const value = destinations[key]
-          if (key.includes('destinationType=Queue')) queues++
-          else if (key.includes('destinationType=Topic')) topics++
-          const asTopic = value as AmqDestination | undefined
-          consumers += Number(asTopic?.ConsumerCount ?? 0)
-        }
+        const destination = destinations[key] as AmqDestination | undefined
+        if (key.includes('destinationType=Queue')) {
+          queues++
+          if (destination?.QueueSize == null) hasBacklog = false
+          else backlog += Number(destination.QueueSize)
+        } else if (key.includes('destinationType=Topic')) topics++
+        else continue
+        if (destination?.ConsumerCount == null) hasConsumers = false
+        else consumers += Number(destination.ConsumerCount)
       }
     }
     return {
@@ -182,11 +189,13 @@ export const activemqDriver: MwDriver = {
       brokers: [{ id: 'broker', host: rt(h).base.replace(/^https?:\/\//, ''), roles: 'broker', alive: true }],
       metrics: {
         version: String(version || '—'),
-        memoryPercent: Number(memoryPercent ?? -1),
-        storePercent: Number(storePercent ?? -1),
-        tempPercent: Number(tempPercent ?? -1),
-        queues, topics, consumers,
-        uptime: Number(uptime ?? 0)
+        ...(memoryPercent == null ? {} : { memoryPercent: Number(memoryPercent) }),
+        ...(storePercent == null ? {} : { storePercent: Number(storePercent) }),
+        ...(tempPercent == null ? {} : { tempPercent: Number(tempPercent) }),
+        ...(destinations ? { queues, topics } : {}),
+        ...(destinations && hasConsumers ? { consumers } : {}),
+        ...(destinations && hasBacklog ? { backlog } : {}),
+        ...(uptime == null ? {} : { uptime: Number(uptime) })
       },
       notes: ['Artemis 的存储占用需 CLI/artemis 数据目录核对；此处读 Jolokia 暴露的百分比']
     } as MwOverview

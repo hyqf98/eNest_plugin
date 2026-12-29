@@ -4,10 +4,14 @@ let port, sequence = 0, generation = 0, listening = false, busy = false, cursor 
 let messages = []
 
 function theme(value) {
+  document.documentElement.dataset.runner = value?.runner === 'courier' ? 'courier' : 'sprout'
   for (const [name, token] of Object.entries(value?.tokens || {})) if (/^--[\w-]+$/.test(name)) document.documentElement.style.setProperty(name, token)
   document.documentElement.style.colorScheme = value?.dark ? 'dark' : 'light'
 }
 function refresh() {
+  // 连接和用户发起的请求显示等待，后台监听消息时保持普通状态文字。
+  field('status').classList.toggle('pk-loading-state', !port || busy)
+  field('status').classList.toggle('is-compact', !port || busy)
   const mode = field('mode').value
   document.querySelectorAll('[data-mode]').forEach(item => { item.hidden = item.dataset.mode !== mode })
   actions.forEach(button => { const action = button.dataset.action; button.disabled = !port || busy || (action === 'listen.stop' ? !listening : action === 'listen.start' && listening) })
@@ -49,7 +53,9 @@ async function poll(ticket) {
 }
 async function run(action) {
   if (busy) return
-  busy = true; refresh()
+  busy = true
+  field('status').textContent = '正在处理请求…'
+  refresh()
   try {
     const name = field('name').value.trim(), pattern = name ? `${name}*` : '*'
     if (pattern !== previousPattern) { cursor = '0'; previousPattern = pattern }

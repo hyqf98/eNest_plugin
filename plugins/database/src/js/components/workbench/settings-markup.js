@@ -19,8 +19,8 @@ export function settingsMarkup({ ui }) {
       </section>
       <section class="wb-settings-section" id="settings-layout">
         <header class="wb-prefs-cardhead"><h2>布局与数据</h2></header>
-        <div class="wb-prefs-row"><span>工作台布局</span><button type="button" class="btn" data-reset-layout>恢复默认布局</button></div>
-        <div class="wb-prefs-row"><span>查询历史</span><button type="button" class="btn" data-clear-history>清空历史</button></div>
+        <div class="wb-prefs-row"><span>工作台布局</span><div class="db-layout-actions"><button type="button" class="btn" data-reset-layout>恢复默认布局</button><button type="button" class="btn" data-undo-layout disabled>撤回</button></div></div>
+        <div class="wb-prefs-row"><span data-history-count>查询历史</span><button type="button" class="btn" data-clear-history>清空历史</button></div>
       </section>
       <section class="wb-settings-section" id="settings-drivers">
         <header class="wb-prefs-cardhead"><h2>数据库驱动</h2><button type="button" class="btn" data-driver-market>驱动市场</button></header>
@@ -54,7 +54,7 @@ export function aiSettingsMarkup({ providers, confirmWrites }) {
               <button type="button" class="btn ghost icon" data-ai-remove="${esc(provider.id)}" title="删除" aria-label="删除">${svgIcon('trash')}</button>
             </div>
           </li>`).join('')}
-        </ul>` : '<p class="db-settings-empty">尚未添加模型供应商</p>'}
+        </ul>` : '<p class="pk-empty-state is-compact"><span>尚未添加模型供应商</span></p>'}
       </div>
       <section class="wb-prefs-card">
         <label class="wb-prefs-row db-setting-toggle"><span>助手写入数据前需要确认</span><input type="checkbox" data-ai-confirm-writes ${confirmWrites ? 'checked' : ''}></label>

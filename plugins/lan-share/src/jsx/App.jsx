@@ -320,89 +320,95 @@ export function App() {
 
   return (
     <main className="lan-app">
-      <header className="app-head">
-        <div className="mode-seg" role="tablist" aria-label="发送或接收">
-          <button id="mode-send" type="button" className="mode-btn" role="tab" aria-selected={send}
-            onClick={() => setModeState('send')}>{share ? '发送中' : '发送'}</button>
-          <button id="mode-receive" type="button" className="mode-btn" role="tab" aria-selected={!send}
-            onClick={() => setModeState('receive')}>接收</button>
-        </div>
-        <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-      </header>
-
       <div className="layout" ref={layoutRef}>
-        {/* 主舞台：发送（投放 / 分享中） */}
-        <section className="stage panel" id="send-panel" role="tabpanel" aria-label="发送" hidden={!send}>
-          {/* 待发送：大投放区 */}
-          {!share ? (
-            <div id="idle-view" className={'view' + (picked.length ? ' has-queue' : '')}>
-              <div id="drop-zone" className={'drop-zone' + (armed ? ' armed' : '')} aria-busy={queueBusy} {...onDropZone}>
-                <svg className="dz-glyph" viewBox="0 0 48 48" aria-hidden="true">
-                  <path d="M24 30V10m0 0l-8 8m8-8l8 8" />
-                  <path d="M10 32v4a4 4 0 0 0 4 4h20a4 4 0 0 0 4-4v-4" />
-                </svg>
-                <p className="dz-title">把文件拖到这里</p>
-                <p className="dz-sub">仅限本机局域网 · 6 位取件码</p>
-                <button id="pick-btn" type="button" className={picked.length ? 'btn' : 'btn primary'} disabled={queueBusy}
-                  onClick={() => void pickFiles()}>选择文件</button>
-              </div>
-              <ul id="picked-list" className="picked-list" hidden={picked.length === 0}>
-                {picked.map((item) => (
-                  <li key={item.handleId}>
-                    <span className="f-name" title={item.name}>{item.name}</span>
-                    <span className="f-size">{fmtBytes(item.size)}</span>
-                    <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"
-                      aria-label={`移除 ${item.name}`} title={`移除 ${item.name}`}
-                      disabled={queueBusy} onClick={() => removePicked(item.handleId)}
-                      dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
-                  </li>
-                ))}
-              </ul>
-              <div id="queue-bar" className="queue-bar" hidden={picked.length === 0}>
-                <span id="queue-total" className="queue-total pk-mono">{queueTotal}</span>
-                <div className="duration-row">
-                  <span className="field-label">有效时长</span>
-                  <div className="segmented" id="duration" role="group" aria-label="分享时长">
-                    {DURATIONS.map((min) => (
-                      <button key={min} type="button" data-min={min} aria-pressed={minutes === min} disabled={queueBusy}
-                        onClick={() => setDurationOverride(min)}>{min} 分</button>
-                    ))}
+        <section className="stage panel" aria-label="文件收发">
+          <header className="app-head">
+            <h1>{send ? (share ? '正在分享' : '发送文件') : '接收文件'}</h1>
+            <UI.Button size="sm" aria-controls={send ? 'receive-panel' : 'send-panel'}
+              onClick={() => setModeState(send ? 'receive' : 'send')}>
+              {send ? '接收' : share ? '查看分享' : '发送'}
+            </UI.Button>
+            <UI.Button size="sm" onClick={() => setSettingsOpen(true)}>设置</UI.Button>
+          </header>
+          <section id="send-panel" aria-label="发送" hidden={!send}>
+            {/* 待发送：大投放区 */}
+            {!share ? (
+              <div id="idle-view" className={'view' + (picked.length ? ' has-queue' : '')}>
+                <div id="drop-zone" className={'drop-zone' + (armed ? ' armed' : '')} aria-busy={queueBusy} {...onDropZone}>
+                  <svg className="dz-glyph" viewBox="0 0 200 114" aria-hidden="true">
+                    <path d="M8 101C59 114 78 61 45 64C16 67 49 127 115 70" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 6" strokeLinecap="round" />
+                    <path className="wing" d="M62 34L183 9L139 93L109 62Z" />
+                    <path className="crease" d="M99 56L183 9L113 63L106 85Z" />
+                    <path className="fold" d="M106 85L113 63L127 74Z" />
+                    <path d="M113 63L183 9L139 93Z" />
+                  </svg>
+                  <p className="dz-title">{picked.length ? '继续添加文件' : '把文件拖到这里'}</p>
+                  <p className="dz-sub">同一局域网内，扫码或用 6 位取件码下载</p>
+                  <button id="pick-btn" type="button" className={picked.length ? 'btn' : 'btn primary'} disabled={queueBusy}
+                    onClick={() => void pickFiles()}>{picking && <span className="enest-runner" aria-hidden="true" />}选择文件</button>
+                </div>
+                <ul id="picked-list" className="picked-list" hidden={picked.length === 0}>
+                  {picked.map((item) => (
+                    <li key={item.handleId}>
+                      <span className="f-name" title={item.name}>{item.name}</span>
+                      <span className="f-size">{fmtBytes(item.size)}</span>
+                      <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"
+                        aria-label={`移除 ${item.name}`} title={`移除 ${item.name}`}
+                        disabled={queueBusy} onClick={() => removePicked(item.handleId)}
+                        dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+                    </li>
+                  ))}
+                </ul>
+                <div id="queue-bar" className="queue-bar" hidden={picked.length === 0}>
+                  <span id="queue-total" className="queue-total pk-mono">{queueTotal}</span>
+                  <div className="duration-row">
+                    <span className="field-label">有效时长</span>
+                    <UI.Select ariaLabel="分享时长" value={String(minutes)} disabled={queueBusy}
+                      options={DURATIONS.map(value => ({ value: String(value), label: value + ' 分钟' }))}
+                      onChange={value => setDurationOverride(Number(value))} />
+                    <button id="start-btn" type="button" className="btn primary" disabled={picked.length === 0 || queueBusy}
+                      onClick={() => void startShare()}>{starting ? <><span className="enest-runner" aria-hidden="true" />正在开启…</> : '开始分享'}</button>
                   </div>
-                  <button id="start-btn" type="button" className="btn primary" disabled={picked.length === 0 || queueBusy}
-                    onClick={() => void startShare()}>{starting ? '正在开启…' : '开始分享'}</button>
                 </div>
               </div>
-            </div>
-          ) : (
-            <ShareDetails key={share.shareId} share={share} logs={logs} stopping={stopping}
-              onStop={stopShare} onCopy={value => kitRef.current.copy(value)} />
-          )}
-          <p id="status" role="status" aria-live="polite" className="status-line">{statusText}</p>
-        </section>
+            ) : (
+              <ShareDetails key={share.shareId} share={share} logs={logs} stopping={stopping}
+                onStop={stopShare} onCopy={value => kitRef.current.copy(value)} />
+            )}
+            <p id="status" role="status" aria-live="polite" className="status-line">{statusText}</p>
+          </section>
 
-        {/* 接收面板（本机作为接收端说明 + 接收目录记忆） */}
-        <section className="panel" id="receive-panel" role="tabpanel" aria-label="接收" hidden={send}>
-          <div className="view">
-            <p className="block-title">在本机接收</p>
-            <ol className="steps">
-              <li>请发送方开启分享并出示二维码</li>
-              <li>浏览器打开地址，输入取件码即可下载</li>
-              <li>本插件不做接收端服务，接收经系统浏览器完成</li>
-            </ol>
-            <p className="block-title">接收目录</p>
-            <div className="recv-dir">
-              <span id="recv-dir" className={'recv-dir-value pk-mono' + (recvDir ? '' : ' empty')}
-                title={recvDir || ''}>{recvDir || '未设置（使用浏览器默认下载目录）'}</span>
-              <button id="pick-dir-btn" type="button" className="btn ghost" onClick={pickDir}>选择目录</button>
+          {/* 接收端通过浏览器下载，这里仅记录常用目录。 */}
+          <section id="receive-panel" aria-label="接收" hidden={send}>
+            {share && <div className="active-share" role="status">
+              <span>正在分享 {share.files.length} 个文件</span>
+              <button type="button" className="btn danger" disabled={stopping} onClick={stopShare}>
+                {stopping ? '停止中…' : '停止分享'}
+              </button>
+            </div>}
+            <div className="receive-guide">
+              <span className="receive-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('download', 32) }} />
+              <h2>在浏览器中取件</h2>
+              <ol className="steps">
+                <li>和发送方连接同一局域网，请对方开启分享。</li>
+                <li>扫描二维码，或在浏览器中打开分享地址。</li>
+                <li>按提示输入 6 位取件码，下载文件。</li>
+              </ol>
+              <p className="block-title">接收目录</p>
+              <div className="recv-dir">
+                <span id="recv-dir" className={'recv-dir-value pk-mono' + (recvDir ? '' : ' empty')}
+                  title={recvDir || ''}>{recvDir || '未设置（使用浏览器默认下载目录）'}</span>
+                <button id="pick-dir-btn" type="button" className="btn ghost" onClick={pickDir}>选择目录</button>
+              </div>
+              <p className="hint">这里仅记录常用目录。下载位置由浏览器决定。</p>
             </div>
-            <p className="hint">这里仅记录常用目录。下载位置由浏览器决定。</p>
-          </div>
+          </section>
         </section>
 
         {/* 侧栏：设备名 + 历史 */}
         <aside className="side">
           <div className="panel device-panel">
-            <p className="block-title">本机名称</p>
+            <label className="block-title" htmlFor="device-name">本机名称</label>
             <div className="device-row">
               <input id="device-name" className="device-input" type="text" maxLength={24}
                 placeholder="如：演示工作台" aria-label="设备自定义名称"
@@ -418,7 +424,7 @@ export function App() {
             </div>
             <ul id="history-list" className="history-list">
               {history.length === 0 && (
-                <li className="pk-empty-state"><strong className="pk-empty-title">暂无分享记录</strong></li>
+                <li className="pk-empty-state is-compact"><span>暂无分享记录</span></li>
               )}
               {history.slice(0, 12).map((entry) => (
                 <li key={entry.id}>

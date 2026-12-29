@@ -84,8 +84,6 @@ button:disabled { opacity: .4; cursor: default !important; }
 .wb-file-name input { width: 100%; font: inherit; padding: 2px 4px; border: 1px solid var(--ok); background: var(--ssh-field-bg); border-radius: 3px; }
 .wb-file-size { color: var(--ssh-muted); font: calc(var(--ssh-ui-size) * 0.846154) var(--wb-mono-font, var(--mono)); }
 .wb-file-time { display: none; color: var(--ssh-muted); font-size: calc(var(--ssh-ui-size) * 0.846154); }
-.wb-empty { padding: 36px 20px; text-align: center; color: var(--ssh-muted); line-height: 1.6; font-size: calc(var(--ssh-ui-size) * 0.923077); }
-.wb-empty small { font-size: calc(var(--ssh-ui-size) * 0.846154); }
 .wb-inline-error { color: var(--danger); padding: 12px; font-size: calc(var(--ssh-ui-size) * 0.923077); line-height: 1.7; overflow-wrap: anywhere; }
 .wb-inline-error p { color: var(--text-3); }
 .wb-explorer.drop-active { box-shadow: inset 0 0 0 2px var(--ok); background: var(--ok-soft); }

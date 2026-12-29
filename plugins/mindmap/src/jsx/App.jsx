@@ -16,7 +16,7 @@ import { InspectorPanel } from './InspectorPanel.jsx'
 import { ExportDialog, ImportDialog, MapSwitchDialog, ConfirmDialog } from './Dialogs.jsx'
 import { SearchBar } from './SearchBar.jsx'
 import { NodeEditor } from './NodeEditor.jsx'
-import { MindmapIcon, OutlineIcon, ExportIcon, ImportIcon, SearchIcon } from './icons.jsx'
+import { PanelLeftIcon, ChevronDownIcon, SearchIcon } from './icons.jsx'
 import { buildScene, sceneStats } from '../js/scene.mjs'
 import { DEFAULT_TOPIC_TEXT, findNode, findPath } from '../js/model.mjs'
 import { createStore } from '../js/store.mjs'
@@ -28,9 +28,8 @@ import { resetFontCache } from '../js/measure.mjs'
 import { logInfo, logWarn, logError, errorText } from '@enest/plugin-kit/log'
 
 const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
-const { Button, PromptDialog, SettingsGear } = UI
+const { Button, PromptDialog } = UI
 
-const LAYOUTS = [['mindmap', '导图', MindmapIcon], ['outline', '大纲', OutlineIcon]]
 const PREFS_KEY = 'mindmap.prefs.v1'
 const PREFS_DEFAULTS = { showTips: true, showOutline: true, showInspector: true }
 /* 场景重算的防抖：连续输入时不必每敲一个字都重新布局。 */
@@ -76,7 +75,7 @@ export function App() {
   const [doc, setDoc] = useState(null)
   const [maps, setMaps] = useState([])
   const [selectedId, setSelectedId] = useState(null)
-  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 600px)').matches)
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 800px)').matches)
   const [detailId, setDetailId] = useState(null)
   const [outlineOpen, setOutlineOpen] = useState(false)
   useEffect(() => {
@@ -89,7 +88,7 @@ export function App() {
     return () => document.removeEventListener('keydown', dismissPanel)
   }, [detailId])
   useEffect(() => {
-    const media = matchMedia('(max-width: 600px)')
+    const media = matchMedia('(max-width: 800px)')
     const onResize = () => { setNarrow(media.matches); setDetailId(null) }
     media.addEventListener('change', onResize)
     return () => media.removeEventListener('change', onResize)
@@ -214,6 +213,8 @@ export function App() {
       // 焦点在输入框、对话框或菜单里时，按键归它们自己：不解析、不拦截。
       // 编辑框里的回车 / Esc / Tab 由 NodeEditor 处理，搜索框同理。
       if (isTypingTarget(event.target)) return
+      // 工具上的键盘激活与焦点移动优先于添加、折叠主题的快捷键。
+      if (event.target.closest?.('button') && ['Tab', 'Enter', ' '].includes(event.key)) return
       const action = resolveShortcut(event, {
         hasSelection: Boolean(selectedId) || Boolean(editingId),
         canUndo: store.canUndo(), canRedo: store.canRedo(), editing: Boolean(editingId),
@@ -254,44 +255,52 @@ export function App() {
   const showOutline = prefs.value.showOutline && outlineOpen
 
   if (!ready || !doc || !scene) {
-    return <div className="mm-app mm-app-loading"><div className="pk-empty-state" role="status">{ready ? '' : '正在读取导图…'}</div></div>
+    const failed = ready && !doc
+    return (
+      <div className="mm-app mm-app-loading">
+        <div className={failed ? 'pk-empty-state' : 'pk-loading-state'} role={failed ? 'alert' : 'status'} aria-busy={!failed}>
+          <span>{failed ? '读取导图失败，请重新打开插件。' : '正在读取导图…'}</span>
+        </div>
+      </div>
+    )
   }
 
   return (
-    <div className={`mm-app${showOutline ? '' : ' no-outline'}${showInspector ? '' : ' no-inspector'}`}>
+    <div className="mm-app">
       <header className="mm-topbar">
-        <button type="button" className="mm-map-switch" onClick={() => setDialog('maps')} aria-label="切换导图">
-          <span className="mm-map-switch-name">{doc.name}</span>
-          <span className="mm-map-switch-count">{stats.visible} 项</span>
-        </button>
-        {prefs.value.showOutline && (
-          <Button size="sm" variant="ghost" className="mm-outline-trigger" aria-expanded={showOutline} aria-label="主题目录" title="主题目录" onClick={() => {
-            setOutlineOpen(open => !open)
-            if (narrow) setDetailId(null)
-          }}><OutlineIcon size={15} /><span>目录</span></Button>
-        )}
-        <span className="mm-topbar-spacer" />
-        {!search.open && <Button size="sm" variant="ghost" className="mm-search-trigger" title="查找主题" aria-label="查找主题"
-          onClick={() => setSearch(prev => ({ ...prev, open: true }))}><SearchIcon size={15} /></Button>}
-        <SearchBar
-          open={search.open}
-          query={search.query}
-          total={search.ids.length}
-          index={search.index}
-          onChange={query => runSearch(query)}
-          onClose={() => setSearch({ open: false, query: '', ids: [], index: 0 })}
-          onStep={delta => stepSearch(delta)}
-        />
-        <div className="mm-topbar-group mm-layout-controls">
-          {LAYOUTS.map(([value, label, Icon]) => (
-            <Button key={value} size="sm" variant={doc.layout === value ? 'primary' : 'ghost'} pressed={doc.layout === value} onClick={() => sync(store.setLayout(doc.id, value))} aria-label={`${label}布局`} title={`${label}布局`}><Icon size={14} /> {label}</Button>
-          ))}
+        <div className="mm-topbar-group mm-document-tools">
+          {prefs.value.showOutline && (
+            <Button size="sm" variant="ghost" className="mm-outline-trigger" aria-expanded={showOutline} aria-label="主题目录" title="主题目录" onClick={() => {
+              setOutlineOpen(open => !open)
+              if (narrow) setDetailId(null)
+            }}><PanelLeftIcon size={17} /></Button>
+          )}
+          {!search.open && <>
+            <button type="button" className="mm-map-switch" onClick={() => setDialog('maps')} aria-label="切换导图" title={doc.name}>
+              <span className="mm-map-switch-name">{doc.name}</span>
+              <span className="mm-map-switch-count">{stats.visible} 项</span>
+              <ChevronDownIcon size={13} />
+            </button>
+            <Button size="sm" variant="ghost" className="mm-search-trigger" title="查找主题" aria-label="查找主题"
+              onClick={() => setSearch(prev => ({ ...prev, open: true }))}><SearchIcon size={16} /></Button>
+          </>}
+          <SearchBar
+            open={search.open}
+            query={search.query}
+            total={search.ids.length}
+            index={search.index}
+            onChange={query => {
+              if (narrow) setOutlineOpen(false)
+              runSearch(query)
+            }}
+            onClose={() => setSearch({ open: false, query: '', ids: [], index: 0 })}
+            onStep={stepSearch}
+          />
         </div>
-        <span className="mm-topbar-sep" />
-        <div className="mm-topbar-group">
-          <Button size="sm" variant="ghost" onClick={() => setDialog('export')} aria-label="导出" title="导出"><ExportIcon size={15} /></Button>
-          <Button size="sm" variant="ghost" onClick={() => setDialog('import')} aria-label="导入" title="导入"><ImportIcon size={15} /></Button>
-          <SettingsGear onClick={() => setSettingsOpen(true)} />
+        <div className="mm-topbar-group mm-file-tools">
+          <Button size="sm" variant="ghost" onClick={() => setDialog('export')}>导出</Button>
+          <Button size="sm" variant="ghost" onClick={() => setDialog('import')}>导入</Button>
+          <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)}>设置</Button>
         </div>
       </header>
       <div className="mm-body">
@@ -299,9 +308,15 @@ export function App() {
           setSelectedId(id)
           setFocus({ id, nonce: Date.now(), center: true })
           if (narrow) setOutlineOpen(false)
-        }} onToggleFold={toggleFold} onEdit={setEditingId} />}
+        }} onToggleFold={toggleFold} onEdit={id => {
+          setSelectedId(id)
+          setEditingId(id)
+          setFocus({ id, nonce: Date.now(), center: true })
+          if (narrow) setOutlineOpen(false)
+        }} />}
         <MindMapCanvas
           scene={scene}
+          onLayoutChange={value => sync(store.setLayout(doc.id, value))}
           theme={theme}
           selectedId={selectedId}
           editingId={editingId}
@@ -340,6 +355,7 @@ export function App() {
         <span>{stats.total} 个主题</span>
         <span>最深 {stats.maxDepth} 层</span>
         <span className="mm-statusbar-spacer" />
+        {selectedNode && <button type="button" className="mm-locate" onClick={() => addChild(selectedId)}>子主题</button>}
         {selectedNode && <button type="button" className="mm-locate" onClick={() => setFocus({ id: selectedId, nonce: Date.now(), center: true })}>定位选中主题</button>}
         {selectedNode && prefs.value.showInspector && (
           <button type="button" className="mm-locate" aria-pressed={showInspector} onClick={() => {

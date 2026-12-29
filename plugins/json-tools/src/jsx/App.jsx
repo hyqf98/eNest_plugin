@@ -19,12 +19,16 @@ import {
   HIGHLIGHT_LINE_LIMIT,
 } from '../js/core.mjs'
 import { queryJson, jsonStats, toTypeScript } from '../js/extra.mjs'
-import { pkIcon } from '@enest/plugin-kit/icons'
-import { Button, Input, MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { Button, Input, MoreMenu, Select } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 
 const api = window.enest || window.zapi
 const esc = PluginKit.escape
+
+// 树、查询和差异共用字符串输出，动态错误消息也必须按文本转义。
+function emptyResult(message) {
+  return '<p class="pk-empty-state is-compact"><span>' + esc(message) + '</span></p>'
+}
 
 const INDENT_UNIT = (value) => (value === 'tab' ? '\t' : Number(value) || 2)
 const JSON_OUTPUT_MODES = ['format', 'sort', 'check', 'minify']
@@ -83,7 +87,7 @@ export function App() {
   /* 命令式管线 ref 镜像（latest-ref 桥接，等价原闭包变量） */
   const parsedRef = useRef(null)
   const resultRef = useRef('')
-  const differencesRef = useRef([])
+  const [differences, setDifferences] = useState([])
   const foldStateRef = useRef(new Map()) // startLine -> true
   const codeFoldsByStartRef = useRef(new Map()) // startLine -> folds[]
   const viewRef = useRef('text')
@@ -237,6 +241,10 @@ export function App() {
     setFoldHint(collapsedCount ? `已折叠 ${collapsedCount} 处` : built.foldsCount ? `${built.foldsCount} 处可折叠` : '')
   }, [buildCodeRows])
 
+  useEffect(() => {
+    if (resultRef.current) renderCode()
+  }, [renderCode])
+
   /* 折叠态变化 → 重排行 HTML（等价原 applyFoldState，数据驱动重渲染） */
   const applyFoldState = useCallback(() => {
     const foldState = foldStateRef.current
@@ -265,6 +273,18 @@ export function App() {
         .join(''),
     )
   }, [])
+
+  function foldToDepth(depth) {
+    const state = foldStateRef.current
+    state.clear()
+    if (depth) {
+      for (const folds of codeFoldsByStartRef.current.values()) {
+        for (const fold of folds) if (fold.depth >= depth) state.set(fold.start, true)
+      }
+    }
+    applyFoldState()
+    setFoldHint(state.size ? '已折叠 ' + state.size + ' 处' : '全部展开')
+  }
 
   const onCodeRenderClick = useCallback(
     (e) => {
@@ -369,7 +389,7 @@ export function App() {
           html += `<button class="search-row" data-full="${esc(full)}"><small>${esc(item.path || '/')}</small><span>${preview}</span></button>`
         }
         if (matches.length > 500) html += `<p class="query-empty">仅展示前 500 项，请缩小搜索范围。</p>`
-        setTreeSearchHtml(html)
+        setTreeSearchHtml(html || emptyResult('没有匹配的节点'))
         setTreeRootHtml('')
         treeDirtyRef.current = matches.length > 0
       } else {
@@ -415,7 +435,7 @@ export function App() {
   const runQuery = useCallback(() => {
     const query = queryText.trim()
     if (!query) {
-      setQueryHtml('<p class="query-empty">输入路径，例如 .users[*].name</p>')
+      setQueryHtml(emptyResult('输入路径，例如 .users[*].name'))
       queryDirtyRef.current = false
       return
     }
@@ -424,7 +444,7 @@ export function App() {
       const parsed = parsedRef.current || getParsed(source)
       const matches = queryJson(parsed.root, query)
       if (!matches.length) {
-        setQueryHtml('<p class="query-empty">没有匹配的节点</p>')
+        setQueryHtml(emptyResult('没有匹配的节点'))
         queryDirtyRef.current = false
         return
       }
@@ -438,7 +458,7 @@ export function App() {
       setQueryHtml(html)
       queryDirtyRef.current = true
     } catch (e) {
-      setQueryHtml(`<p class="query-empty">${esc(e.message)}</p>`)
+      setQueryHtml(emptyResult(e.message))
       queryDirtyRef.current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -480,7 +500,7 @@ export function App() {
       setStatsKeysHtml(
         stats.topKeys.length
           ? stats.topKeys.map(([key, count]) => `<li><span class="k">${esc(key)}</span><span class="v">× ${count}</span></li>`).join('')
-          : '<li class="stat-empty">暂无对象键</li>',
+          : '<li class="pk-empty-state is-compact"><span>暂无对象键</span></li>',
       )
       setStatsTypesHtml(
         TYPE_LABELS.filter(([kind]) => stats.counts[kind])
@@ -495,14 +515,20 @@ export function App() {
   }, [getParsed, showError])
 
   /* —— 差异（等价原 compare） —— */
+  const resetComparison = useCallback(() => {
+    setDifferences([])
+    setDiffHtml('')
+    diffDirtyRef.current = false
+  }, [])
+
   const compare = useCallback(() => {
     setErrorText('')
     try {
       const source = inputRef.current?.value ?? input
       const differences = diffJson(getParsed(source).root, parseJson(compareText).root)
-      differencesRef.current = differences
+      setDifferences(differences)
       let html = ''
-      if (!differences.length) html = '<p class="diff-empty">两份 JSON 相同（忽略对象键顺序）</p>'
+      if (!differences.length) html = emptyResult('两份 JSON 相同（忽略对象键顺序）')
       for (const item of differences.slice(0, 1000)) {
         html += `<article class="diff-row"><strong>${esc(item.type + ' · ' + item.path)}</strong><pre>${esc('− ' + item.before)}</pre><pre class="after">${esc('+ ' + item.after)}</pre></article>`
       }
@@ -511,13 +537,11 @@ export function App() {
       setDiffHtml(html)
       diffDirtyRef.current = differences.length > 0
     } catch (e) {
-      differencesRef.current = []
-      setDiffHtml('')
-      diffDirtyRef.current = false
+      resetComparison()
       setErrorText('比较失败：' + e.message)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compareText, getParsed])
+  }, [compareText, getParsed, resetComparison])
 
   /* —— 全部失效（等价原 invalidate()） —— */
   const invalidate = useCallback(() => {
@@ -542,13 +566,12 @@ export function App() {
     setStatsKeysHtml('')
     setStatsTypesHtml('')
     statsDirtyRef.current = false
-    setDiffHtml('')
-    diffDirtyRef.current = false
+    resetComparison()
     setStatsLine('保留数字原始精度')
     setResultSize('离线处理 · 最大 8 MB')
     inputStats(inputRef.current?.value ?? '')
     updateEmptyState()
-  }, [inputStats, updateEmptyState])
+  }, [inputStats, updateEmptyState, resetComparison])
 
   /* —— 模式执行（等价原 transform(action)） —— */
   const transform = useCallback(
@@ -642,12 +665,11 @@ export function App() {
 
   /* —— 通用清理（等价原 clear()） —— */
   const clearAll = useCallback(() => {
+    clearTimeout(debounceRef.current)
+    kitRef.current?.setQuery('')
     setInput('')
     setCompareText('')
-    setDiffHtml('')
-    diffDirtyRef.current = false
     setQueryText('')
-    differencesRef.current = []
     invalidateRef.current()
     setEditor('source')
     requestAnimationFrame(() => inputRef.current?.focus())
@@ -798,22 +820,24 @@ export function App() {
           <button id="show-result" aria-pressed={editor === 'result'} onClick={() => setEditor('result')}>结果</button>
         </div>
         <div className="toolbar pk-float-tools" role="group" aria-label="JSON 操作">
-          <div className="segmented" id="mode-switch" role="group" aria-label="处理模式">
+          <div className="json-actions" role="group" aria-label="处理原文">
             {[
               ['format', '格式化'],
               ['minify', '压缩'],
               ['check', '校验'],
             ].map(([action, label]) => (
-              <button key={action} data-action={action} className={mode === action ? 'active' : ''} aria-pressed={mode === action}
-                onClick={() => transform(action)}>{label}</button>
+              <Button key={action} variant={action === 'format' ? 'primary' : 'ghost'} size="sm"
+                data-action={action} onClick={() => transform(action)}>
+                {label}
+              </Button>
             ))}
           </div>
-          <MoreMenu ariaLabel="更多 JSON 操作" buttonClassName="pk-btn-sm" items={[
+          <MoreMenu label="更多" ariaLabel="更多 JSON 操作" buttonClassName="pk-btn-sm" items={[
             ...[['sort', '键排序'], ['escape', '转义'], ['unescape', '反转义']].map(([action, label]) => ({
               key: action, label, hint: mode === action ? '当前' : undefined, onSelect: () => transform(action),
             })),
           ]} />
-          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+          <Button size="sm" variant="ghost" className="json-settings" onClick={() => setSettingsOpen(true)}>设置</Button>
         </div>
       </header>
       <div id="error" role="alert">{errorText}</div>
@@ -830,10 +854,8 @@ export function App() {
               </select>
             </label>
             <div className="pane-actions" role="group" aria-label="输入操作">
-              <button id="paste" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="粘贴" title="粘贴"
-                onClick={() => void paste()} dangerouslySetInnerHTML={{ __html: pkIcon('clipboard', 14) }} />
-              <button id="clear" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="清空" title="清空" data-tone="danger"
-                onClick={clearAll} dangerouslySetInnerHTML={{ __html: pkIcon('trash', 14) }} />
+              <Button id="paste" variant="ghost" size="sm" onClick={() => void paste()}>粘贴</Button>
+              <Button id="clear" variant="ghost" size="sm" disabled={!input && !compareText && !queryText} onClick={clearAll}>清空</Button>
             </div>
           </div>
           <textarea
@@ -851,54 +873,31 @@ export function App() {
         </div>
         <div className="result-pane">
           <div className="pane-head">
-            <nav className="segmented" id="view-switch" aria-label="结果视图">
-              {[
-                ['text', '文本'],
-                ['tree', '树'],
-                ['query', '查询'],
-                ['ts', 'TS'],
-                ['stats', '统计'],
-                ['diff', '差异'],
-              ].map(([name, label]) => (
-                <button key={name} data-view={name} className={view === name ? 'active' : ''} aria-pressed={view === name}
-                  onClick={() => switchView(name)}>{label}</button>
-              ))}
-            </nav>
-            <div className="pane-actions" role="group" aria-label="文本结果操作">
-              <button type="button" className="pk-iconbtn pk-iconbtn--sm" title="用结果替换原文" aria-label="回填原文"
-                disabled={!output} onClick={refill} dangerouslySetInnerHTML={{ __html: pkIcon('back', 14) }} />
-              <button id="copy" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制" title="复制文本结果"
-                onClick={() => (resultRef.current ? copy(resultRef.current) : kitRef.current.toast('先生成结果', 'info'))}
-                dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
-              <MoreMenu
-                ariaLabel="结果操作" buttonClassName="pk-btn-sm"
+            <Select className="result-view" value={view} ariaLabel="结果视图" onChange={switchView}
+              options={[
+                { value: 'text', label: '文本结果' },
+                { value: 'tree', label: '树形结构' },
+                { value: 'query', label: '查询' },
+                { value: 'ts', label: 'TypeScript' },
+                { value: 'stats', label: '统计' },
+                { value: 'diff', label: '差异对比' },
+              ]} />
+            {view === 'text' && <div className="pane-actions" role="group" aria-label="文本结果操作">
+              {codeToolsVisible && <MoreMenu label="层级" ariaLabel={'展开层级 ' + foldHint} buttonClassName="pk-btn-sm" items={[
+                { key: 'all', label: '全部展开', onSelect: () => foldToDepth(0) },
+                ...[1, 2, 3].map(depth => ({ key: String(depth), label: '保留前 ' + depth + ' 层', onSelect: () => foldToDepth(depth) })),
+              ]} />}
+              <Button variant="ghost" size="sm" disabled={!output} onClick={refill}>回填原文</Button>
+              <Button id="copy" variant="ghost" size="sm" disabled={!output} onClick={() => copy(output)}>复制</Button>
+              <MoreMenu label="更多" ariaLabel="结果操作" buttonClassName="pk-btn-sm"
                 items={[
-                  { key: 'save', label: '导出', onSelect: () => resultRef.current && saveText('formatted.json', resultRef.current) },
+                  { key: 'highlight', as: 'check', checked: hlOn, label: '语法高亮', onCheckedChange: setHlOn },
+                  { key: 'save', label: '导出', disabled: !output, onSelect: () => output && saveText('formatted.json', output) },
                 ]}
               />
-            </div>
+            </div>}
           </div>
           <div className="view text-view" data-content="text" hidden={view !== 'text'}>
-            <div className="code-tools" id="code-tools" role="group" aria-label="高亮与折叠" hidden={!codeToolsVisible}>
-              <Button id="hl-toggle" variant="ghost" size="sm" pressed={hlOn}
-                onClick={() => setHlOn((v) => !v)}>高亮</Button>
-              <Button id="fold-none" variant="ghost" size="sm" onClick={() => {
-                foldStateRef.current.clear()
-                applyFoldState()
-                setFoldHint('全展开')
-              }}>全部展开</Button>
-              {[1, 2, 3].map((depth) => (
-                <Button key={depth} data-fold-depth={depth} variant="ghost" size="sm" title={`保留前 ${depth} 层`} onClick={() => {
-                  const foldState = foldStateRef.current
-                  foldState.clear()
-                  for (const [, folds] of codeFoldsByStartRef.current)
-                    for (const f of folds) if (f.depth >= depth) foldState.set(f.start, true)
-                  applyFoldState()
-                  setFoldHint(`已折叠 ${foldState.size} 处`)
-                }}>{depth} 层</Button>
-              ))}
-              <span id="fold-hint" className="count-hint">{foldHint}</span>
-            </div>
             <div
               id="code-render"
               className="code-render mono"
@@ -928,13 +927,11 @@ export function App() {
                 value={searchText}
                 onChange={(e) => onSearchInput(e.target.value)}
               /><span id="search-count" className="count-hint">{searchCount}</span>
-              <button id="tree-expand" type="button" className="pk-iconbtn" onClick={expandAllTree} aria-label="全部展开" title="全部展开"
-                dangerouslySetInnerHTML={{ __html: pkIcon('expand') }} />
-              <button id="tree-collapse" type="button" className="pk-iconbtn" onClick={collapseTree} aria-label="全部收起" title="全部收起"
-                dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
+              <Button id="tree-expand" size="sm" variant="ghost" onClick={expandAllTree}>全部展开</Button>
+              <Button id="tree-collapse" size="sm" variant="ghost" onClick={collapseTree}>全部收起</Button>
             </div>
             <div id="tree" className="tree-body" ref={treeBodyRef} onClick={onTreeClick}
-              dangerouslySetInnerHTML={{ __html: treeRootHtml || treeSearchHtml }}
+              dangerouslySetInnerHTML={{ __html: treeRootHtml || treeSearchHtml || emptyResult('输入 JSON 后查看节点') }}
             ></div>
           </div>
           <div className="view query-view" data-content="query" hidden={view !== 'query'}>
@@ -958,7 +955,7 @@ export function App() {
             </div>
             <p className="view-hint">点路径写法：<code>.a.b</code> 子键 · <code>[*]</code> 全部元素 · <code>[0]</code> / <code>[-1]</code> 索引 · <code>..name</code> 任意层级</p>
             <div id="query-results" className="query-body" onClick={onQueryResultsClick}
-              dangerouslySetInnerHTML={{ __html: queryHtml }}
+              dangerouslySetInnerHTML={{ __html: queryHtml || emptyResult('输入 JSON 后按路径查询') }}
             ></div>
           </div>
           <div className="view ts-view" data-content="ts" hidden={view !== 'ts'}>
@@ -966,18 +963,16 @@ export function App() {
               <label className="ts-root" htmlFor="ts-root-name">根类型名
                 <Input id="ts-root-name" value={tsRootName} spellCheck="false" onChange={(e) => onTsRootInput(e.target.value)} />
               </label>
-              <button id="ts-copy" type="button" className="pk-iconbtn" aria-label="复制类型" title="复制类型" onClick={() => {
-                if (tsText) copy(tsText)
-                else kitRef.current.toast('先在输入中提供 JSON', 'info')
-              }}
-                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+              <Button id="ts-copy" size="sm" variant="ghost" disabled={!tsText} onClick={() => copy(tsText)}>复制类型</Button>
             </div>
-            <pre id="ts-output" className="code-block" tabIndex={0} aria-label="TypeScript 类型">{tsText}</pre>
+            <pre id="ts-output" className="code-block" hidden={!tsText} tabIndex={0} aria-label="TypeScript 类型">{tsText}</pre>
+            {!tsText && <div className="pk-empty-state"><span>输入 JSON 后生成类型</span></div>}
           </div>
           <div className="view stats-view" data-content="stats" hidden={view !== 'stats'}>
-            <div id="stats-cards" className="stat-cards"
+            {!statsCardsHtml && <div className="pk-empty-state"><span>输入 JSON 后查看统计</span></div>}
+            <div id="stats-cards" className="stat-cards" hidden={!statsCardsHtml}
               dangerouslySetInnerHTML={{ __html: statsCardsHtml }}></div>
-            <div className="stats-cols">
+            <div className="stats-cols" hidden={!statsCardsHtml}>
               <section className="stat-col">
                 <h3>键出现次数 Top 8</h3>
                 <ol id="stats-keys" className="stat-list" dangerouslySetInnerHTML={{ __html: statsKeysHtml }}></ol>
@@ -995,15 +990,19 @@ export function App() {
               aria-label="比较 JSON"
               placeholder="粘贴另一份 JSON，与原文比较"
               value={compareText}
-              onChange={(e) => setCompareText(e.target.value)}
+              onChange={(e) => {
+                setCompareText(e.target.value)
+                resetComparison()
+              }}
             ></textarea>
             <div className="diff-actions">
               <Button id="compare-run" variant="primary" onClick={compare}>比较</Button>
-              <button id="diff-copy" type="button" className="pk-iconbtn" aria-label="复制差异" title="复制差异" onClick={() => copy(JSON.stringify(differencesRef.current, null, 2))}
-                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+              <Button id="diff-copy" disabled={!differences.length} onClick={() => copy(JSON.stringify(differences, null, 2))}>
+                {differences.length ? '复制全部 ' + differences.length + ' 项' : '复制差异'}
+              </Button>
               <span className="view-hint-inline">按路径比较，保留数字原始写法</span>
             </div>
-            <div id="diff-results" dangerouslySetInnerHTML={{ __html: diffHtml }}></div>
+            <div id="diff-results" dangerouslySetInnerHTML={{ __html: diffHtml || emptyResult('点击比较后显示差异') }}></div>
           </div>
           <div className="result-empty pk-empty-state" id="result-empty" hidden={!emptyVisible || view !== 'text'}>
             <p className="pk-empty-title">暂无结果</p>

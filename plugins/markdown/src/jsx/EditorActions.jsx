@@ -52,8 +52,13 @@ function ActionGroup({ icon, label, children }) {
 }
 
 export function EditorActions({ viewRef, newDoc, openWithPicker, doSave, saveAs, exportRef, liveMode, typewriter, toggleTypewriter, focusMode, toggleFocus, sidebarOpen, toggleSidebar, themeList, activeTheme, onTheme, openSettings }) {
-  const restoreEditor = useRef(false)
-  const edit = action => () => { restoreEditor.current = true; action() }
+  // 菜单收起时保留新打开的侧栏焦点，正文操作则恢复编辑选区。
+  const focusTarget = useRef(null)
+  const edit = action => () => { focusTarget.current = 'editor'; action() }
+  const changeSidebar = () => {
+    focusTarget.current = sidebarOpen ? 'editor' : 'sidebar'
+    toggleSidebar()
+  }
   const source = () => {
     if (!viewRef.current) return
     toggleLive(viewRef.current)
@@ -61,17 +66,16 @@ export function EditorActions({ viewRef, newDoc, openWithPicker, doSave, saveAs,
   }
   return (
     <>
-      <button type="button" className="pk-iconbtn" aria-label="源码模式" aria-pressed={!liveMode}
+      <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost" aria-label="源码模式" aria-pressed={!liveMode}
         title={`${liveMode ? '切换到源码' : '返回所见即所得'}（${MOD}/）`} onClick={source}
-        dangerouslySetInnerHTML={{ __html: pkIcon('code') }} />
+      >源码</button>
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger className="pk-iconbtn md-more-btn" aria-label="更多操作" title="更多操作"
-          dangerouslySetInnerHTML={{ __html: pkIcon('more') }} />
+        <DropdownMenuTrigger className="pk-btn pk-btn-sm pk-btn-ghost md-more-btn" aria-label="更多操作">更多</DropdownMenuTrigger>
         <DropdownMenuContent className="md-more-menu md-action-menu" aria-label="更多操作" side="top" onCloseAutoFocus={event => {
-          if (!restoreEditor.current) return
-          restoreEditor.current = false
+          if (!focusTarget.current) return
           event.preventDefault()
-          viewRef.current?.focus()
+          if (focusTarget.current === 'editor') viewRef.current?.focus()
+          focusTarget.current = null
         }}>
           <DropdownMenuItem onSelect={edit(newDoc)}><ActionIcon name="plus" />新建<kbd>{MOD}N</kbd></DropdownMenuItem>
           <DropdownMenuItem onSelect={openWithPicker}><ActionIcon name="folderOpen" />打开…<kbd>{MOD}O</kbd></DropdownMenuItem>
@@ -84,7 +88,7 @@ export function EditorActions({ viewRef, newDoc, openWithPicker, doSave, saveAs,
           </ActionGroup>
           <DropdownMenuSeparator />
           <ActionGroup icon="eye" label="视图">
-            <DropdownMenuCheckboxItem checked={sidebarOpen} onSelect={edit(toggleSidebar)}>侧栏<kbd>{MOD}\</kbd></DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={sidebarOpen} onSelect={changeSidebar}>侧栏<kbd>{MOD}\</kbd></DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem checked={!liveMode} onSelect={edit(source)}>源码模式<kbd>{MOD}/</kbd></DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem checked={typewriter} onSelect={edit(toggleTypewriter)}>打字机模式<kbd>F8</kbd></DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem checked={focusMode} onSelect={edit(toggleFocus)}>专注模式<kbd>F9</kbd></DropdownMenuCheckboxItem>

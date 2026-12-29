@@ -29,17 +29,26 @@ export function FestivalPopup({ festival, anchor, onClose, onOpenExternal }) {
   const [pos, setPos] = useState(null)
   useEffect(() => {
     if (!anchor || !ref.current) return
-    const a = anchor.getBoundingClientRect()
-    const card = ref.current.getBoundingClientRect()
-    // 优先在锚点下方右对齐；放不下则上方；仍溢出则钳回视口
-    let top = a.bottom + 6
-    if (top + card.height > innerHeight - 8) top = a.top - card.height - 6
-    const left = Math.max(8, Math.min(a.right - card.width, innerWidth - card.width - 8))
-    top = Math.max(8, Math.min(top, innerHeight - card.height - 8))
-    setPos({ top, left })
+    const position = () => {
+      const a = anchor.getBoundingClientRect()
+      const card = ref.current.getBoundingClientRect()
+      // 优先在锚点下方右对齐；放不下则上方；仍溢出则钳回视口
+      let top = a.bottom + 6
+      if (top + card.height > innerHeight - 8) top = a.top - card.height - 6
+      const left = Math.max(8, Math.min(a.right - card.width, innerWidth - card.width - 8))
+      top = Math.max(8, Math.min(top, innerHeight - card.height - 8))
+      setPos({ top, left })
+    }
+    position()
+    window.addEventListener('resize', position)
+    document.addEventListener('scroll', position, true)
+    return () => {
+      window.removeEventListener('resize', position)
+      document.removeEventListener('scroll', position, true)
+    }
   }, [anchor])
   useEffect(() => {
-    const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } }
+    const onKey = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose() } }
     const onDown = event => { if (ref.current && !ref.current.contains(event.target) && !anchor?.contains(event.target)) onClose() }
     document.addEventListener('keydown', onKey, true)
     document.addEventListener('pointerdown', onDown, true)
@@ -76,7 +85,7 @@ export function CountdownPanel({ anchor, onClose, visibleTypes, rangeDays = 400,
   const shown = visibleGroups.reduce((n, g) => n + g.rows.length, 0)
 
   return (
-    <AnchorPopup anchor={anchor} onClose={onClose} className="cd" align="right">
+    <AnchorPopup anchor={anchor} onClose={onClose} className="cd" align="right" childOpen={!!popup}>
       <div className="cd-head">
         <span className="al-sub">节日倒数</span>
         <span className="cd-count">未来 {rangeDays} 天 · {total} 个</span>
@@ -102,7 +111,7 @@ export function CountdownPanel({ anchor, onClose, visibleTypes, rangeDays = 400,
             ))}
           </section>
         ))}
-        {total === 0 && <div className="pk-empty-state">这段时间没有符合条件的节日</div>}
+        {total === 0 && <div className="pk-empty-state is-compact"><span>这段时间没有符合条件的节日</span></div>}
       </div>
       {total > INITIAL_ROWS && (
         <button type="button" className="cd-more" onClick={() => setExpanded(value => !value)}>

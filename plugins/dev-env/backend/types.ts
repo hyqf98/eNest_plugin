@@ -7,6 +7,7 @@ export interface EnvInstance {
   family: string
   label: string
   version?: string
+  arch?: string
   binPath?: string
   rootPath?: string
   note?: string
@@ -108,7 +109,7 @@ export interface PackageManagerAdapter {
   label: string
   available(): Promise<boolean>
   prefix?(): Promise<string>
-  listInstalled(): Promise<PmItem[]>
+  listInstalled(options?: { deferOutdated: boolean; onWarning: (message: string) => void }): Promise<PmItem[]>
   search(query: string): Promise<PmItem[]>
   install(name: string, opts?: InstallOptions): Promise<CleanResult>
   uninstall(name: string, opts?: InstallOptions): Promise<CleanResult>

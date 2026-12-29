@@ -138,7 +138,7 @@ export function renderTaskPage(wb, tab, page) {
 }
 
 export function renderExpiredTask(host, title, message, onClose) {
-  host.innerHTML = `<div class="db-task-page"><div class="db-task-empty"><strong>${escapeHtml(title)}任务已结束</strong><p>${escapeHtml(message)}</p><button type="button" class="btn" data-close-expired>关闭标签</button></div></div>`
+  host.innerHTML = `<div class="db-task-page"><div class="db-task-empty pk-empty-state"><strong>${escapeHtml(title)}任务已结束</strong><p>${escapeHtml(message)}</p><button type="button" class="btn" data-close-expired>关闭标签</button></div></div>`
   host.querySelector('[data-close-expired]').onclick = () => void onClose()
 }
 

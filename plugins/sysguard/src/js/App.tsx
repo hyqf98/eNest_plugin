@@ -1,5 +1,5 @@
 /**
- * 任务管理器主界面：顶栏（页签 + 搜索 + 视图切换）、主体（各页签）、底部状态栏。
+ * 任务管理器主界面：左侧设备曲线与功能导航，主区按当前视图提供搜索和刷新控制。
  * 整机指标供状态栏和历史页使用，切到其他页时停掉进程列表扫描。
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
@@ -9,7 +9,6 @@ import { useSamples } from './useSamples'
 import { useThemeMode } from './useThemeMode'
 import { Vitals, type Device } from './Vitals'
 import { ChartMotion } from './LiveChart'
-import { MotionControls } from './MotionControls'
 import { currentDisplay, inactive, motionReduced, subscribeDisplay } from './display'
 import { ProcessTable } from './ProcessTable'
 import { Specs } from './Specs'
@@ -21,26 +20,41 @@ import { HistoryPage } from './pages/HistoryPage'
 import { FileLocksPage } from './pages/FileLocksPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { AboutPage } from './pages/AboutPage'
-import { CpuIcon, FolderIcon, GridIcon, HistoryIcon, InfoIcon, ListIcon, NetworkIcon, PauseIcon, PlayIcon, PowerIcon, PulseIcon, RefreshIcon, SearchIcon, SettingsIcon, TreeIcon } from './icons'
+import { CpuIcon, FolderIcon, GridIcon, HistoryIcon, InfoIcon, ListIcon, NetworkIcon, PowerIcon, PulseIcon, SearchIcon, SettingsIcon, TreeIcon } from './icons'
 import type { SortDir, SortKey } from './processGroups'
 import type { HardwareInfo } from '../shared/contracts'
 
-const TABS = [
+const MONITOR = [
   { key: 'processes', icon: ListIcon, label: '进程' },
   { key: 'performance', icon: PulseIcon, label: '性能' },
+] as const
+
+const MANAGEMENT = [
   { key: 'services', icon: CpuIcon, label: '服务' },
   { key: 'startup', icon: PowerIcon, label: '启动' },
   { key: 'connections', icon: NetworkIcon, label: '连接' },
-  { key: 'history', icon: HistoryIcon, label: '历史' },
   { key: 'files', icon: FolderIcon, label: '文件占用' },
+  { key: 'history', icon: HistoryIcon, label: '历史' },
+] as const
+
+const PREFERENCES = [
   { key: 'settings', icon: SettingsIcon, label: '设置' },
   { key: 'about', icon: InfoIcon, label: '关于' },
 ] as const
 
-type TabKey = (typeof TABS)[number]['key']
+type Page = (typeof MONITOR | typeof MANAGEMENT | typeof PREFERENCES)[number]
+type TabKey = Page['key']
+
+// 左栏放得下设备读数和曲线时复用同一组图表，窄窗改在实时视图上方显示。
+const dashboardQuery = window.matchMedia('(min-width: 920px) and (min-height: 650px)')
+function watchDashboard(update: () => void) {
+  dashboardQuery.addEventListener('change', update)
+  return () => dashboardQuery.removeEventListener('change', update)
+}
 
 export function App({ initialTab = 'processes', performanceRequest = 0 }: { initialTab?: TabKey; performanceRequest?: number } = {}) {
   const [tab, setTab] = useState<TabKey>(initialTab)
+  const dashboard = useSyncExternalStore(watchDashboard, () => dashboardQuery.matches)
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('cpu')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -119,28 +133,31 @@ export function App({ initialTab = 'processes', performanceRequest = 0 }: { init
 
   const status = useMemo(() => buildStatus(samples.fast), [samples.fast])
   const motion = display.animate && !reduced && !hidden && !paused
+  // 进程列表与设备读数分开到达。首帧之前只在正文提示一次，空列表也算已收到数据。
+  const awaitingSample = tab === 'processes' ? !samples.processesAt : tab === 'performance' && !samples.fast
+  const vitals = samples.fast && <Vitals fast={samples.fast} curve={samples.curve} dark={dark} onSelect={openDevice}
+    active={tab === 'performance' ? device : undefined} />
+  const pageButton = (item: Page) => (
+    <button key={item.key} type="button" className={tab === item.key ? 'tm-tab active' : 'tm-tab'}
+      title={item.label} aria-label={item.label} aria-current={tab === item.key ? 'page' : undefined}
+      onClick={() => setTab(item.key)}>
+      <item.icon size={17} /><span>{item.label}</span>
+    </button>
+  )
 
   return (
-    <div className="tm" data-motion={motion ? 'on' : 'off'}
+    <div className="tm" data-dashboard={dashboard} data-motion={motion ? 'on' : 'off'}
       style={{
         '--tm-easing': display.fps ? 'steps(' + Math.max(2, Math.round(display.fps * .2)) + ', end)' : 'ease-out',
         '--tm-wave-easing': display.fps ? 'steps(' + Math.round(display.fps * 3.4) + ', end)' : 'linear',
       } as React.CSSProperties}>
+      <nav className="tm-tabs" aria-label="系统监控">
+        <div className="tm-nav-group" role="group" aria-label="实时监控">{MONITOR.map(pageButton)}</div>
+        {dashboard && <ChartMotion.Provider value={motion ? display : null}>{vitals}</ChartMotion.Provider>}
+        <div className="tm-nav-group" role="group" aria-label="系统管理">{MANAGEMENT.map(pageButton)}</div>
+        <div className="tm-nav-group tm-preferences">{PREFERENCES.map(pageButton)}</div>
+      </nav>
       <header className="tm-top">
-        <nav className="tm-tabs" role="tablist" aria-label="视图">
-          {TABS.map(item => (
-            <button
-              key={item.key}
-              type="button"
-              role="tab"
-              className={`tm-tab${tab === item.key ? ' active' : ''}`}
-              aria-selected={tab === item.key}
-              onClick={() => setTab(item.key)}
-            >
-              <item.icon size={16} />{item.label}
-            </button>
-          ))}
-        </nav>
         {searchable && <label className="tm-search">
           <span className="tm-search-icon"><SearchIcon size={15} /></span>
           <input
@@ -150,7 +167,6 @@ export function App({ initialTab = 'processes', performanceRequest = 0 }: { init
             onChange={event => setSearch(event.target.value)}
           />
         </label>}
-        {tab === 'performance' && <MotionControls />}
         {live && <div className="tm-tools">
           {tab === 'processes' ? (
             <>
@@ -168,11 +184,11 @@ export function App({ initialTab = 'processes', performanceRequest = 0 }: { init
               </button>
             </>
           ) : null}
-          <button type="button" className={`tm-icon-btn${paused ? ' active' : ''}`} title={paused ? '继续刷新' : '暂停刷新'} onClick={togglePause}>
-            {paused ? <PlayIcon size={16} /> : <PauseIcon size={16} />}
+          <button type="button" className="tm-icon-btn tm-sample-action" onClick={togglePause}>
+            {paused ? '恢复采样' : '暂停采样'}
           </button>
-          <button type="button" className="tm-icon-btn" disabled={paused} title="刷新" onClick={() => void call(backendMethods.sampleOnce).catch(() => undefined)}>
-            <RefreshIcon size={16} />
+          <button type="button" className="tm-icon-btn tm-sample-action" disabled={paused} onClick={() => void call(backendMethods.sampleOnce).catch(error => setNotice(error.message || '刷新失败'))}>
+            刷新
           </button>
         </div>}
       </header>
@@ -180,9 +196,13 @@ export function App({ initialTab = 'processes', performanceRequest = 0 }: { init
       <ChartMotion.Provider value={motion ? display : null}>
         <main className="tm-body" data-tab={tab}>
           {(samples.error || notice) && <p className="tm-notice" role="status">{samples.error || notice}</p>}
-          {live && <Vitals fast={samples.fast} curve={samples.curve} dark={dark} onSelect={openDevice}
-            active={tab === 'performance' ? device : undefined} />}
-          {tab === 'processes' ? (
+          {live && !dashboard && !awaitingSample && vitals}
+          {awaitingSample && !samples.error && (paused ? (
+            <div className="pk-empty-state" role="status">已暂停采样</div>
+          ) : (
+            <div className="pk-loading-state" role="status">{tab === 'processes' ? '正在读取进程…' : '正在采样…'}</div>
+          ))}
+          {tab === 'processes' && !awaitingSample ? (
             <div className="tm-process-layout">
               <div className="tm-process-main">
                 <ProcessTable
@@ -205,7 +225,7 @@ export function App({ initialTab = 'processes', performanceRequest = 0 }: { init
               </div>
             </div>
           ) : null}
-          {tab === 'performance' ? <PerformancePage device={device} fast={samples.fast} curve={samples.curve} hardware={hardware} /> : null}
+          {tab === 'performance' && !awaitingSample ? <PerformancePage device={device} fast={samples.fast} curve={samples.curve} hardware={hardware} /> : null}
           {tab === 'services' ? <ServicesPage search={search} /> : null}
           {tab === 'startup' ? <StartupPage search={search} /> : null}
           {tab === 'connections' ? <ConnectionsPage search={search} platform={platform} onKill={killProcess} /> : null}
@@ -217,15 +237,15 @@ export function App({ initialTab = 'processes', performanceRequest = 0 }: { init
       </ChartMotion.Provider>
 
       <footer className="tm-status">
-        <span className="tm-status-item tm-sample-time">
+        {(paused || samples.error || samples.fast) && <span className="tm-status-item tm-sample-time">
           <PulseIcon size={15} />
-          {paused ? '已暂停' : samples.error ? '刷新失败' : samples.fast ? '更新于' : '正在采样…'}
+          {paused ? '已暂停采样' : samples.error ? '刷新失败' : '更新于'}
           {samples.fast && <time className="tm-status-value" dateTime={new Date(samples.fast.at).toISOString()}>{formatClock(samples.fast.at)}</time>}
-        </span>
+        </span>}
         {status.threads != null ? <span className="tm-status-item">线程 <span className="tm-status-value">{status.threads.toLocaleString('zh-CN')}</span></span> : null}
         {status.handles != null ? <span className="tm-status-item">句柄 <span className="tm-status-value">{status.handles.toLocaleString('zh-CN')}</span></span> : null}
         {status.cached != null ? <span className="tm-status-item">缓存 <span className="tm-status-value">{formatBytes(status.cached)}</span></span> : null}
-        <span className="tm-status-item">已运行 <span className="tm-status-value">{formatUptime(status.uptime)}</span></span>
+        {status.uptime != null && <span className="tm-status-item">已运行 <span className="tm-status-value">{formatUptime(status.uptime)}</span></span>}
         <span className="tm-status-spacer" />
         {live && !paused && <span className="tm-status-item">{!display.animate || reduced ? '动画已关闭' : display.fps ? '动画上限 ' + display.fps + ' 帧/秒' : '动画跟随屏幕'}</span>}
         <span className={`tm-badge${platform?.elevated ? ' accent' : ''}`}>{platform?.elevated ? '管理员' : '标准权限'}</span>

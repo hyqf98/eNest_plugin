@@ -1,8 +1,7 @@
 /**
  * gallery — 宠物市场页：搜索 / 排序 / 筛选 / 分页 / 卡片网格 / hover 动效。
  */
-import { listPets } from './api.js'
-import { normalizePet, formatCount } from './api.js'
+import { listPets, normalizePet } from './api.js'
 import { fetchImageBlob } from './netbin.js'
 import { bindPetPreview } from './petPreview.js'
 import { installPet, listInstalled } from './installer.js'
@@ -13,15 +12,21 @@ import {
   DEFAULT_GALLERY_STATE
 } from './config.js'
 
-const installedIds = new Set()
+const installing = new Set()
+const TAG_NAMES = {
+  cute: '可爱', pixel: '像素', animated: '动态', 'hand-drawn': '手绘', robot: '机器人', retro: '复古',
+  weird: '古怪', minimal: '极简', game: '游戏', object: '物品', animal: '动物', person: '人物',
+  creature: '生物', clippy: '回形针', anime: '动漫', spooky: '怪谈', soft: '软萌', chaotic: '混乱',
+  utility: '实用', mascot: '吉祥物', celeb: '名人', nsfw: '成人内容',
+}
 
 export async function refreshInstalledMarks() {
-  installedIds.clear()
   try {
-    for (const item of await listInstalled()) installedIds.add(item.id)
+    return new Set((await listInstalled()).map(item => item.id))
   } catch (e) {
-    // 标记刷新失败会让已安装的宠物在市场里不显示「已安装」，不阻塞浏览
+    // 无法核对本地安装状态时，仍可浏览详情，重试读取后再决定安装或更新。
     logDebug('install', `已安装标记刷新失败：${errorText(e)}`)
+    return null
   }
 }
 
@@ -58,78 +63,62 @@ export function galleryHash(state) {
 }
 
 /** 宠物市场页渲染入口 */
-export async function renderGallery(body, kit, { onNavigate }) {
+export async function renderGallery(body, kit, { onNavigate, toolbar, countEl }) {
   const state = galleryStateFromHash()
   const activeSort = GALLERY_SORTS.find(sort => sort.id === state.sort)
   const filterCount = state.tags.length + Number(Boolean(state.query)) +
     Number(state.kind !== DEFAULT_GALLERY_STATE.kind) + Number(state.format !== DEFAULT_GALLERY_STATE.format) +
     Number(state.content !== DEFAULT_GALLERY_STATE.content)
   const clearFilters = () => onNavigate(galleryHash({ ...DEFAULT_GALLERY_STATE, sort: state.sort }))
+  toolbar.innerHTML = `
+    <form class="cp-search shell-only" id="g-search" role="search">
+      <input id="g-q" type="search" placeholder="搜索宠物、作者或标签" aria-keyshortcuts="Control+k Meta+k" value="${escapeHtml(state.query)}" aria-label="搜索宠物" />
+      <button type="submit" class="cp-search-submit" aria-label="查找" title="查找">查找</button>
+    </form>
+    <button type="button" class="cp-btn" id="g-sort" aria-haspopup="menu" aria-expanded="false" aria-label="排序：${activeSort.label}" title="排序：${activeSort.label}">
+      排序 · <span>${activeSort.label}</span><span class="cp-caret" aria-hidden="true">${pkIcon('chevronDown')}</span>
+    </button>
+    <button type="button" class="cp-btn" id="g-filters" aria-haspopup="dialog" title="搜索与筛选" aria-label="搜索与筛选${filterCount ? '，已选 ' + filterCount + ' 项' : ''}">
+      <span class="cp-filter-label"><span class="quick-only">搜索</span>筛选</span>
+      ${filterCount ? '<strong>' + filterCount + '</strong>' : ''}
+    </button>
+    ${filterCount ? '<button type="button" class="cp-reset" id="g-reset" aria-label="清除筛选" title="清除筛选">' + pkIcon('close', 15) + '</button>' : ''}
+  `
   body.innerHTML = `
-    <div class="cp-toolbar">
-      <form class="cp-search shell-only" id="g-search" role="search">
-        <input id="g-q" type="search" placeholder="搜索宠物、作者或标签" aria-keyshortcuts="Control+k Meta+k" value="${escapeHtml(state.query)}" aria-label="搜索宠物" />
-        <button type="submit" class="cp-btn">查找</button>
-        ${filterCount ? '<button type="button" class="cp-btn ghost" id="g-reset">重置</button>' : ''}
-      </form>
-      <div class="cp-filters-row">
-        <div class="cp-sorts shell-only" role="tablist" aria-label="排序">
-          ${GALLERY_SORTS.map(s => `<button type="button" role="tab" class="cp-sort${s.id === state.sort ? ' is-active' : ''}" data-sort="${s.id}" aria-selected="${s.id === state.sort}">${s.label}</button>`).join('')}
-        </div>
-        <button type="button" class="cp-btn quick-only" id="g-sort" aria-haspopup="menu" aria-expanded="false">排序：${activeSort.label}<span class="cp-caret" aria-hidden="true">${pkIcon('chevronDown')}</span></button>
-        <span class="cp-meta" id="g-count" role="status"></span>
-        <button type="button" class="cp-btn ghost" id="g-filters"><span class="shell-only">筛选</span><span class="quick-only">搜索与筛选</span>${filterCount ? `<span>${filterCount}</span>` : ''}</button>
-      </div>
-    </div>
-    <div class="cp-tag-filters" role="group" aria-label="快捷筛选">
-      ${[['cute', '可爱'], ['pixel', '像素'], ['animated', '动态'], ['hand-drawn', '手绘'], ['robot', '机器人'], ['retro', '复古']].map(([tag, label]) =>
-        `<button type="button" class="cp-tag" data-tag="${tag}" aria-pressed="${state.tags.includes(tag)}">${label}</button>`
-      ).join('')}
-    </div>
-    <div class="cp-grid" id="g-grid"><div class="pk-empty-state" role="status">正在加载宠物…</div></div>
+    <div class="cp-grid" id="g-grid"><div class="pk-loading-state" role="status">正在加载宠物…</div></div>
     <dialog id="g-filters-dlg" class="cp-filters-dlg" aria-labelledby="g-filter-title"><form class="cp-filters-body"></form></dialog>
   `
 
   const grid = body.querySelector('#g-grid')
-  const countEl = body.querySelector('#g-count')
   // 分页容器在底栏（App.jsx 的 footer 内），不随视图重建。
   const pager = document.querySelector('#g-pager')
   pager.replaceChildren()
 
   // 搜索
-  body.querySelector('#g-search').addEventListener('submit', event => {
+  toolbar.querySelector('#g-search').addEventListener('submit', event => {
     event.preventDefault()
-    const q = body.querySelector('#g-q').value.trim()
+    const q = toolbar.querySelector('#g-q').value.trim()
     onNavigate(galleryHash({ ...state, query: q, page: 1 }))
   })
 
-  for (const button of body.querySelectorAll('.cp-tag-filters button')) {
-    button.addEventListener('click', () => {
-      const tag = button.dataset.tag
-      const tags = state.tags.includes(tag) ? state.tags.filter(current => current !== tag) : [...state.tags, tag]
-      onNavigate(galleryHash({ ...state, tags, page: 1 }))
-    })
-  }
-
-  // 排序
-  for (const btn of body.querySelectorAll('.cp-sort')) {
-    btn.addEventListener('click', () => onNavigate(galleryHash({ ...state, sort: btn.dataset.sort, page: 1 })))
-  }
-  body.querySelector('#g-reset')?.addEventListener('click', clearFilters)
-  const sortButton = body.querySelector('#g-sort')
+  toolbar.querySelector('#g-reset')?.addEventListener('click', clearFilters)
+  const sortButton = toolbar.querySelector('#g-sort')
   sortButton.addEventListener('click', () => {
     window.PluginKit.openMenu(sortButton, GALLERY_SORTS.map(sort => ({ key: sort.id, label: sort.label, checked: sort.id === state.sort })),
       sort => onNavigate(galleryHash({ ...state, sort, page: 1 })), { ariaLabel: '宠物排序' })
   })
 
   // 筛选抽屉
-  body.querySelector('#g-filters').addEventListener('click', () => openFilters(body, state, onNavigate, clearFilters))
+  toolbar.querySelector('#g-filters').addEventListener('click', () => openFilters(body, {
+    ...state, query: toolbar.querySelector('#g-q').value.trim(),
+  }, onNavigate, clearFilters))
 
   // 先展示搜索栏，读取本地安装标记与请求市场列表并行。
-  let data
+  let data, installedIds
   try {
-    const [result] = await Promise.all([listPets(state), refreshInstalledMarks()])
-    data = result
+    const result = await Promise.all([listPets(state), refreshInstalledMarks()])
+    data = result[0]
+    installedIds = result[1]
   } catch (err) {
     if (!grid.isConnected) return
     grid.innerHTML = `<div class="pk-empty-state" role="alert"><strong class="pk-empty-title">无法加载宠物</strong><p class="pk-empty-hint">${escapeHtml(err.message)}</p><button type="button" class="cp-btn" data-retry>重试</button></div>`
@@ -149,7 +138,7 @@ export async function renderGallery(body, kit, { onNavigate }) {
   }
 
   countEl.textContent = `${Number(total).toLocaleString()} 只宠物`
-  renderCards(grid, pets, kit, { onNavigate })
+  renderCards(grid, pets, kit, { onNavigate, installedIds })
   renderPager(pager, data.page ?? state.page, totalPages, next => onNavigate(galleryHash({ ...state, page: next })))
 
   // 只观察当前列表，页面切换时断开旧观察器。
@@ -164,60 +153,52 @@ export async function renderGallery(body, kit, { onNavigate }) {
   body.addEventListener('dispose', () => observer.disconnect(), { once: true })
 }
 
-function renderCards(grid, pets, kit, { onNavigate }) {
+function renderCards(grid, pets, kit, { onNavigate, installedIds }) {
   grid.innerHTML = ''
-  const showcase = document.createElement('div')
-  if (pets.length >= 3) {
-    showcase.className = 'cp-showcase'
-    grid.append(showcase)
-  }
-  for (const [index, pet] of pets.entries()) {
+  for (const pet of pets) {
     const card = document.createElement('article')
     card.className = 'cp-card'
+    card.dataset.petId = pet.id
     card.innerHTML = `
       <div class="cp-card-stage">
         <img class="cp-card-poster" data-poster="${escapeHtml(pet.posterUrl)}" alt="" loading="lazy" decoding="async" draggable="false" />
         <div class="cp-card-sprite" aria-hidden="true"></div>
-        ${installedIds.has(pet.id) ? `<span class="cp-installed-mark" title="已安装到本机 Codex">${pkIcon('check')}已装</span>` : ''}
+        ${installedIds?.has(pet.id) ? `<span class="cp-installed-mark" title="已安装到本机 Codex">已安装</span>` : ''}
         ${pet.spriteVersionNumber === 1 ? '<span class="cp-legacy-mark">V1 · 旧版</span>' : ''}
       </div>
       <div class="cp-card-info">
-        <h2 class="cp-card-title">${escapeHtml(pet.displayName)}</h2>
-        <p class="cp-card-by">by ${escapeHtml(pet.ownerName || pet.ownerHandle || '匿名')}</p>
-        <p class="cp-card-stats" title="浏览 / 点赞 / 下载">
-          <span>${pkIcon('eye')}${formatCount(pet.viewCount)}</span>
-          <span>${pkIcon('star')}${formatCount(pet.likeCount)}</span>
-          <span>${pkIcon('download')}${formatCount(pet.downloadCount)}</span>
-        </p>
-        <p class="cp-card-desc">${escapeHtml(pet.description)}</p>
-        <div class="cp-card-tags">${pet.tags.map(t => `<button type="button" class="cp-tag" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('')}</div>
+        <h2 class="cp-card-title"><button type="button" data-detail title="${escapeHtml(pet.displayName)} · 查看详情">${escapeHtml(pet.displayName)}</button></h2>
+        <p class="cp-card-by" title="${escapeHtml(pet.description)}">${escapeHtml(pet.ownerName || pet.ownerHandle || '匿名')}</p>
       </div>
       <div class="cp-card-actions">
-        <button type="button" class="cp-btn primary" data-install>${installedIds.has(pet.id) ? '更新' : '安装'}</button>
         <button type="button" class="cp-btn ghost" data-detail>详情</button>
+        ${pet.tags.length ? '<button type="button" class="cp-btn ghost cp-card-filter" aria-haspopup="menu" title="按标签筛选">同标签</button>' : ''}
+        <button type="button" class="cp-btn" data-install>${installedIds ? installedIds.has(pet.id) ? '更新' : '安装' : '待核对'}</button>
       </div>
     `
-    // 点击标题/详情 → 详情页
-    card.querySelector('.cp-card-title').addEventListener('click', () => onNavigate(`#/pets/${encodeURIComponent(pet.id)}`))
-    card.querySelector('[data-detail]').addEventListener('click', () => onNavigate(`#/pets/${encodeURIComponent(pet.id)}`))
-    // 标签点击 → 筛选
-    for (const tagBtn of card.querySelectorAll('.cp-tag')) {
-      tagBtn.addEventListener('click', event => {
-        event.stopPropagation()
-        const tag = tagBtn.dataset.tag
-        const grid2 = galleryStateFromHash()
-        const tags = grid2.tags.includes(tag) ? grid2.tags : [...grid2.tags, tag]
-        onNavigate(galleryHash({ ...grid2, tags, page: 1 }))
-      })
+    for (const button of card.querySelectorAll('[data-detail]')) {
+      button.addEventListener('click', () => onNavigate(`#/pets/${encodeURIComponent(pet.id)}`))
     }
+    const tagButton = card.querySelector('.cp-card-filter')
+    tagButton?.addEventListener('click', () => {
+      const state = galleryStateFromHash()
+      const options = pet.tags.map(tag => ({ key: tag, label: TAG_NAMES[tag] || tag, checked: state.tags.includes(tag) }))
+      window.PluginKit.openMenu(tagButton, options, tag => {
+        const tags = state.tags.includes(tag) ? state.tags.filter(item => item !== tag) : [...state.tags, tag]
+        onNavigate(galleryHash({ ...state, tags, page: 1 }))
+      }, { ariaLabel: '按宠物标签筛选', align: 'end' })
+    })
     bindPetPreview(card, pet)
     // 安装
     card.querySelector('[data-install]').addEventListener('click', async event => {
       event.stopPropagation()
+      if (!installedIds) {
+        onNavigate(galleryHash(galleryStateFromHash()))
+        return
+      }
       await runInstall(pet, kit, card)
     })
-    const container = pets.length >= 3 && index < 3 ? showcase : grid
-    container.append(card)
+    grid.append(card)
   }
 }
 
@@ -234,18 +215,12 @@ async function loadPoster(img) {
   }
 }
 
-/**
- * 分页控件（渲染进底栏的 #g-pager）。
- *
- * 底栏只有一行、左右还各有状态与原站链接，所以用「‹ 第 N / M 页 ›」的紧凑形态，
- * 不用「上一页 / 跳转 / 下一页」三个按钮——那会把底栏撑高、挤掉中间空间。
- * 页码输入保留（大页数时直接跳），但收窄成 3.2em 宽。
- */
+/** 底栏的页码输入支持回车跳转。 */
 function renderPager(pager, page, totalPages, go) {
   pager.innerHTML = `
-    <button type="button" class="cp-pager-btn" data-prev ${page <= 1 ? 'disabled' : ''} aria-label="上一页" title="上一页">${pkIcon('chevronLeft')}</button>
+    <button type="button" class="cp-pager-btn" data-prev ${page <= 1 ? 'disabled' : ''} aria-label="上一页" title="上一页">上一页</button>
     <span class="cp-pager-num">第 <input type="number" min="1" max="${totalPages}" value="${page}" aria-label="页码" /> / ${totalPages} 页</span>
-    <button type="button" class="cp-pager-btn" data-next ${page >= totalPages ? 'disabled' : ''} aria-label="下一页" title="下一页">${pkIcon('chevronRight')}</button>
+    <button type="button" class="cp-pager-btn" data-next ${page >= totalPages ? 'disabled' : ''} aria-label="下一页" title="下一页">下一页</button>
   `
   pager.querySelector('[data-prev]').addEventListener('click', () => { if (page > 1) go(page - 1) })
   pager.querySelector('[data-next]').addEventListener('click', () => { if (page < totalPages) go(page + 1) })
@@ -266,15 +241,16 @@ function openFilters(body, state, onNavigate, clearFilters) {
     ['content', '内容', CONTENT_MODES],
   ]
   wrap.innerHTML = `
-    <h3 id="g-filter-title"><span class="quick-only">搜索与</span>筛选</h3>
-    <label class="cp-filter-query quick-only">
+    <h3 id="g-filter-title">搜索与筛选</h3>
+    <div class="cp-filter-scroll">
+    <label class="cp-filter-query">
       <span>关键词</span>
       <input class="pk-input" id="g-filter-query" type="search" placeholder="名称、描述、作者或标签" value="${escapeHtml(state.query)}" />
     </label>
     <div class="cp-filter-group">
-      <h4>标签（任一命中）</h4>
+      <h4>标签（可多选，任一命中）</h4>
       <div class="cp-filter-tags">
-        ${FILTER_TAGS.map(tag => `<button type="button" class="cp-tag${state.tags.includes(tag) ? ' is-active' : ''}" data-tag="${tag}" aria-pressed="${state.tags.includes(tag)}">${tag}</button>`).join('')}
+        ${FILTER_TAGS.map(tag => `<button type="button" class="cp-tag${state.tags.includes(tag) ? ' is-active' : ''}" data-tag="${tag}" aria-pressed="${state.tags.includes(tag)}" title="${tag}">${TAG_NAMES[tag] || tag}</button>`).join('')}
       </div>
     </div>
     ${groups.map(([key, label, choices]) => `<div class="cp-filter-group">
@@ -283,8 +259,9 @@ function openFilters(body, state, onNavigate, clearFilters) {
         ${choices.map(choice => `<button type="button" class="cp-seg${state[key] === choice.id ? ' is-active' : ''}" data-filter-key="${key}" data-filter-value="${choice.id}" aria-pressed="${state[key] === choice.id}">${choice.label}</button>`).join('')}
       </div>
     </div>`).join('')}
+    </div>
     <div class="cp-filter-actions">
-      <button type="button" class="cp-btn ghost" data-clear>清除筛选</button>
+      <button type="button" class="cp-btn ghost" data-clear>清除并应用</button>
       <button type="button" class="cp-btn ghost" data-close>取消</button>
       <button type="submit" class="cp-btn primary">应用</button>
     </div>
@@ -324,7 +301,8 @@ function openFilters(body, state, onNavigate, clearFilters) {
 /** 卡片/详情共用安装流程（含确认对话框与状态反馈） */
 export async function runInstall(pet, kit, cardOrPanel) {
   const label = cardOrPanel?.querySelector('[data-install]')
-  if (label?.disabled) return
+  if (label?.disabled || installing.has(pet.id)) return
+  installing.add(pet.id)
   const original = label?.textContent
   const steps = {
     detect: '检测 Codex…',
@@ -333,17 +311,19 @@ export async function runInstall(pet, kit, cardOrPanel) {
     write: '等待确认写入…'
   }
   try {
-    if (label) { label.disabled = true; label.textContent = '检测中…' }
+    const runner = document.createElement('span')
+    runner.className = 'enest-runner'
+    runner.setAttribute('aria-hidden', 'true')
+    if (label) { label.disabled = true; label.replaceChildren(runner, '检测中…') }
     const result = await installPet(pet, (step) => {
-      if (label && steps[step]) label.textContent = steps[step]
+      if (label && steps[step]) label.replaceChildren(runner, steps[step])
     })
     if (label) { label.textContent = '已安装'; label.disabled = true }
-    installedIds.add(pet.id)
     kit.toast(`已安装「${pet.displayName}」到 ~/.codex/pets/${result.petId}。在 Codex 设置 → Pets 或 /pet 命令中选择它。`, 'success')
   } catch (err) {
     if (label) { label.textContent = original || '安装'; label.disabled = false }
     kit.toast(`安装失败：${err.message}`, 'error')
-  }
+  } finally { installing.delete(pet.id) }
 }
 
 function escapeHtml(value) {

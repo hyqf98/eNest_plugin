@@ -87,14 +87,15 @@ export function Pager({ page, totalPages, onChange }: { page: number; totalPages
  */
 export function SanitizedHtml({ html, as: Tag = 'div', className }: { html: string; as?: 'div' | 'article'; className?: string }) {
   const resolved = useResolvedHtml(html)
-  const clean = useMemo(() => sanitizeHtml(resolved), [resolved])
+  const clean = useMemo(() => sanitizeHtml(resolved ?? ''), [resolved])
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const root = ref.current
     if (!root || !clean) return
     return enhanceArticleVideos(root, video => { video.hidden = true })
   }, [clean])
-  if (!clean) return <div className="gh-prose gh-prose-loading" aria-busy="true"><span className="gh-spin" aria-label="加载中" /></div>
+  if (resolved === undefined) return <div className="pk-loading-state gh-prose-loading" role="status">正在加载内容…</div>
+  if (!clean) return <div className="pk-empty-state is-compact"><span>暂无可显示的内容</span></div>
   // as 只允许 div / article 两种标签，都是普通的块容器
   return Tag === 'article'
     ? <article ref={ref as React.RefObject<HTMLElement>} className={className ?? 'gh-prose'} dangerouslySetInnerHTML={{ __html: clean }} />

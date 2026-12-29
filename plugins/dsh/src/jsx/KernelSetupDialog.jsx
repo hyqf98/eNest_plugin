@@ -44,7 +44,10 @@ export function KernelSetupDialog({ state, onClose }) {
     void (async () => {
       try {
         await installVersion('upgrade.oneClick', version.version)
-        await window.DshState.detect()
+        const [runtime] = await Promise.all([window.DshState.detect(), window.DshState.refreshStatus({ fresh: true })])
+        if (!runtime.available || runtime.source !== 'data' || runtime.version !== version.version) {
+          throw new Error('已安装内核，但未能确认当前版本。请在「内核版本」里刷新并选择。')
+        }
         if (!alive.current) return
         window.DshApi.notice(`DSH 内核 v${version.version} 已安装并激活`, 'success')
         onClose()

@@ -35,7 +35,7 @@ function score(image: string, query: Float32Array) {
 
 export function useAnalysis(setItems: Dispatch<SetStateAction<MediaItem[]>>) {
   const active = useRef<AbortController>()
-  const [progress, setProgress] = useState('')
+  const [progress, setProgress] = useState<{ label: string; percent?: number }>()
   const [slow, setSlow] = useState(true)
   const [results, setResults] = useState<string[]>([])
   function pause() {
@@ -57,7 +57,7 @@ export function useAnalysis(setItems: Dispatch<SetStateAction<MediaItem[]>>) {
       pending.clear()
       setItems(old => old.map(item => completed.has(item.libraryId) ? { ...item, analysis: completed.get(item.libraryId) } : item))
     }
-    setProgress('准备本地分析…')
+    setProgress({ label: '准备本地分析…' })
     try {
       const storage = getApi().storage
       const previous = (kind === 'faces' ? await storage.get('photos.people') : []) as string[] | null
@@ -67,13 +67,14 @@ export function useAnalysis(setItems: Dispatch<SetStateAction<MediaItem[]>>) {
         let state = await call<Progress>(METHODS.modelLoad, [kind])
         while (state.running) {
           signal.throwIfAborted()
-          setProgress('准备模型 · ' + Math.round(100 * state.received / state.total) + '%')
+          const percent = state.total > 0 ? Math.min(100, Math.max(0, 100 * state.received / state.total)) : undefined
+          setProgress({ label: percent == null ? '准备模型…' : '准备模型 · ' + Math.round(percent) + '%', percent })
           await new Promise(resolve => window.setTimeout(resolve, 500))
           state = await call<Progress>(METHODS.modelStatus)
         }
         if (state.error) throw new Error(state.error)
         const { origin } = await browser.origin()
-        setProgress('加载模型…')
+        setProgress({ label: '加载模型…' })
         await ask(worker, signal, { urls: state.tokens.map(token => origin + '/model/' + token), previous: people, kind })
       }
       const query = phrase && (await ask(worker, signal, { query: phrase })).query
@@ -85,7 +86,8 @@ export function useAnalysis(setItems: Dispatch<SetStateAction<MediaItem[]>>) {
         signal.throwIfAborted()
         let analysis = item.analysis ?? {}
         if (!analysis[field]) {
-          setProgress('本地分析 · ' + (index + 1) + ' / ' + photos.length)
+          // 当前张尚未提交，用已处理的张数计算进度。
+          setProgress({ label: '本地分析 · ' + (index + 1) + ' / ' + photos.length, percent: index / photos.length * 100 })
           const { additions, skipped: missing, ...result } = await ask(worker, signal, { url: item.thumbUrl })
           if (missing) { skipped++; continue }
           if (additions?.length) {
@@ -108,7 +110,7 @@ export function useAnalysis(setItems: Dispatch<SetStateAction<MediaItem[]>>) {
       flush()
       worker.terminate()
       active.current = undefined
-      setProgress('')
+      setProgress(undefined)
     }
   }
   return { start, pause, progress, slow, setSlow, results, setResults }

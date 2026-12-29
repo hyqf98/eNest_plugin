@@ -24,12 +24,13 @@
     let reconnectTimer = null
     let reconnectAttempts = 0
     let disposed = false
+    let viewOnly = true
   let lastStats = { fps: 0, latencyMs: 0, encoding: '', resolution: '' }
   let frameCount = 0
   let statsTimer = null
   let lastLocalClipboard = ''
 
-    const listeners = { state: [], stats: [], disconnect: [] }
+    const listeners = { state: [], stats: [], connected: [], disconnect: [] }
     const emit = (name, payload) => { for (const fn of listeners[name]) { try { fn(payload) } catch { /* listener fault */ } } }
 
     let stateValue = { phase: 'idle', reason: '' }   // idle|connecting|connected|reconnecting|error|closed
@@ -89,14 +90,20 @@
 
     async function connect({ reconnect = true } = {}) {
       if (disposed) return
+      cleanupLink()
+      viewOnly = true
       setState(reconnectAttempts > 0 ? 'reconnecting' : 'connecting')
       try {
+        options.checkProfile?.()
         // 防休眠：会话期间保持系统活跃
         if (!activityToken) {
           try { activityToken = await host?.runtime?.acquireActivity?.('rdp:vnc-session') } catch { /* 可选 */ }
         }
-        transport = await openTransport(profile, options)
+        if (disposed) return disconnect()
         const Rfb = await global.NovncLoader.rfb()
+        if (disposed) return
+        transport = await openTransport(profile, options)
+        if (disposed) return cleanupLink()
         const ws = new WebSocket(transport.wsUrl)
         const preset = QUALITY_PRESETS[options.quality] || QUALITY_PRESETS.auto
         rfb = new Rfb(options.canvas, ws, {
@@ -108,16 +115,23 @@
           compressionLevel: preset.compressionLevel,
           background: 'transparent',
           scaleViewport: options.zoom === 'fit',
-          resizeSession: false,
-          viewOnly: profile.viewOnly === true
+          resizeSession: false
         })
+        // noVNC 构造器忽略 viewOnly 选项，连接就绪并核对会话之前禁止输入。
+        const client = rfb
+        client.viewOnly = true
+        client.scaleViewport = options.zoom === 'fit'
+        client.qualityLevel = preset.qualityLevel
+        client.compressionLevel = preset.compressionLevel
         rfb.addEventListener('connect', () => {
+          if (client !== rfb || disposed) return
           reconnectAttempts = 0
           setState('connected')
           statsLoop()
           emit('connected', { transport })
         })
         rfb.addEventListener('disconnect', event => {
+          if (client !== rfb || disposed) return
           stopStats()
           const detail = event?.detail?.reason || ''
           const wasConnected = stateValue.phase === 'connected'
@@ -127,31 +141,20 @@
           if (reconnect && !disposed && wasConnected) scheduleReconnect()
         })
         rfb.addEventListener('clipboard', async event => {
+          if (client !== rfb || disposed || viewOnly) return
           const text = event?.detail?.text
           if (text && host?.clipboard?.writeText) {
             try { await host.clipboard.writeText(text) } catch { /* 权限拒绝 */ }
           }
         })
         rfb.addEventListener('capabilities', () => { emit('stats', { ...lastStats, encoding: currentEncoding() }) })
-        // 本地剪贴板 → 远端：画布获焦时同步一次（与 RDP 的轮询策略保持轻量一致）
-        if (host?.clipboard?.readText) {
-          options.canvas.addEventListener('focusin', async () => {
-            try {
-              const text = await host.clipboard.readText()
-              if (text && text !== lastLocalClipboard) {
-                lastLocalClipboard = text
-                rfb?.clipboardPasteFrom?.(text)
-              }
-            } catch { /* 读取权限拒绝：静默 */ }
-          })
-        }
         options.onEvent?.({ type: 'ready' })
       } catch (err) {
         cleanupLink()
+        if (disposed) return
         setState('error', friendlyError(err))
         emit('disconnect', { reason: String(err?.message || err), wasConnected: false })
         if (reconnect && !disposed && reconnectAttempts === 0 && options.autoRetry !== false) scheduleReconnect()
-        else if (!reconnect) throw err
       }
     }
 
@@ -172,33 +175,76 @@
 
     function cleanupLink() {
       stopStats()
-      if (rfb) { try { rfb.disconnect() } catch { /* 已断 */ } ; rfb = null }
+      const previous = rfb
+      rfb = null
+      try { previous?.disconnect() } catch { /* 已断 */ }
       if (transport) { const t = transport; transport = null; void t.close() }
     }
 
     async function disconnect() {
       disposed = true
+      options.canvas.removeEventListener('focusin', syncClipboard)
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
       cleanupLink()
       if (activityToken) { try { await host?.runtime?.releaseActivity?.(activityToken) } catch {} ; activityToken = null }
       setState('closed', '用户断开')
     }
 
+    async function syncClipboard() {
+      const client = rfb
+      if (viewOnly || !client || !host?.clipboard?.readText) return
+      try {
+        const text = await host.clipboard.readText()
+        if (!viewOnly && client === rfb && text && text !== lastLocalClipboard) {
+          lastLocalClipboard = text
+          client.clipboardPasteFrom(text)
+        }
+      } catch { /* 剪贴板读取被拒绝 */ }
+    }
+    options.canvas.addEventListener('focusin', syncClipboard)
+
+    function setViewOnly(value) {
+      const block = value !== false || !!profile.viewOnly || disposed || stateValue.phase !== 'connected'
+      if (!rfb) { viewOnly = true; return viewOnly }
+      // setter 会先标记只读再释放按键，此时释放事件已发不出去，需提前释放。
+      try {
+        if (block && !viewOnly) {
+          rfb._keyboard.ungrab()
+          if (rfb._mouseButtonMask) {
+            rfb._mouseButtonMask = 0
+            rfb._sendMouse(rfb._mousePos.x || 0, rfb._mousePos.y || 0, 0)
+          }
+          rfb.blur()
+        }
+      } finally {
+        viewOnly = true
+        rfb.viewOnly = block
+        if (rfb.viewOnly !== block) throw new Error('只读状态未确认')
+        viewOnly = block
+      }
+      return viewOnly
+    }
+
     return {
-      connect: () => connect({ reconnect: false }).catch(err => { throw err }),
-      reconnectNow: () => { if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null } void connect({ reconnect: true }) },
+      connect: () => connect({ reconnect: false }),
+      reconnectNow: () => {
+        if (stateValue.phase === 'connecting' || stateValue.phase === 'reconnecting' && !reconnectTimer) return
+        clearTimeout(reconnectTimer)
+        reconnectTimer = null
+        void connect()
+      },
       disconnect,
       sendCredentials(password) { if (rfb?.sendCredentials) rfb.sendCredentials({ password }) },
-      sendKey(keysym, code, down) { rfb?.sendKey(keysym, code, down) },
+      sendKey(keysym, code, down) { if (!viewOnly) rfb?.sendKey(keysym, code, down) },
       focus() { rfb?.focus() },
       blur() { rfb?.blur() },
-      clipboardPasteFromLocal: async text => { if (rfb && text) { try { rfb.clipboardPasteFrom(text) } catch { /* 断开 */ } } },
+      clipboardPasteFromLocal: async text => { if (!viewOnly && rfb && text) { try { rfb.clipboardPasteFrom(text) } catch { /* 断开 */ } } },
       setQuality(preset) {
         const value = QUALITY_PRESETS[preset] || QUALITY_PRESETS.auto
         if (rfb) { rfb.qualityLevel = value.qualityLevel; rfb.compressionLevel = value.compressionLevel }
       },
-      setZoom(mode) { if (rfb) { rfb.scaleViewport = mode === 'fit' } },
-      setViewOnly(value) { if (rfb) { rfb.viewOnly = value === true } },
+      setZoom(mode) { options.zoom = mode; if (rfb) rfb.scaleViewport = mode === 'fit' },
+      setViewOnly,
       screenshot() { return rfb?.toDataURL?.('image/png') || null },
       get stats() { return { ...lastStats } },
       get state() { return { ...stateValue } },

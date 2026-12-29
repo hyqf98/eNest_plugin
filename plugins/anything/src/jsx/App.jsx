@@ -18,12 +18,11 @@ import { formatSize, formatWhen, highlightName, parseQuery } from '../js/query.j
 import { createPreview } from '../js/preview.js'
 import { registerAnythingMcp } from '../js/mcp.mjs'
 
-const { Button, Input } = UI
+const { Button, Input, MoreMenu } = UI
 const { SettingsFrame, SettingsGroup, SettingsRow } = createToolSettings(React, UI)
 
 const api = () => window.enest || window.zapi
 const escape = PluginKit.escape
-const PROVIDER_LABEL = { spotlight: 'Spotlight', everything: 'Everything' }
 
 /** 插件私有偏好：defaults 与迁移用的旧壳设置键保持一致 */
 const PREFS_KEY = 'anything.prefs'
@@ -70,11 +69,14 @@ export function App() {
   const [selectedPath, setSelectedPath] = useState(null)
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [status, setStatus] = useState({ text: '正在检测搜索引擎…', kind: '' })
+  const [status, setStatus] = useState({ text: '', kind: '' })
   const [booted, setBooted] = useState(false)
   const [trashText, setTrashText] = useState('')
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const resultScope = useRef(null)
+  const openPending = useRef(false)
   const [mode, setMode] = useState(() => api()?.getLaunchMode?.() || new URLSearchParams(location.search).get('mode') || 'shell')
-  /** 查询到结果之间的空档：用于骨架行与搜索进度条，避免"界面卡住"的错觉。 */
+  /** 查询到结果之间的空档：用于搜索提示，避免"界面卡住"的错觉。 */
   const [pending, setPending] = useState(false)
   /** 插件内置偏好（storage 持久化）与设置弹框草稿 */
   const [prefs, setPrefs] = useState({ ...PREF_DEFAULTS })
@@ -104,6 +106,7 @@ export function App() {
   const offsetRef = useRef(0)
   const searchingRef = useRef(false)
   const reportRef = useRef(null)
+  const probeRevision = useRef(0)
   const providerCacheRef = useRef({ query: '', items: [] })
   const directoryRef = useRef(directory)
   directoryRef.current = directory
@@ -131,12 +134,12 @@ export function App() {
   }, [selectedFile])
 
   const renderIdle = useCallback(() => {
+    resultScope.current = null
     setResults([])
     setSelectedPath(null)
     setHasMore(false)
     offsetRef.current = 0
-    const label = reportRef.current?.active ? (PROVIDER_LABEL[reportRef.current.active] || '') : ''
-    statusText(label ? `引擎 ${label} 就绪，输入开始搜索` : '输入开始搜索')
+    statusText('输入开始搜索')
     previewApiRef.current?.placeholder('选择左侧文件查看预览')
   }, [])
 
@@ -148,6 +151,8 @@ export function App() {
     if (!q || (!reset && searchingRef.current)) return
     const seq = ++seqRef.current
     searchingRef.current = true
+    if (reset) resultScope.current = null
+    if (reset && !resultsRef.current.length) setPending(true)
     setLoadingMore(!reset)
     statusText(`搜索中 · ${q}`, 'busy')
     const settings = st.settings
@@ -163,22 +168,24 @@ export function App() {
       })
       if (seq !== seqRef.current) return
       if (reset) {
+        const previous = res.results.find(row => row.path === selectedPathRef.current)
         setResults(res.results)
-        setSelectedPath(res.results.length ? res.results[0].path : null)
+        selectedPathRef.current = previous?.path ?? res.results[0]?.path ?? null
+        setSelectedPath(selectedPathRef.current)
+        resultScope.current = { query: q, mode: st.mode }
       } else {
         setResults((previous) => previous.concat(res.results))
       }
       offsetRef.current = offset + res.results.length
       if (!res.truncated && document.activeElement?.id === 'more') listRef.current?.focus({ preventScroll: true })
       setHasMore(Boolean(res.truncated))
-      const label = PROVIDER_LABEL[res.provider] || res.provider
       const truncatedNote = res.truncated ? '（已截断）' : ''
       statusText(
         offsetRef.current
-          ? `${label} · ${reset ? res.total : offsetRef.current} 条 · ${res.elapsedMs} ms${truncatedNote}`
-          : `${label} · ${res.total} 条 · ${res.elapsedMs} ms${truncatedNote}`
+          ? `${reset ? res.total : offsetRef.current} 条 · ${res.elapsedMs} ms${truncatedNote}`
+          : `${res.total} 条 · ${res.elapsedMs} ms${truncatedNote}`
       )
-      // 搜索结束后重置预览：有结果就载入首条，没有结果不能继续停在“正在搜索…”。
+      // 搜索结束后载入首条结果，空列表保留文件选择提示。
       if (reset) setTimeout(() => {
         if (res.results.length) previewSelected()
         else previewApiRef.current?.placeholder('选择左侧文件查看预览')
@@ -208,12 +215,14 @@ export function App() {
     if (unavailableOnLinux(reportRef.current)) return
     const text = String(value ?? '')
     setQuery(text)
+    setPreviewOpen(false)
     stateRef.current = { ...stateRef.current, query: text }
     clearTimeout(timerRef.current)
     // Invalidate before the debounce window: Enter must never open the previous query's file.
     seqRef.current++
     resultsRef.current = []
     selectedPathRef.current = null
+    resultScope.current = null
     searchingRef.current = Boolean(text.trim())
     setResults([])
     setSelectedPath(null)
@@ -226,7 +235,7 @@ export function App() {
       return
     }
     statusText(`搜索中 · ${text.trim()}`, 'busy')
-    previewApiRef.current?.placeholder('正在搜索…')
+    previewApiRef.current?.placeholder('选择左侧文件查看预览')
     timerRef.current = setTimeout(() => void runSearch(true), stateRef.current.mode === 'quick' ? 120 : 220)
   }, [renderIdle, runSearch])
 
@@ -244,47 +253,54 @@ export function App() {
   }, [])
 
   const openTarget = useCallback(async (path, dismissAfter) => {
+    if (openPending.current) return
+    openPending.current = true
     try {
       await backend.open(path)
       kitRef.current?.toast('已打开', 'success')
       if (dismissAfter) dismissQuick()
-    } catch (error) {
-      kitRef.current?.toast(error.message, 'error')
-    }
+    } catch (error) { kitRef.current?.toast(error.message, 'error') }
+    finally { openPending.current = false }
   }, [dismissQuick])
 
-  const activateSelected = useCallback(async () => {
-    if (searchingRef.current) return
+  const isVisibleResult = useCallback(path => {
+    const scope = resultScope.current
+    const current = stateRef.current
+    return scope && scope.mode === current.mode && scope.query === current.query.trim() && resultsRef.current.some(row => row.path === path)
+  }, [])
+
+  const openResult = useCallback(path => {
+    if (isVisibleResult(path)) void openTarget(path, true)
+  }, [isVisibleResult, openTarget])
+
+  const activateSelected = useCallback(() => {
     const file = selectedFile()
-    if (file) await openTarget(file.path, true)
-  }, [openTarget, selectedFile])
+    if (file) openResult(file.path)
+  }, [openResult, selectedFile])
 
   const revealSelected = useCallback(async () => {
     const file = selectedFile()
-    if (!file) return
+    if (!file || !isVisibleResult(file.path)) return
     try {
       await backend.reveal(file.path)
       kitRef.current?.toast('已在文件管理器中定位', 'success')
-      dismissQuick()
-    } catch (error) {
-      kitRef.current?.toast(error.message, 'error')
-    }
-  }, [dismissQuick, selectedFile])
+    } catch (error) { kitRef.current?.toast(error.message, 'error') }
+  }, [isVisibleResult, selectedFile])
 
   const copySelectedPath = useCallback(() => {
     const file = selectedFile()
-    if (file) void kitRef.current?.copy(file.path)
-  }, [selectedFile])
+    if (file && isVisibleResult(file.path)) void kitRef.current?.copy(file.path)
+  }, [isVisibleResult, selectedFile])
 
   const askTrashFor = useCallback((file) => {
-    if (!file?.path) return
+    if (!file?.path || !isVisibleResult(file.path)) return
     trashTargetRef.current = file
     setTrashText(`${file.name}（${file.path}）将移入系统废纸篓，可在废纸篓中恢复。`)
     if (dlgRef.current) {
       dlgRef.current.returnValue = ''
       dlgRef.current.showModal()
     }
-  }, [])
+  }, [isVisibleResult])
   const askTrash = () => askTrashFor(selectedFile())
 
   const confirmTrash = useCallback(async () => {
@@ -315,6 +331,7 @@ export function App() {
     const idx = visible.findIndex(row => row.path === selectedPathRef.current)
     const next = visible[Math.max(0, Math.min(idx + delta, visible.length - 1))]
     if (!next || next.path === selectedPathRef.current) return
+    selectedPathRef.current = next.path
     setSelectedPath(next.path)
     if (stateRef.current.mode === 'shell') setTimeout(previewSelected, 0)
   }, [previewSelected])
@@ -330,18 +347,28 @@ export function App() {
 
   // —— 引擎探测（等价原 probeProviders）——
   const probeProviders = useCallback(async () => {
+    const revision = ++probeRevision.current
     if (!backendReady()) {
       statusText('后端接口不可用，请更新 eNest 壳子', 'error')
       return
     }
+    if (!stateRef.current.query.trim()) statusText('', 'checking')
     try {
       const settings = prefsRef.current ?? PREF_DEFAULTS
       const report = await backend.providers({
         everythingPort: Number(settings.everythingPort) || 0,
         everythingAuth: String(settings.everythingAuth || '') || undefined
       })
+      // 保存配置会重新探测。退出或新探测开始后，旧结果不能再改变页面。
+      if (revision !== probeRevision.current) return
       reportRef.current = report
       if (!report.active) {
+        resultScope.current = null
+        clearTimeout(timerRef.current)
+        seqRef.current++
+        searchingRef.current = false
+        setPending(false)
+        setLoadingMore(false)
         // renderNoEngine：无引擎时列表给引导面板
         setResults([{ __idle: 'no-engine', platform: report.platform || '' }])
         setSelectedPath(null)
@@ -351,6 +378,7 @@ export function App() {
         if (!searchingRef.current) void runSearch(true)
       } else renderIdle()
     } catch (error) {
+      if (revision !== probeRevision.current) return
       statusText(`引擎探测失败：${error.message}`, 'error')
     }
   }, [renderIdle, runSearch])
@@ -359,7 +387,7 @@ export function App() {
   const registerProvider = useCallback(() => {
     if (!api()?.contribute || !backendReady()) return
     api().contribute.registerQuickProvider?.({ id: 'anything', explain: '全盘文件搜索', fallbackFor: 'file-names' }).catch(() => {})
-    api().contribute.onQuickQuery?.(({ reqId, query: text }) => {
+    return api().contribute.onQuickQuery?.(({ reqId, query: text }) => {
       const keyword = String(text || '').trim()
       const respond = (items) => { api().contribute.respondQuickQuery?.(reqId, items).catch(() => {}) }
       const st = stateRef.current
@@ -388,18 +416,12 @@ export function App() {
   }, [])
 
   // —— PluginKit 初始化 + 启动序列（latest-ref 桥接，hooks 规则：无条件执行）——
-  const searchRef = useRef(runSearch)
-  searchRef.current = runSearch
   const probeRef = useRef(probeProviders)
   probeRef.current = probeProviders
-  const idleRef = useRef(renderIdle)
-  idleRef.current = renderIdle
   const moveRef = useRef(move)
   moveRef.current = move
   const activateRef = useRef(activateSelected)
   activateRef.current = activateSelected
-  const revealRef = useRef(revealSelected)
-  revealRef.current = revealSelected
   const queryInputRef = useRef(onQueryInput)
   queryInputRef.current = onQueryInput
 
@@ -422,28 +444,28 @@ export function App() {
       if (stateRef.current.mode === m) return
       stateRef.current = { ...stateRef.current, mode: m }
       setMode(m)
-      if (stateRef.current.query.trim() && (directoryRef.current || sortRef.current !== 'relevance')) {
+      setPreviewOpen(false)
+      if (stateRef.current.query.trim()) {
         queryInputRef.current(stateRef.current.query)
       }
     })
 
-    api()?.onEnter?.(({ code, payload }) => {
+    const offEnter = api()?.onEnter?.(({ code, payload }) => {
       if (code === 'open-file' && payload && typeof payload === 'object' && typeof payload.path === 'string') {
         void openTargetRef.current(payload.path, true)
         return
       }
       const text = typeof payload === 'string' ? payload : payload?.type === 'text' && typeof payload.text === 'string' ? payload.text : ''
       if ((code === 'find' || code === 'find-selection') && text) {
-        setQuery(text)
         kit.setQuery(text)
-        stateRef.current = { ...stateRef.current, query: text }
-        void searchRef.current(true)
+        queryInputRef.current(text)
       } else if ((code === 'find' || code === 'find-selection') && kit.mode === 'shell') {
         queryRef.current?.focus()
       }
     })
 
     let alive = true
+    let offProvider
     void (async () => {
       await kit.ready
       if (!alive) return
@@ -457,10 +479,12 @@ export function App() {
           loaded = true
         }
       } catch { /* storage 不可用时用默认值 */ }
+      if (!alive) return
       if (!loaded) {
         try {
           const legacy = await Promise.all(LEGACY_SETTING_KEYS.map(key =>
             api()?.settings?.get?.(key).catch(() => undefined)))
+          if (!alive) return
           const migrated = {}
           LEGACY_SETTING_KEYS.forEach((key, i) => {
             if (legacy[i] !== undefined && legacy[i] !== null) migrated[key] = legacy[i]
@@ -473,17 +497,29 @@ export function App() {
       }
       prefsRef.current = next
       setPrefs(next)
-      idleRef.current()
       await probeRef.current()
       if (!alive) return
       setBooted(true)
-      if (!unavailableOnLinux(reportRef.current)) registerProvider()
+      if (!unavailableOnLinux(reportRef.current)) offProvider = registerProvider()
       // MCP 工具注册：业务初始化完成后一次，不等页面可见（MCP 冷启动页面隐藏）；
       // 复用 backend.call 通道，不依赖首搜结果。宿主不支持或握手失败时静默降级。
       registerAnythingMcp().catch(() => {})
-    })()
-    return () => { alive = false; clearTimeout(timerRef.current); seqRef.current++; kit.destroy?.() }
-  }, [idleRef, moveRef, probeRef, registerProvider, renderIdle, searchRef])
+    })().catch(() => {
+      if (!alive) return
+      setBooted(true)
+      statusText('搜索初始化失败，请重新打开文件搜索。', 'error')
+    })
+    return () => {
+      alive = false
+      clearTimeout(timerRef.current)
+      seqRef.current++
+      probeRevision.current++
+      offEnter?.()
+      offProvider?.()
+      kit.destroy?.()
+      kitRef.current = null
+    }
+  }, [registerProvider])
   const openTargetRef = useRef(openTarget)
   openTargetRef.current = openTarget
 
@@ -496,23 +532,25 @@ export function App() {
   const savePrefs = async (event) => {
     event.preventDefault()
     if (prefsSavingRef.current) return
-    const clamp = (value, min, max, fallback) => {
-      const n = Number(value)
-      if (!Number.isFinite(n)) return fallback
-      return Math.max(min, Math.min(Math.round(n), max))
+    const limit = Number(draft.resultLimit)
+    const port = Number(draft.everythingPort)
+    if (!Number.isInteger(limit) || limit < 20 || limit > 500) {
+      setPrefsStatus({ error: true, message: '单次结果上限须为 20 至 500 的整数。' })
+      document.getElementById('anything-prefs-limit')?.focus()
+      return
     }
-    const next = {
-      resultLimit: clamp(draft.resultLimit, 20, 500, PREF_DEFAULTS.resultLimit),
-      everythingPort: clamp(draft.everythingPort, 0, 65535, PREF_DEFAULTS.everythingPort),
-      everythingAuth: String(draft.everythingAuth ?? '')
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      setPrefsStatus({ error: true, message: '服务端口须为 0 至 65535 的整数。' })
+      document.getElementById('anything-prefs-port')?.focus()
+      return
     }
+    const next = { resultLimit: limit, everythingPort: port, everythingAuth: String(draft.everythingAuth ?? '') }
     prefsSavingRef.current = true
     setPrefsStatus({ message: '正在保存…' })
     try {
       const storage = api()?.storage
-      if (!storage?.set || !storage?.flush) throw new Error('插件存储不可用')
-      await storage.set(PREFS_KEY, next)
-      await storage.flush()
+      if (!storage?.commit) throw new Error('插件存储不可用')
+      await storage.commit([{ op: 'set', key: PREFS_KEY, value: next }])
     } catch {
       setPrefsStatus({ error: true, message: '设置保存失败，未将修改应用到搜索。' })
       return
@@ -534,8 +572,9 @@ export function App() {
   const engineActive = engineReport?.providers?.find((item) => item.id === engineReport?.active)
   const rows = results
   const idleView = rows.length === 1 && rows[0]?.__idle === 'no-engine'
-  /** 三种空态互斥：无引擎（提示安装）、还在搜（骨架）、搜完了没命中（换词建议）。 */
+  /** 三种空态互斥：无引擎（提示安装）、还在搜（加载提示）、搜完了没命中（换词建议）。 */
   const hasQuery = Boolean(query.trim())
+  const checking = !hasQuery && status.kind !== 'error' && (!booted || status.kind === 'checking')
   const noMatch = booted && hasQuery && !pending && rows.length === 0 && !idleView
   const showIdle = rows.length === 0 || idleView
   /** shell 模式结果按目录一层分组；quick 保持紧凑平铺 */
@@ -547,7 +586,7 @@ export function App() {
       onQueryInput(event.target.value)
     },
     onKeyDown: (e) => {
-      if (e.isComposing) return
+      if (e.nativeEvent.isComposing || e.keyCode === 229 || e.repeat) return
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1) }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1) }
       else if (e.key === 'Enter') {
@@ -572,6 +611,7 @@ export function App() {
       return
     }
     const [picked] = await api()?.localFiles?.pick?.({ kind: 'directory' }) ?? []
+    if (picked) await api().localFiles.release?.([picked.id]).catch(() => {})
     if (picked?.displayPath) {
       directoryRef.current = picked.displayPath
       setDirectory(picked.displayPath)
@@ -600,10 +640,8 @@ export function App() {
       onClick={() => {
         setSelectedPath(file.path)
         selectedPathRef.current = file.path
-        if (mode === 'quick') void activateSelected()
-        else setTimeout(previewSelected, 0)
+        if (mode === 'shell') setTimeout(previewSelected, 0)
       }}
-      onDoubleClick={() => { if (mode !== 'quick') void activateSelected() }}
       onContextMenu={(event) => {
         event.preventDefault()
         setSelectedPath(file.path)
@@ -615,7 +653,8 @@ export function App() {
           { sep: true },
           ['trash', '移入废纸篓', { danger: true }],
         ], (key) => {
-          if (key === 'open') void openTarget(file.path, true)
+          if (!isVisibleResult(file.path)) return
+          if (key === 'open') openResult(file.path)
           if (key === 'reveal') void backend.reveal(file.path).then(() => kitRef.current?.toast('已在文件管理器中定位', 'success')).catch((error) => kitRef.current?.toast(error.message, 'error'))
           if (key === 'copy-path') void kitRef.current?.copy(file.path)
           if (key === 'trash') askTrashFor(file)
@@ -631,7 +670,7 @@ export function App() {
         {[formatWhen(file.mtimeMs), formatSize(file.size, file.isDirectory)].filter(Boolean).join(' · ')}
       </span>
       <span className="pk-row-actions row-actions" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-        <button type="button" className="pk-btn pk-btn-sm" onClick={() => void openTarget(file.path, true)}>打开</button>
+        <button type="button" className="pk-btn pk-btn-sm" onClick={() => openResult(file.path)}>打开</button>
       </span>
     </div>
   )
@@ -649,12 +688,12 @@ export function App() {
           title={collapsed ? `展开 ${dir}` : `收起 ${dir}`}
           onClick={() => toggleGroup(dir)}
           onKeyDown={(e) => {
-            if (e.isComposing) return
+            if (e.nativeEvent.isComposing || e.keyCode === 229 || e.repeat) return
             if (e.key === 'ArrowRight' && collapsed) { e.preventDefault(); toggleGroup(dir) }
             else if (e.key === 'ArrowLeft' && !collapsed) { e.preventDefault(); toggleGroup(dir) }
           }}
         >
-          <span className="tree-caret" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown', 12) }} />
+          {collapsed ? '展开' : '收起'}
         </button>
         <span
           className="tree-dir"
@@ -675,17 +714,8 @@ export function App() {
     )
   }
 
-  if (unavailableOnLinux(engineReport)) return (
-    <main className="app">
-      <section className="pk-empty-state" role="status">
-        <strong className="pk-empty-title">当前 Linux 环境没有可用的文件搜索引擎</strong>
-        <p className="pk-empty-hint">此插件使用 macOS 的 Spotlight 或 Windows 的 Everything 进行搜索。</p>
-      </section>
-    </main>
-  )
-
   return (
-    <main className="app" data-search-stage={mode === 'shell' && !hasQuery ? 'start' : 'results'}
+    <main className="app" data-preview-open={previewOpen || undefined} data-search-stage={mode === 'shell' && !hasQuery ? 'start' : 'results'}
       data-preview={mode === 'shell' && hasQuery && !showIdle && Boolean(selectedPath) || undefined}>
       <header className="shell-only">
         <div className="searchbar">
@@ -704,19 +734,12 @@ export function App() {
             <option value="size">大小</option>
           </select>
           <button id="scope-pick" type="button" className="pk-btn pk-btn-sm" title={scopeTitle} onClick={pickScope}><span>{scopeLabel}</span></button>
-          <button type="button" className="pk-iconbtn anything-settings-trigger" aria-label="偏好设置" title="偏好设置" onClick={openPrefs}>
-            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings', 16) }} />
-          </button>
+          <Button className="anything-settings-trigger" onClick={openPrefs}>设置</Button>
         </div>
-        <div className="header-meta">
-          {engineActive ? (
-            <span id="engine-badge" className="engine-badge" title={engineActive.detail}>{engineActive.label}</span>
-          ) : (
-            <span id="engine-badge" className="engine-badge" hidden></span>
-          )}
-          <div id="status" className="status" role="status" data-kind={status.kind}>{status.text}</div>
+        <div className="header-meta" role="status">
+          {checking ? '正在检测搜索服务…' : pending ? '正在搜索…' : status.text}
         </div>
-        {!hasQuery && engineActive && <div className="search-starters" role="group" aria-label="按文件类型搜索">
+        {!hasQuery && !checking && engineActive && <div className="search-starters" role="group" aria-label="按文件类型搜索">
           {['*.pdf', '*.docx', '*.xlsx', '*.png', '*.md', '*.zip'].map(pattern => (
             <button key={pattern} type="button" onClick={() => {
               kitRef.current?.setQuery(pattern)
@@ -726,38 +749,25 @@ export function App() {
           ))}
         </div>}
       </header>
-      {/* 搜索进行中的进度条：确定性动画，不遮挡内容 */}
-      <div className="search-progress" data-active={pending ? 'true' : 'false'} aria-hidden="true"><span /></div>
-      <div className="workspace" hidden={mode === 'shell' && !hasQuery && !idleView && status.kind !== 'error'}>
+      <div className="workspace" hidden={mode === 'shell' && !hasQuery && (checking || (!idleView && status.kind !== 'error'))}>
         <section className="results-col" data-paged={hasMore || undefined}>
-          <div className="quick-only quick-corner pk-float-tools">
-            <Button size="sm" className="pk-iconbtn" aria-label="文件搜索设置" title="文件搜索设置" aria-haspopup="dialog" onClick={openPrefs}>
-              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings', 16) }} />
-            </Button>
-          </div>
+          {mode === 'quick' && <header className="anything-quick-tools">
+            <span>全盘 · 相关度</span>
+            <Button size="sm" aria-haspopup="dialog" onClick={openPrefs}>设置</Button>
+          </header>}
           <div
             id="list" ref={listRef} role="listbox" tabIndex={0} aria-label="搜索结果" aria-busy={pending || loadingMore || undefined}
             onKeyDown={(e) => {
-              if (e.defaultPrevented || e.isComposing || e.target.closest('button, [role="menu"], [role="menuitem"]')) return
+              if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229 || e.repeat || e.target.closest('button, [role="menu"], [role="menuitem"]')) return
               if (e.key === 'ArrowDown') { e.preventDefault(); move(1) }
               else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1) }
               else if (e.key === 'Enter') { e.preventDefault(); void activateSelected() }
             }}
           >
-            {pending && !rows.length ? (
-              /* 搜索中的骨架行：形状与真实结果一致，出结果时位置不跳。 */
-              <div className="skeleton-list" aria-hidden="true">
-                {Array.from({ length: 8 }, (_, i) => (
-                  <div key={i} className="skeleton-row" style={{ '--i': i }}>
-                    <span className="skeleton-block skeleton-icon" />
-                    <span className="skeleton-lines">
-                      <span className="skeleton-block skeleton-name" />
-                      <span className="skeleton-block skeleton-where" />
-                    </span>
-                    <span className="skeleton-block skeleton-meta" />
-                  </div>
-                ))}
-              </div>
+            {checking && mode === 'quick' ? (
+              <div className="pk-loading-state" role="status">正在检测搜索引擎…</div>
+            ) : pending && !rows.length ? (
+              <div className="pk-loading-state" role="status">正在搜索…</div>
             ) : showIdle ? (
               idleView ? (
                 <div className="pk-empty-state">
@@ -769,11 +779,13 @@ export function App() {
                       ? mode === 'quick' ? '在 Everything 中启用 HTTP 服务器，然后在「设置」中填入端口。' : '安装 Everything（voidtools.com），在选项中启用 HTTP 服务器，然后在偏好设置填入端口。'
                       : rows[0].platform === 'darwin' ? '请检查系统的 Spotlight 搜索服务。' : '文件搜索需要 macOS 的 Spotlight 或 Windows 的 Everything。'}
                   </p>
+                  <Button size="sm" onClick={openPrefs}>设置</Button>
                 </div>
               ) : status.kind === 'error' ? (
                 <div className="pk-empty-state">
                   <strong className="pk-empty-title">{hasQuery ? '搜索失败' : '搜索引擎暂不可用'}</strong>
                   <p className="pk-empty-hint">{status.text}</p>
+                  <Button size="sm" onClick={openPrefs}>设置</Button>
                 </div>
               ) : noMatch ? (
                 <div className="pk-empty-state">
@@ -782,7 +794,8 @@ export function App() {
                 </div>
               ) : (
                 <div className="pk-empty-state">
-                  <strong className="pk-empty-title">{booted ? '输入文件关键词开始搜索' : '正在检测搜索引擎…'}</strong>
+                  <strong className="pk-empty-title">输入文件关键词开始搜索</strong>
+                  <p className="pk-empty-hint">{mode === 'quick' || !directory ? '当前范围为全盘' : scopeLabel}</p>
                 </div>
               )
             ) : groups ? (
@@ -800,21 +813,39 @@ export function App() {
               rows.map((file, index) => renderFileRow(file, index, false))
             )}
           </div>
-          {hasQuery && !showIdle && <span className="quick-only quick-search-status" role="status">{status.text}</span>}
+          {hasQuery && !showIdle && !pending && <span className="quick-only quick-search-status" role="status">{status.text}</span>}
+          {selectedPath && !pending && <div className="anything-selected">
+            <span title={selectedPath}>{selectedPath}</span>
+            <Button size="sm" onClick={() => void revealSelected()}>定位</Button>
+            {mode === 'shell' && <Button className="anything-show-preview" size="sm" onClick={() => setPreviewOpen(true)}>预览</Button>}
+            <MoreMenu label="更多" ariaLabel="文件操作" items={[
+              { key: 'copy', label: '复制路径', onSelect: copySelectedPath },
+              { key: 'trash', label: '移入废纸篓', danger: true, onSelect: askTrash },
+            ]} />
+          </div>}
           <button id="more" type="button" className="pk-btn pk-btn-sm" hidden={!hasMore} aria-controls="list"
-            aria-disabled={loadingMore || undefined} onClick={() => void runSearch(false)}>{loadingMore ? '载入中…' : '载入更多'}</button>
+            aria-disabled={loadingMore || undefined} onClick={() => void runSearch(false)}>{loadingMore ? <><span className="enest-runner" aria-hidden="true" />载入中…</> : '载入更多'}</button>
         </section>
-        <aside id="preview" className="shell-only" ref={previewRef} aria-label="文件预览" />
+        <aside className="anything-preview shell-only">
+          <Button className="anything-preview-back" size="sm" onClick={() => {
+            setPreviewOpen(false)
+            requestAnimationFrame(() => listRef.current?.focus({ preventScroll: true }))
+          }}>返回结果</Button>
+          <div id="preview" ref={previewRef} aria-label="文件预览" />
+        </aside>
       </div>
       <SettingsFrame open={prefsOpen} onClose={() => { if (!prefsSavingRef.current) setPrefsOpen(false) }}
-        title="文件搜索设置" closeLabel="取消" status={prefsStatus}>
-          <form className="prefs-form" onSubmit={(e) => void savePrefs(e)}>
+        title="文件搜索设置" closeLabel="关闭" status={prefsStatus}>
+          <form className="prefs-form" noValidate onSubmit={(e) => void savePrefs(e)}>
             <SettingsGroup title="搜索结果">
-              <SettingsRow label="单次结果上限（条）" htmlFor="anything-prefs-limit">
+              <SettingsRow label="单次结果上限（条）" note="20 至 500 条" htmlFor="anything-prefs-limit">
               <Input id="anything-prefs-limit" type="number" min={20} max={500} value={draft.resultLimit}
                 onChange={(e) => setDraft(d => ({ ...d, resultLimit: e.target.value }))} />
               </SettingsRow>
             </SettingsGroup>
+            {engineActive && <SettingsGroup title="搜索服务">
+              <SettingsRow label="当前搜索引擎"><span>{engineActive.label}</span></SettingsRow>
+            </SettingsGroup>}
             {(engineReport?.platform === 'win32' || engineReport?.active === 'everything') && <SettingsGroup title="Everything 搜索服务">
               <SettingsRow label="HTTP 端口" note="设为 0 时停用。保存后重新探测搜索引擎。" htmlFor="anything-prefs-port">
               <Input id="anything-prefs-port" type="number" min={0} max={65535} value={draft.everythingPort}
@@ -826,7 +857,8 @@ export function App() {
               </SettingsRow>
             </SettingsGroup>}
             <div className="dialog-actions">
-              <Button type="submit" variant="primary" disabled={prefsStatus?.message === '正在保存…'}>保存</Button>
+              <Button disabled={prefsStatus?.message === '正在保存…'} onClick={() => setPrefsOpen(false)}>取消</Button>
+              <Button type="submit" variant="primary" disabled={prefsStatus?.message === '正在保存…'}>{prefsStatus?.message === '正在保存…' && <span className="enest-runner" aria-hidden="true" />}保存</Button>
             </div>
           </form>
       </SettingsFrame>

@@ -191,5 +191,5 @@
 
 /* ── 动画档位尊重 ── */
 @media (prefers-reduced-motion: reduce) {
-  .dbai-cursor, .dbai-tool-dot.running, .dbai-turn-chevron, .dbai-model-chevron { animation: none !important; transition: none !important; }
+  .dbai-cursor, .dbai-turn-chevron, .dbai-model-chevron { animation: none !important; transition: none !important; }
 }

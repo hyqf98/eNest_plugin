@@ -106,7 +106,9 @@ export const LiveChart = memo(function LiveChart({ at, lines, max, rate, detaile
         const nearest = at.reduce((best, t) => Math.abs(t - target) < Math.abs(best - target) ? t : best)
         setPointer(Math.abs(nearest - target) < 3250 ? nearest : null)
       }}>
-        {empty && detailed && <span className="tm-no-chart">{at.length < 2 ? '正在采样…' : '暂无数据'}</span>}
+        {empty && detailed && (at.length < 2
+          ? <span className="pk-loading-state tm-no-chart" role="status">正在采样…</span>
+          : <span className="pk-empty-state is-compact tm-no-chart"><span>暂无数据</span></span>)}
         <div ref={layer} className="tm-stream">
           <svg viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">
             <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1">

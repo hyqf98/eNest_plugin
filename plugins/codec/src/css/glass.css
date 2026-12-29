@@ -30,3 +30,21 @@
   .codec footer { padding: 2px 8px; }
 }
 @media (max-height: 400px) { .codec { gap: 4px; } }
+
+/* 顶栏与原文、结果两块底面对齐，窄窗通过页内切换保留任一栏高度。 */
+#root .codec .topbar { padding-inline: 0; }
+#root .codec .pk-btn { min-height: 30px; white-space: nowrap; }
+#root .codec .panes { min-height: 0; padding: 0; gap: 12px; grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); overflow: hidden; }
+#root .codec .pane-head { min-height: 44px; gap: 4px; }
+#root .codec .pane-head #in-size { margin-left: auto; }
+#root .codec .pane-head .codec-result-tools { display: flex; flex-wrap: wrap; align-items: center; }
+#root .codec .chipfile { max-width: 110px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; cursor: default; }
+.codec-pane-select { display: none; }
+.codec-history-error { padding: 8px; display: flex; gap: 8px; align-items: center; }
+#root .codec .batch-row { grid-template-columns: minmax(24px, auto) minmax(0, 1fr) auto; }
+@media (max-width: 660px) {
+  #root .codec .codec-pane-select { display: flex; flex: none; }
+  #root .codec .panes { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  #root .codec[data-pane='input'] .codec-output-pane, #root .codec[data-pane='output'] .codec-input-pane { display: none; }
+  #root .codec .topbar { flex-wrap: wrap; }
+}

@@ -29,6 +29,7 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
     const id = `ssh-completion-${++nextId}`
     let owner = null, snapshot = null, items = [], index = 0, box = null, frame = null, disposed = false, automatic = null, suppressNextInput = false
     let request = null, generation = 0, remoteStatus = '', remoteTimer = null
+    let remoteLoading = false
     let waiting = false, queuedEnter = null, redraw = null, chosen=false
     const read = session => session?.draft?.active ? session.draft.snapshot() : session?.term?.readCommand?.()
     const inputElement = () => owner?.input
@@ -46,7 +47,7 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
       }
     }
     function hide({ keepAutomatic = false, keepRedraw = false,keepEnter=false } = {}) {
-      generation++; request?.abort(); request = null; remoteStatus = ''
+      generation++; request?.abort(); request = null; remoteStatus = ''; remoteLoading = false
       waiting = false; if(!keepEnter)queuedEnter=null;chosen=false
       clearTimeout(remoteTimer); remoteTimer = null
       if (frame !== null) cancelAnimationFrame(frame)
@@ -171,7 +172,10 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
       })
       list.replaceChildren(fragment)
       box.querySelector('.ssh-command-info').hidden = !items.length
-      box.querySelector('.ssh-remote-status').textContent = remoteStatus
+      const status = box.querySelector('.ssh-remote-status')
+      status.classList.toggle('pk-loading-state', remoteLoading)
+      status.classList.toggle('is-compact', remoteLoading)
+      status.textContent = remoteStatus
       box.querySelector('.ssh-command-keys span').hidden = !items.length
       const input = inputElement()
       input?.setAttribute('aria-controls', list.id)
@@ -237,6 +241,7 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
         return
       }
       items = candidates
+      remoteLoading = Boolean(plan)
       remoteStatus = plan ? `正在读取${plan.kind === 'paths' ? '远端目录' : '远端 PATH'}…` : ''
       render()
       if (items.length && fulfillEnter()) return
@@ -253,10 +258,11 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
           const selected = items[index]?.fullCommand
           items = mergeSuggestions(candidates, result.items, prefs.maxItems)
           index = Math.max(0, items.findIndex(item => item.fullCommand === selected))
+          remoteLoading = false
           remoteStatus = result.status || (!items.length ? '当前前缀没有匹配的远端候选' : '')
           render()
           fulfillEnter()
-        }).catch(error => { if (error.name !== 'AbortError' && currentRequest()) { remoteStatus = '远端读取暂不可用'; render() } })
+        }).catch(error => { if (error.name !== 'AbortError' && currentRequest()) { remoteLoading = false; remoteStatus = '远端读取暂不可用'; render() } })
       }, force ? 0 : 120)
     }
     async function accept(selected) {

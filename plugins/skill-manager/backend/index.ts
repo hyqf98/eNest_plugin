@@ -163,6 +163,31 @@ function parseToolIds(raw: unknown, custom: readonly CustomTool[]): ToolDef[] {
   return out
 }
 
+/** 只接受扫描时选中的工具路径，备用目录或管理方式变化后由用户重新选择。 */
+async function checkedTargets(input: Record<string, unknown>, settings: Awaited<ReturnType<typeof loadSettings>>): Promise<ToolDef[]> {
+  const selected = parseToolIds(input.toolIds, settings.customTools)
+  if (!input.expected) return selected
+  const expected = rec(input.expected)
+  const paths = rec(expected.paths)
+  const states = await toolStates(settings.customTools)
+  if (settings.unify !== expected.unify || settings.mainPath !== expected.mainPath || selected.length !== Object.keys(paths).length) throw new Error('安装设置已变，请重新选择位置')
+  return selected.map(tool => {
+    const actual = states.find(item => item.id === tool.id)
+    if (!actual?.present || actual.path !== paths[tool.id]) throw new Error('工具目录已变，请重新选择位置')
+    return { ...tool, path: actual.path, alt: undefined }
+  })
+}
+
+/** 逐个工具回报结果。补装只添加选中的链接，其他目录归用户管理。 */
+async function addLinks(tools: ToolDef[], dir: string): Promise<LinkResult[]> {
+  const links: LinkResult[] = []
+  for (const tool of tools) {
+    try { links.push(await linkSkill(tool, dir)) }
+    catch (error) { links.push({ toolId: tool.id, mode: 'symlink', ok: false, error: errorText(error) }) }
+  }
+  return links
+}
+
 /**
  * 安装一个技能。统一管理开着：写到主副本，给勾中的工具建软链；关着：分别写进每个工具目录。
  * 同名不覆盖：主副本里已有同名目录时，后来者写成 <名称>.<来源>。
@@ -174,7 +199,6 @@ async function install(raw: unknown): Promise<unknown> {
   const r = raw as Record<string, unknown>
   const home = homedir()
   const settings = await loadSettings(home)
-  const tools = parseToolIds(r.toolIds, settings.customTools)
   const displayName = str(r.name, 120)
   // 展示名常是中文、带空格和斜杠，当不了文件夹名。带 slug 的条目（来自 ClawHub 或 SkillHub）先拿 slug 顶上；
   // 下载后再以 SKILL.md 里声明的 name 为准，见下面 declaredName
@@ -183,6 +207,22 @@ async function install(raw: unknown): Promise<unknown> {
   // 下载之前先挡住明显不合法的（路径穿越、绝对路径），免得白下载一场
   if (name.includes('..') || name.includes('/') || name.includes('\\')) throw new Error('技能名不合法')
   const scope = currentScope()
+  if (r.resume) {
+    const resume = rec(r.resume)
+    const dir = await assertKnownSkillDir(resume.dir, settings.mainPath, settings.customTools)
+    const dirName = dir.split(sep).pop() ?? ''
+    assertDirName(dirName)
+    const origin = await loadOrigin(dirName)
+    const info = await lstat(dir)
+    if (!settings.unify || dirname(dir) !== mainDir(settings.mainPath) || !info.isDirectory() || !origin ||
+      origin.installedAt !== resume.installedAt || origin.source !== r.source || origin.device !== info.dev || origin.inode !== info.ino ||
+      JSON.stringify(origin.repo) !== JSON.stringify(r.repo ?? null) || JSON.stringify(origin.clawhub) !== JSON.stringify(r.clawhub ?? null)) {
+      throw new Error('主副本或来源已变，请重新扫描后核对')
+    }
+    const tools = await checkedTargets(r, settings)
+    if (!scope.isCurrent()) throw new Error('插件实例已变化')
+    return { unify: true, dir, installedAt: origin.installedAt, links: await addLinks(tools, dir) }
+  }
   const files = await fetchSkillFiles(r, settings.githubMirror)
   const skillFile = files.find(f => f.path === 'SKILL.md')
   if (!skillFile) throw new Error(`「${displayName || name}」这个技能里没有 SKILL.md`)
@@ -190,6 +230,7 @@ async function install(raw: unknown): Promise<unknown> {
   // 声明的名字不合规（大小写、空格、中文）或没写时，保持上面取的名字
   const declared = parseFrontmatter(new TextDecoder().decode(skillFile.bytes))?.name
   if (declared && NAME_RE.test(declared)) name = declared
+  const tools = await checkedTargets(r, await loadSettings(home))
   if (!scope.isCurrent()) throw new Error('插件实例已变化')
   assertDirName(name)
   // name 是给人看的展示名；实际文件夹名以 dir 的最后一段为准
@@ -204,12 +245,15 @@ async function install(raw: unknown): Promise<unknown> {
   const skillDir = await writeSkillFiles(parent, picked.dir, files)
   result.dir = skillDir
   result.renamed = picked.renamed
-  const links: LinkResult[] = []
-  for (const tool of tools) links.push(await linkSkill(tool, skillDir, false))
-  result.links = links
-  // 记住来源，更新时用；顺手记住这次勾了哪些工具
-  await storageSet(`skill.${picked.dir}`, { source: r.source, repo: r.repo ?? null, clawhub: r.clawhub ?? null, subpath: r.subpath ?? null, installedAt: Date.now() })
-  await saveSettings(home, { lastTools: tools.map(t => t.id) })
+  result.links = await addLinks(tools, skillDir)
+  // 主副本已落盘，即使保存偏好失败，也要交回每个目标的实际结果。
+  try {
+    const info = await lstat(skillDir)
+    const installedAt = Date.now()
+    await storageSet('skill.' + picked.dir, { source: r.source, repo: r.repo ?? null, clawhub: r.clawhub ?? null, subpath: r.subpath ?? null, installedAt, device: info.dev, inode: info.ino })
+    result.installedAt = installedAt
+    await saveSettings(home, { lastTools: tools.map(t => t.id) })
+  } catch (error) { result.warning = '记录安装信息失败：' + errorText(error) }
   return result
 }
 
@@ -305,7 +349,7 @@ async function uninstall(raw: unknown): Promise<unknown> {
   const confirmed = await confirmWithUser('卸载技能', `确定卸载「${name}」？会删除技能目录和各工具里的软链，卸载前会留一份备份。`, skillDir)
   if (!confirmed) return { ok: false, cancelled: true }
   if (!scope.isCurrent()) throw new Error('插件实例已变化')
-  const backup = await backupSkill(skillDir)
+  const backup = await backupSkill(skillDir, currentScope().context.pluginDataPath)
   const removedLinks: string[] = []
   for (const tool of [...BUILTIN_TOOLS, ...settings.customTools]) if (await unlinkSkill(tool, skillDir)) removedLinks.push(tool.id)
   await rm(skillDir, { recursive: true, force: true })
@@ -321,13 +365,12 @@ async function relink(raw: unknown): Promise<unknown> {
   const home = homedir()
   const settings = await loadSettings(home)
   const skillDir = await assertKnownSkillDir(r.dir, settings.mainPath, settings.customTools)
-  const want = parseToolIds(r.toolIds, settings.customTools)
+  const want = await checkedTargets(r, settings)
   if (!settings.unify) throw new Error('统一管理已关闭，技能是各目录里的独立拷贝，不能在这里改')
-  const links: LinkResult[] = []
+  const links = await addLinks(want, skillDir)
+  if (links.some(link => !link.ok)) return { ok: false, links }
   for (const tool of [...BUILTIN_TOOLS, ...settings.customTools]) {
-    const selected = want.some(t => t.id === tool.id)
-    if (selected) links.push(await linkSkill(tool, skillDir, true))
-    else if (await unlinkSkill(tool, skillDir)) links.push({ toolId: tool.id, mode: 'symlink', ok: true })
+    if (!want.some(t => t.id === tool.id) && await unlinkSkill(tool, skillDir)) links.push({ toolId: tool.id, mode: 'symlink', ok: true })
   }
   await saveSettings(home, { lastTools: want.map(t => t.id) })
   return { ok: true, links }
@@ -354,7 +397,7 @@ async function update(raw: unknown): Promise<unknown> {
   if (!scope.isCurrent()) throw new Error('插件实例已变化')
   const files = pickSubtree(await fetchRepo(loc, settings.githubMirror), loc.subpath)
   if (!files.some(f => f.path === 'SKILL.md')) throw new Error('源上这个目录里没有 SKILL.md')
-  const backup = await backupSkill(skillDir)
+  const backup = await backupSkill(skillDir, currentScope().context.pluginDataPath)
   // 先写到旁边的临时目录，成功后换掉旧的，中途失败旧的原样保留
   const parent = dirname(skillDir)
   const temp = join(parent, `.${skillDir.split(sep).pop()}.update-${process.pid}-${Date.now()}`)

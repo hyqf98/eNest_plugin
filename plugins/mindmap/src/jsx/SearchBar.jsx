@@ -1,5 +1,5 @@
 /**
- * SearchBar —— 顶栏的搜索条：在当前导图里按文字、备注、标签找主题
+ * SearchBar —— 目录旁的搜索条：在当前导图里按文字、备注、标签找主题
  * 只负责输入与上下翻页的界面；匹配与定位在 App 里做（runSearch / stepSearch）。
  * 没有打开时不渲染。⌘F 打开，Esc 关闭。
  */
@@ -34,6 +34,7 @@ export function SearchBar({ open, query, total, index, onChange, onClose, onStep
         aria-label="搜索主题"
         onChange={event => onChange(event.target.value)}
         onKeyDown={event => {
+          if (event.nativeEvent.isComposing) return
           if (event.key === 'Enter') { event.preventDefault(); onStep?.(event.shiftKey ? -1 : 1) }
           else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose?.() }
         }}

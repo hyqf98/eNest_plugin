@@ -28,8 +28,8 @@ export function ConfigPanel({ selected, say }) {
     }
   }, [])
 
-  if (files === null) return <div className="empty">正在加载配置清单…</div>
-  if (files.length === 0) return <div className="empty">该环境没有已知配置文件</div>
+  if (files === null) return <div className="pk-loading-state" role="status">正在加载配置清单…</div>
+  if (files.length === 0) return <div className="pk-empty-state is-compact"><span>该环境没有已知配置文件</span></div>
 
   return (
     <div className="config-list">
@@ -46,7 +46,9 @@ export function ConfigPanel({ selected, say }) {
       <Dialog open={Boolean(viewing)} onOpenChange={open => { if (!open) setViewing(null) }}>
         <DialogContent className="dev-dialog wide">
           <DialogTitle className="mono dialog-path">{viewing?.path}</DialogTitle>
-          <pre className="preview-pre">{viewing?.content === null ? '正在读取（前 4KB）…' : viewing?.content}</pre>
+          {viewing?.content === null
+            ? <div className="pk-loading-state" role="status">正在读取前 4 KB…</div>
+            : <pre className="preview-pre">{viewing?.content}</pre>}
           <div className="dialog-actions">
             <Button onClick={() => setViewing(null)}>关闭</Button>
           </div>

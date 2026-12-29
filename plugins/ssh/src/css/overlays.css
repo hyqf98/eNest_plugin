@@ -96,21 +96,6 @@
 .sftp-transfers .xfer-state.ok { color: var(--ok); }
 .sftp-transfers .xfer-state.error { color: var(--danger); }
 .sftp-transfers .xfer-bytes { color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
-.sftp-transfers .xfer-bar {
-  margin-top: 4px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.sftp-transfers .xfer-bar i {
-  display: block;
-  height: 100%;
-  background: var(--brand-strong, var(--accent));
-  border-radius: inherit;
-  transition: width 0.25s ease;
-}
-.sftp-transfers .xfer-bar.error i { background: var(--danger); }
 .sftp-transfers .xfer-error { margin-top: 3px; font-size: 11px; color: var(--danger); }
 
 /* —— 终端搜索浮层（JS 动态创建 .term-search） —— */

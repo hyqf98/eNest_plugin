@@ -3,7 +3,7 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadImage, saveHistoryEntry, loadSettings } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
-import { ReaderImage } from './widgets.jsx'
+import { ComicProgress, ReaderImage } from './widgets.jsx'
 
 const MIN_SCALE = 0.5
 const MAX_SCALE = 3
@@ -86,18 +86,6 @@ export function ReaderPage({ params, onExit, kit }) {
     if (!s.outlinePinned) setOutlineOpen(false)
     if (!s.toolsPinned) setToolsOpen(false)
   }, [error])
-
-  // 加载完成 → 1s 后若鼠标不贴边且未 pin，收起两侧（加载中不维持展开）
-  useEffect(() => {
-    if (loading) return
-    const t = setTimeout(() => {
-      const s = dockStateRef.current
-      if (!s.outlinePinned) setOutlineOpen(false)
-      if (!s.toolsPinned) setToolsOpen(false)
-    }, 1000)
-    return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading])
 
   // 设置开启「自动缓存」时，阅读的章节后台静默离线
   useEffect(() => {
@@ -238,6 +226,8 @@ export function ReaderPage({ params, onExit, kit }) {
     if (which === 'outline' ? outlinePinned : toolsPinned) return
     if (hideTimers.current[which]) clearTimeout(hideTimers.current[which])
     hideTimers.current[which] = setTimeout(() => {
+      const side = which === 'outline' ? 'left' : 'right'
+      if (document.querySelector('.ch-dock-' + side + ':is(:hover,:focus-within,.is-pinned)')) return
       if (which === 'outline') setOutlineOpen(false); else setToolsOpen(false)
     }, AUTO_HIDE_MS)
   }
@@ -269,15 +259,23 @@ export function ReaderPage({ params, onExit, kit }) {
     else if (toolsOpen) scheduleHide('tools')
   }, [toolsPinned])  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 进入阅读器时侧栏闪现一次，提示左右有浮动面板（收起时读实时 pin 状态）
-  useEffect(() => {
-    showOutline()
-    showTools()
-    const t1 = setTimeout(() => { if (!dockStateRef.current.outlinePinned) setOutlineOpen(false) }, 1600)
-    const t2 = setTimeout(() => { if (!dockStateRef.current.toolsPinned) setToolsOpen(false) }, 1600)
-    return () => { clearTimeout(t1); clearTimeout(t2) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // 文字入口打开后直接固定。键盘焦点或指针留在面板内时，悬停预览不自动收起。
+  const toggleDock = which => {
+    const left = which === 'outline'
+    const opening = left ? !outlineOpen : !toolsOpen
+    if (left || window.innerWidth < 960) {
+      setOutlinePinned(left && opening)
+      setOutlineOpen(left && opening)
+    }
+    if (!left || window.innerWidth < 960) {
+      setToolsPinned(!left && opening)
+      setToolsOpen(!left && opening)
+    }
+    if (opening) requestAnimationFrame(() => {
+      const side = left ? 'left' : 'right'
+      document.querySelector('.ch-dock-' + side + '.is-open button')?.focus()
+    })
+  }
 
   /* ---------------- 键盘 ---------------- */
   const goEp = useCallback((target) => {
@@ -291,7 +289,13 @@ export function ReaderPage({ params, onExit, kit }) {
   }, [epId, recordHistory])
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') void exit()
+      if (e.defaultPrevented || e.isComposing) return
+      if (e.key === 'Escape') {
+        if (!outlineOpen && !toolsOpen) return void exit()
+        const side = toolsOpen && (!outlineOpen || e.target.closest?.('.ch-dock-right')) ? 'tools' : 'outline'
+        toggleDock(side)
+        document.getElementById('ch-' + side)?.focus()
+      } else if (e.target.matches?.('input, textarea, select, [role=slider]')) return
       else if (e.key === 'ArrowLeft') goEp(prevEp)
       else if (e.key === 'ArrowRight') goEp(nextEp)
       else if (e.key === '+' || e.key === '=') setScaleTop(scaleRef.current * 1.15)
@@ -347,9 +351,13 @@ export function ReaderPage({ params, onExit, kit }) {
 
   return (
     <div className="ch-reader" style={{ '--reader-scale': scale, '--reader-gap': `${settings.readerGap ?? 4}px` }}>
+      <div className="ch-reader-nav">
+        <button type="button" id="ch-outline" className="pk-btn pk-btn-sm" aria-expanded={outlineOpen} onClick={() => toggleDock('outline')}>{outlineOpen ? '收起目录' : '目录'}</button>
+        <button type="button" id="ch-tools" className="pk-btn pk-btn-sm" aria-expanded={toolsOpen} onClick={() => toggleDock('tools')}>{toolsOpen ? '收起工具' : '工具'}</button>
+      </div>
       {/* 阅读视口：整个插件区域 */}
       <div className="ch-reader-scroll" ref={scrollRef} onDoubleClick={() => setScaleTop(1)}>
-        {loading && <div className="ch-reader-loading"><span className="ch-reader-spin" /> 正在加载章节…</div>}
+        {loading && <div className="pk-loading-state" role="status">正在加载章节…</div>}
         {error && (
           <div className="ch-reader-error">
             <p>章节加载失败</p>
@@ -367,6 +375,7 @@ export function ReaderPage({ params, onExit, kit }) {
                 epId={epId}
                 url={url}
                 index={i}
+                current={pageNo === i + 1}
               />
             ))}
           </div>
@@ -387,6 +396,8 @@ export function ReaderPage({ params, onExit, kit }) {
       {/* 左：章节大纲浮动栏 */}
       <aside
         className={`ch-dock ch-dock-left ${outlineOpen ? 'is-open' : ''} ${outlinePinned ? 'is-pinned' : ''}`}
+        inert={outlineOpen ? undefined : ''}
+        onBlur={() => scheduleHide('outline')}
         onMouseEnter={() => showOutline()}
         onMouseLeave={() => scheduleHide('outline')}
         aria-label="章节大纲"
@@ -420,6 +431,8 @@ export function ReaderPage({ params, onExit, kit }) {
       {/* 右：功能浮动栏 */}
       <aside
         className={`ch-dock ch-dock-right ${toolsOpen ? 'is-open' : ''} ${toolsPinned ? 'is-pinned' : ''}`}
+        inert={toolsOpen ? undefined : ''}
+        onBlur={() => scheduleHide('tools')}
         onMouseEnter={() => showTools()}
         onMouseLeave={() => scheduleHide('tools')}
         aria-label="阅读工具"
@@ -452,6 +465,7 @@ export function ReaderPage({ params, onExit, kit }) {
                 ? <><span className="ch-btn-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('check') }} />已缓存</>
                 : '缓存本章'}
           </button>
+          {chapterCaching && <ComicProgress label="缓存本章" done={cachePct} total={100} />}
           <div className="ch-zoom">
             <button className="pk-iconbtn pk-iconbtn--sm" onClick={() => setScaleTop(scaleRef.current / 1.15)} title="缩小" aria-label="缩小" dangerouslySetInnerHTML={{ __html: pkIcon('minus') }} />
             <button className="ch-zoom-value pk-mono" onClick={() => setScaleTop(1)} title="双击复位">

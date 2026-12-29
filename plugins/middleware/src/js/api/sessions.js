@@ -87,12 +87,25 @@ export const vault = {
 /* —— 持久化 KV —— */
 
 export const storage = {
-  async get(key, fallback = null) {
+  async get(key, fallback = null, { strict = false } = {}) {
     try {
-      const v = await host()?.storage?.get?.(key)
+      const s = host()?.storage
+      if (typeof s?.get !== 'function') throw new Error('宿主存储不可用')
+      const v = await s.get(key)
       return v === undefined || v === null ? fallback : v
     } catch {
+      if (strict) throw new Error('无法读取本机连接或工作区，请重新打开中间件重试。')
       return fallback
+    }
+  },
+  async commit(key, value) {
+    const s = host()?.storage
+    if (typeof s?.commit !== 'function') throw new Error('宿主存储不可用，请重新打开中间件重试。')
+    try {
+      const result = await s.commit([{ op: 'set', key, value }])
+      if (result === false) throw new Error('宿主拒绝写入')
+    } catch {
+      throw new Error('未能保存连接，请检查本机存储后重试。')
     }
   },
   async set(key, value) {

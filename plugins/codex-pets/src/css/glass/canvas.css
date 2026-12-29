@@ -12,7 +12,8 @@ html[data-pk-glass] #root {
 
 /* 全幅商店画布，所有路由都在导航和分页之间滚动。 */
 #root .cp {
-  --shop-gutter: clamp(16px, 3.5vw, 54px);
+  --shop-gutter: clamp(16px, 3vw, 54px);
+  gap: 0;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -28,7 +29,7 @@ html[data-pk-glass] #root {
   min-height: 0;
 }
 #root .cp-body { padding: 0; overflow: auto; }
-#root .cp-route { padding: 18px var(--shop-gutter); min-height: min-content; gap: 14px; }
+#root .cp-route { padding: 14px var(--shop-gutter); min-height: min-content; gap: 14px; }
 #root .cp-route > * { flex-shrink: 0; }
 #root .cp-foot {
   flex: none;

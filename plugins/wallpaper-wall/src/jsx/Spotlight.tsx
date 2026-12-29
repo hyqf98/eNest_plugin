@@ -1,12 +1,13 @@
 // 首屏独立取榜单，保留搜索页的筛选条件和翻页位置。
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { I18nKey } from '../i18n'
-import { media, sources } from '../js/api'
+import { media } from '../js/api'
+import { useSpotlight } from '../js/useSpotlight'
 import { useLibraryThumbnail, useThumbnail } from '../js/useThumbnail'
 import type { DownloadProgress, SourceListEntry } from '../shared/contracts'
-import { Button } from '../ui'
-import { Icon, Spinner } from './common'
-import { defaultFilters } from './FacetBar'
+import { displayCredit } from '../shared/contracts'
+import { Button, Select } from '../ui'
+import { Icon, ProgressBar, Loading } from './common'
 import type { GridItem } from './WallpaperCard'
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
   busyKey: string
   download?: DownloadProgress
   canSet: boolean
+  target: string
   t: (key: I18nKey) => string
   onBrowse: () => void
   onSettings: () => void
@@ -25,12 +27,25 @@ interface Props {
   onDownload: (entry: GridItem) => void
 }
 
-function Artwork({ entry, active, t }: Pick<Props, 'active' | 't'> & { entry: GridItem }) {
+// 有的来源给缩略图和预览返回同一地址。只获取一次，由预览管线直接生成展示图。
+function smallerThumbnail(entry?: GridItem) {
+  if (!entry || entry.library) return
+  const { previewUrl, thumbUrl } = entry.item
+  return previewUrl && previewUrl !== thumbUrl ? thumbUrl : undefined
+}
+
+function Artwork({ entry, active, next, previous, t, onReady }: Pick<Props, 'active' | 't'> & {
+  entry: GridItem
+  onReady: (key: string) => void
+  next?: GridItem
+  previous?: GridItem
+}) {
   const { item, library } = entry
-  const remote = useThumbnail(library ? undefined : item.thumbUrl, item.thumbHeaders)
-  const local = useLibraryThumbnail(library?.id ?? '')
+  const target = library?.id ?? item
+  const [preview, setPreview] = useState(() => media.cachedPreview(target))
+  const remote = useThumbnail(active && !preview ? smallerThumbnail(entry) : undefined, item.thumbHeaders, true)
+  const local = useLibraryThumbnail(!active || preview ? '' : library?.id ?? '', true)
   const thumb = library ? local : remote
-  const [preview, setPreview] = useState<string | null>()
 
   useEffect(() => {
     if (!active || preview !== undefined) return
@@ -38,65 +53,51 @@ function Artwork({ entry, active, t }: Pick<Props, 'active' | 't'> & { entry: Gr
     // 快速翻页只读取缩略图。停留后再请求大图，晚到的结果只属于这一张。
     const timer = window.setTimeout(async () => {
       try {
-        const result = library ? await media.libraryPreview(library.id) : await media.preview(item)
+        const result = await media.preview(target)
         if (!stale) setPreview(result.dataUrl ?? null)
       } catch {
         if (!stale) setPreview(null)
       }
-    }, 300)
+    }, 160)
     return () => { stale = true; window.clearTimeout(timer) }
-  }, [active, preview, library, item])
-
-  const src = preview || thumb.dataUrl
-  return src ? <img className="wh-feature-image" src={src} alt={item.title} draggable={false} />
-    : <div className="wh-feature-state">{preview === undefined || thumb.loading ? <Spinner /> : t('state.error')}</div>
-}
-
-export function Spotlight({ active, providers, library, busyKey, download, canSet, t, onBrowse, onSettings, onLibrary, onOpen, onSet, onDownload }: Props) {
-  const [playlist, setPlaylist] = useState<GridItem[] | null>(null)
-  const [index, setIndex] = useState(0)
-  const provider = providers.find(source => source.id === playlist?.[0]?.item.sourceId && source.enabled)
-  const entries = provider && playlist ? playlist : library.filter(entry => entry.item.mediaType === 'image')
-  const count = entries.length
-  const current = index % (count || 1)
-  const entry = entries[current]
+  }, [active, preview, target])
 
   useEffect(() => {
-    if (!active || provider || playlist?.length === 0) return
-    let cancelled = false
-    // 同一来源同时只允许一个搜索请求，离开首屏后交给搜索页处理。
-    async function load() {
-      const available = providers.filter(source => source.enabled && source.mediaTypes.includes('image') && (!source.requiresKey || source.hasKey))
-      const primary = available.find(source => source.id === 'wallhaven') ?? available[0]
-      const backup = available.find(source => source.id === 'bing-daily') ?? available[1]
-      for (const source of new Set([primary, backup])) {
-        if (cancelled) return
-        if (!source) continue
-        const filters = defaultFilters(source.facets ?? { items: [] })
-        if (source.id === 'wallhaven') Object.assign(filters, { sorting: 'toplist', ratios: '16x9', atleast: '1920x1080' })
+    if (!active || !preview || !next) return
+    let stale = false
+    // 当前大图就绪且停留片刻后再顺序预热。换图或离开立即停止派发。
+    const timer = window.setTimeout(async () => {
+      for (const neighbor of [next, previous]) {
+        if (!neighbor || stale) return
         try {
-          const result = await sources.search({ sourceId: source.id, filters, page: 1, perPage: 24, requestId: 'spotlight' })
-          if (cancelled) return
-          const images = result.items.filter(item => item.mediaType === 'image')
-          if (!images.length) continue
-          setPlaylist(images.map(item => ({ key: item.sourceId + ':' + item.remoteId, item })))
-          setIndex(0)
-          return
-        } catch { /* 来源不可用时继续尝试已开启的备用来源。 */ }
+          await media.preload(neighbor.library?.id ?? neighbor.item)
+        } catch { /* 预热失败可在实际打开时重试。 */ }
       }
-      if (!cancelled) setPlaylist([])
-    }
-    void load()
-    return () => { cancelled = true }
-  }, [active, providers, provider, playlist])
+    }, 320)
+    return () => { stale = true; window.clearTimeout(timer) }
+  }, [active, next, previous, preview])
 
-  const step = useCallback((delta: number) => {
-    setIndex(value => (value + delta + count) % count)
-  }, [count])
+  useEffect(() => () => onReady(''), [onReady])
+  const src = preview || thumb.dataUrl
+  if (src) return <img className="wh-feature-image" src={src} alt={displayCredit(item).title} onLoad={() => onReady(entry.key)} onError={() => onReady('')} draggable={false} />
+  return (
+    <div className="wh-feature-state">
+      {preview === undefined || thumb.loading ? <Loading label={t('discover.loading')} /> : (
+        <>
+          <span role="alert">{t('state.error')}</span>
+          <Button onClick={() => setPreview(undefined)}>{t('action.retry')}</Button>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function Spotlight({ active: visible, providers, library, busyKey, download, canSet, target, t, onBrowse, onSettings, onLibrary, onOpen, onSet, onDownload }: Props) {
+  const { active, available, provider, selectSource, step, entry, count, current, next, previous, loading, retry } = useSpotlight(visible, providers, library)
   useEffect(() => {
     if (!active || count < 2) return
     const keyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || document.querySelector('[role="dialog"]')) return
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || document.querySelector('[role="dialog"], [role="listbox"]')) return
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault()
         step(event.key === 'ArrowRight' ? 1 : -1)
@@ -106,46 +107,53 @@ export function Spotlight({ active, providers, library, busyKey, download, canSe
     return () => window.removeEventListener('keydown', keyDown)
   }, [active, count, step])
 
-  // 与搜索网格复用缩略图缓存，只为相邻图片预热。
-  const next = active && provider && count > 1 ? entries[(current + 1) % count] : undefined
-  const previous = active && provider && count > 2 ? entries[(current + count - 1) % count] : undefined
-  useThumbnail(next?.item.thumbUrl, next?.item.thumbHeaders)
-  useThumbnail(previous?.item.thumbUrl, previous?.item.thumbHeaders)
+  // 本地库的缩略图由宿主管理，避免把本地条目当作远端地址请求。
+  useThumbnail(smallerThumbnail(next), next?.item.thumbHeaders)
+  useThumbnail(smallerThumbnail(previous), previous?.item.thumbHeaders)
 
+  const [loadedKey, setLoadedKey] = useState('')
+  const credit = entry && displayCredit(entry.item)
   const allowed = entry?.library || entry?.item.downloadAllowed
   const downloading = download && download.remoteId === entry?.item.remoteId && download.sourceId === entry.item.sourceId
-  const busy = busyKey === entry?.key || downloading
+  const busy = Boolean(busyKey || downloading || loadedKey !== entry?.key)
   return (
     <section className="wh-feature" aria-label={t('feature.title')}>
-      {entry ? <Artwork key={entry.key} entry={entry} active={active} t={t} /> : (
-        <div className="wh-feature-state">
-          {playlist === null ? <Spinner label={t('state.loading')} /> : <>
+      {entry ? <Artwork key={entry.key} entry={entry} onReady={setLoadedKey} next={next} previous={previous} active={active} t={t} /> : (
+        <div className={loading ? 'wh-feature-state' : 'wh-feature-state pk-empty-state'}>
+          {loading ? <Loading label={t('discover.loading')} /> : <>
+            <Icon name="wallpaper" size={32} />
             <span>{t('feature.empty')}</span>
-            <Button onClick={() => setPlaylist(null)}><Icon name="refresh" />{t('action.retry')}</Button>
+            {provider && <Button onClick={retry}>{t('action.retry')}</Button>}
           </>}
         </div>
       )}
       <div className="wh-feature-head">
-        <Button variant="ghost" aria-label={t('nav.library')} title={t('nav.library')} onClick={onLibrary}><Icon name="folder" size={18} /></Button>
-        <Button variant="ghost" aria-label={t('nav.settings')} title={t('nav.settings')} onClick={onSettings}><Icon name="settings" size={18} /></Button>
+        {provider && <Select className="wh-feature-source" value={provider.id} ariaLabel={t('label.sources')}
+          options={available.map(source => ({ value: source.id, label: source.name }))} onChange={selectSource} />}
+        <Button variant="ghost" onClick={onBrowse}>{t('feature.search')}</Button>
+        <Button variant="ghost" aria-label={t('nav.library')} title={t('nav.library')} onClick={onLibrary}>{t('nav.library')}</Button>
+        <Button variant="ghost" aria-label={t('nav.settings')} title={t('nav.settings')} onClick={onSettings}>{t('nav.settings')}</Button>
       </div>
       {entry && <div className="wh-feature-caption">
         <div className="wh-feature-title" aria-live="polite">
-          <span>{current + 1} / {count} · {provider?.name || t('nav.library')}
-            {entry.item.author && entry.item.author !== provider?.name && <> · {entry.item.author}</>}
+          <strong title={credit?.title}>{credit?.title}</strong>
+          <span>{current + 1} / {count}{entry.library && <> · {t('nav.library')}</>}
+            {credit?.author && credit?.author !== provider?.name && <> · {credit?.author}</>}
             {downloading && <> · {t('action.downloading')} {download.percent != null && Math.round(download.percent) + '%'}</>}
           </span>
-          <strong title={entry.item.title}>{entry.item.title}</strong>
+          {downloading && <ProgressBar percent={download.percent} label={t('action.downloading')} />}
         </div>
         <div className="wh-feature-dock">
-          {count > 1 && <Button variant="ghost" onClick={() => step(-1)} aria-label={t('action.previous')}><Icon name="chevron-left" size={20} /></Button>}
-          <Button variant="ghost" onClick={() => onOpen(entry)} title={t('feature.details')} aria-label={t('feature.details')}><Icon name="info" size={18} /></Button>
-          {canSet && allowed && <Button className="wh-feature-apply" onClick={() => onSet(entry)} disabled={busy}><Icon name="monitor" />{t('action.setWallpaper')}</Button>}
-          {!entry.library && allowed && <Button variant="ghost" onClick={() => onDownload(entry)} disabled={busy} aria-label={t('action.download')} title={t('action.download')}>{busy ? <Spinner /> : <Icon name="download" size={18} />}</Button>}
-          {count > 1 && <Button variant="ghost" onClick={() => step(1)} aria-label={t('action.next')}><Icon name="chevron-right" size={20} /></Button>}
+          {count > 1 && <Button variant="ghost" onClick={() => step(-1)}>{t('action.previous')}</Button>}
+          {count > 1 && <Button variant="ghost" onClick={() => step(1)}>{t('action.next')}</Button>}
+          <Button variant="ghost" onClick={() => onOpen(entry)}>{t('feature.details')}</Button>
+          {!entry.library && allowed && <Button className="wh-feature-save" variant="ghost" onClick={() => onDownload(entry)} disabled={busy}>{t('action.download')}</Button>}
+          {canSet && allowed && <>
+            <span className="wh-feature-target" title={target}>{target}</span>
+            <Button className="wh-feature-apply" onClick={() => onSet(entry)} disabled={busy}>{t('action.setWallpaper')}</Button>
+          </>}
         </div>
       </div>}
-      <Button className="wh-feature-search" variant="ghost" onClick={onBrowse}>{t('feature.search')}<Icon name="chevron-right" /></Button>
     </section>
   )
 }

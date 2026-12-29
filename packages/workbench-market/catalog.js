@@ -1,20 +1,29 @@
+import { releaseHandles } from '@enest/plugin-kit/file-inputs'
 import { extensionId, MAX_INDEX_ENTRIES, MAX_ZIP_BYTES, releaseAssetFile, versionNumber } from '@enest/workbench-extensions/contract'
 
 export async function readPackageFolder(target, handleId, files) {
   const { entries, directory } = await files.list({ handleId })
-  if (!Array.isArray(entries) || directory?.kind !== 'directory' || typeof directory.id !== 'string' || !directory.id || typeof directory.name !== 'string') throw new Error('宿主未返回有效的本地目录。')
-  const packages = []
-  for (const entry of entries) {
-    if (entry?.kind !== 'file' || typeof entry.id !== 'string' || !entry.id || typeof entry.name !== 'string' || !entry.name.startsWith(`${target}-`) || !entry.name.endsWith('.zip') || !Number.isSafeInteger(entry.size) || entry.size <= 0 || entry.size > MAX_ZIP_BYTES) continue
-    const match = /^([a-z][a-z0-9-]*)-(\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?)$/.exec(entry.name.slice(target.length + 1, -4))
-    if (!match) continue
-    try {
-      const id = extensionId(match[1]), version = versionNumber(match[2])
-      if (releaseAssetFile(target, id, version) === entry.name) packages.push({ id, version, size: entry.size, source: 'local', handleId: entry.id })
-    } catch { continue }
-    if (packages.length > MAX_INDEX_ENTRIES) throw new Error(`此目录超过 ${MAX_INDEX_ENTRIES} 个驱动包，请选择更小的目录。`)
+  let kept = new Set()
+  try {
+    if (!Array.isArray(entries) || directory?.kind !== 'directory' || typeof directory.id !== 'string' || !directory.id || typeof directory.name !== 'string') throw new Error('宿主未返回有效的本地目录。')
+    const packages = []
+    for (const entry of entries) {
+      if (entry?.kind !== 'file' || typeof entry.id !== 'string' || !entry.id || typeof entry.name !== 'string' || !entry.name.startsWith(`${target}-`) || !entry.name.endsWith('.zip') || !Number.isSafeInteger(entry.size) || entry.size <= 0 || entry.size > MAX_ZIP_BYTES) continue
+      const match = /^([a-z][a-z0-9-]*)-(\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?)$/.exec(entry.name.slice(target.length + 1, -4))
+      if (!match) continue
+      try {
+        const id = extensionId(match[1]), version = versionNumber(match[2])
+        if (releaseAssetFile(target, id, version) === entry.name) packages.push({ id, version, size: entry.size, source: 'local', handleId: entry.id })
+      } catch { continue }
+      if (packages.length > MAX_INDEX_ENTRIES) throw new Error(`此目录超过 ${MAX_INDEX_ENTRIES} 个驱动包，请选择更小的目录。`)
+    }
+    kept = new Set(packages.map(entry => entry.handleId))
+    return { id: handleId, name: directory.name || '已选目录', packages }
+  } finally {
+    // list 同时给目录副本和所有子项签发句柄。只保留选中的原目录及可安装的包。
+    const issued = Array.isArray(entries) ? [...entries, directory] : [directory]
+    await releaseHandles(files, issued.filter(item => item?.id !== handleId && !kept.has(item?.id)))
   }
-  return { id: directory.id, name: directory.name || '已选目录', packages }
 }
 
 export const catalogFailureSource = error => error.split(':', 1)[0].toLowerCase()

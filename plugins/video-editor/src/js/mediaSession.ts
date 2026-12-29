@@ -69,12 +69,9 @@ export async function readSaved(): Promise<SavedProject | null> {
   }
 }
 
-export async function writeSaved(value: SavedProject | null): Promise<void> {
-  try {
-    await host.storage.set(STORAGE_KEY, value)
-  } catch {
-    // 存不下不该打断剪辑；下次改动时再存
-  }
+/** 切换素材和关闭前要等写入确认，保存失败时由编辑器保留当前工程。 */
+export async function writeSaved(value: SavedProject): Promise<void> {
+  await host.storage.commit(STORAGE_KEY, value)
 }
 
 export interface OpenRequest {

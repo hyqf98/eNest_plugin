@@ -44,8 +44,27 @@
         "dsh profiles",
         "dsh内核"
       ]
+    },
+    {
+      "code": "tray.card",
+      "title": "DSH 运行任务",
+      "explain": "查看正在执行的会话，打开驾驶舱",
+      "cmds": [],
+      "activation": { "type": "command" }
     }
   ],
+  "contributes": {
+    "trayCards": [
+      {
+        "id": "tasks",
+        "title": "DSH 运行任务",
+        "titles": { "en-US": "DSH active tasks" },
+        "file": "assets/vendor/dsh/card.html",
+        "code": "tray.card",
+        "refreshIntervalMs": 5000
+      }
+    ]
+  },
   "ui": {
     "chrome": "none",
     "themeAware": true,

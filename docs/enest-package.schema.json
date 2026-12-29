@@ -2,13 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enest.local/schemas/enest-package.json",
   "title": "eNest package.json enest 段（本地开发环境声明）",
-  "description": "插件 package.json 的可选 enest 段：壳子按此解析开发服务启动与构建命令，不预设工具链。全部字段可省略；缺省走 scripts 约定回退（dev→start / build→pack）与锁文件包管理器检测（pnpm/yarn/bun/npm，兜底 npm）。畸形字段被宿主静默忽略。dev 服务 URL 优先级：enest.dev.url > plugin.json development.main。",
+  "description": "插件 package.json 可选的 enest 段。按 scripts.dev、scripts.start 和 scripts.build、scripts.pack 的顺序查找脚本，按锁文件识别包管理器。没有 package.json 的独立工程可在本地 enest.dev.json 使用直接命令、环境变量、服务地址、构建预览和产物目录。",
   "type": "object",
   "properties": {
     "dev": {
       "type": "object",
-      "description": "dev（开发）模式：开发服务启动命令与入口",
+      "description": "开发服务或构建预览的入口",
       "properties": {
+        "preview": {
+          "const": "build",
+          "description": "无开发服务时，即使源码根有 index.html 也执行完整构建并从产物目录调试。需要配置构建命令。"
+        },
         "url": {
           "type": "string",
           "description": "dev 服务入口 HTTP(S) URL，不含凭据与 fragment；优先于 plugin.json development.main"
@@ -16,7 +20,7 @@
         "command": {
           "type": "string",
           "minLength": 1,
-          "description": "原始命令逃生舱（非 node 工具链/特殊启动方式），整行交系统 shell 执行；{port} 占位符在端口漂移时替换。声明后忽略 manager/script/portArgs"
+          "description": "由系统命令行直接启动。{port} 每次都替换为实际端口。声明后忽略 manager、script 和 portArgs。"
         },
         "manager": {
           "type": "string",
@@ -31,7 +35,7 @@
         "portArgs": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
-          "description": "端口漂移参数模板，{port} 占位；缺省 [\"--\",\"--port={port}\"]。实际端口同时注入 ENEST_DEV_PORT 环境变量"
+          "description": "更换端口时追加的脚本参数。默认传入 --port={port}，npm 在前面加 -- 分隔。也可读取 ENEST_DEV_PORT 环境变量。"
         },
         "env": {
           "type": "object",
@@ -43,12 +47,12 @@
     },
     "build": {
       "type": "object",
-      "description": "prod（正式包）模式的构建命令；缺省按 scripts.build → scripts.pack 回退",
+      "description": "完整构建命令，缺省按 scripts.build → scripts.pack 回退",
       "properties": {
         "command": {
           "type": "string",
           "minLength": 1,
-          "description": "原始构建命令逃生舱，整行交系统 shell 执行"
+          "description": "由系统命令行直接执行，工具自行准备依赖。"
         },
         "manager": {
           "type": "string",
@@ -68,10 +72,14 @@
       },
       "additionalProperties": false
     },
+    "backend": {
+      "$ref": "#/properties/build",
+      "description": "仅构建后端或后台入口的命令，需显式指定 command 或 script。"
+    },
     "output": {
       "type": "string",
       "minLength": 1,
-      "description": "构建产物目录（相对插件源码根）；缺省 dist。prod 模式从该目录加载产物"
+      "description": "源码根内的产物子目录，缺省 dist。构建预览从该目录加载。"
     }
   },
   "additionalProperties": false

@@ -7,7 +7,7 @@ import './css/glass.css'
 
 window.PluginKit.useAppearanceLayout({
   plugin: 'timestamp', family: 'instrument', scope: '#root',
-  regions: { navigation: 'nav', toolbar: 'header', main: '.converter', auxiliary: '.clock-panel', status: 'footer' }
+  regions: { navigation: '.time-mode', toolbar: '.time-tools', main: '.pane-scroll', auxiliary: '.clock-panel', status: 'footer' }
 })
 
 import { createElement } from 'react'

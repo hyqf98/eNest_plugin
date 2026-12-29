@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 /**
  * inspect.js — 结构与观测页面：资源中心（KPI / 表格 / 自动刷新）、结构页（对象列表 / 键扫描 / 定义 / 表设计）、数据与结构比较。
  * 所有函数接收 DatabaseWorkbench 实例 wb（原类方法体原样搬出，this → wb）。
@@ -210,7 +211,7 @@ export async function renderScannableKeys(wb) {
   const target = wb.pageRoot.querySelector('[data-objects]'); let cursor, keys = new Set()
   target.innerHTML = keyScannerMarkup()
   const scan = async (restart) => {
-    const status = target.querySelector('[data-scan-status]'); if (restart) { cursor = undefined; keys = new Set() }; status.textContent = '扫描中…'
+    const status = target.querySelector('[data-scan-status]'); if (restart) { cursor = undefined; keys = new Set() }; showLoading(status, '扫描中…')
     try { const result = await DbHost.workbench('keys.scan', { sessionKey: wb.ctx.sessionKey(), cursor, match: target.querySelector('[data-pattern]').value || '*', count: 200 }); if (!target.isConnected) return; cursor = result.cursor; result.keys.forEach((key) => keys.add(key)); target.querySelector('.wb-object-list').innerHTML = scannedKeysMarkup(keys); bindObjectButtons(wb, target); target.querySelector('[data-scan-more]').hidden = !result.hasMore; status.textContent = `已扫描 ${keys.size} 个键${result.hasMore ? ' · 仍有后续游标' : ' · 本轮完成'}` } catch (error) { status.textContent = error.message }
   }
   target.querySelector('[data-scan]').onclick = () => void scan(true); target.querySelector('[data-scan-more]').onclick = () => void scan(false); await scan(true)

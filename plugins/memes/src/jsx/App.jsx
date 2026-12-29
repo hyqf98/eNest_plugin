@@ -2,7 +2,6 @@ import * as React from 'react'
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
-import { pkIcon } from '@enest/plugin-kit/icons'
 import * as UI from '../ui/index.jsx'
 import { listFavorites } from '../js/favorites.mjs'
 import { HomePage } from './HomePage.jsx'
@@ -13,7 +12,7 @@ const TILE_SIZES = [['compact', '紧凑'], ['regular', '标准'], ['large', '大
 const DISPLAY_DEFAULTS = { tileSize: 'regular' }
 const normalizeDisplay = prefs => ({ tileSize: TILE_SIZES.some(([value]) => value === prefs.tileSize) ? prefs.tileSize : 'regular' })
 
-// 浏览与收藏共用顶部入口，缩略图大小在两个页面同步生效。
+// 浏览与收藏互相切换，缩略图大小在两个页面同步生效。
 const TILE_WIDTHS = { compact: 128, regular: 168, large: 216 }
 
 export function App() {
@@ -62,16 +61,21 @@ export function App() {
   }, [])
 
   const tileWidth = TILE_WIDTHS[display.value.tileSize]
-  const navigation = (
+  const navigation = (refresh, refreshing) => (
     <nav className="mm-navigation" aria-label="表情包">
-      <UI.Segmented
-        ariaLabel="表情包视图"
-        value={view}
-        onChange={setView}
-        options={[{ value: 'browse', label: '浏览' }, { value: 'favorites', label: '收藏夹' }]}
-      />
-      <button type="button" className="pk-iconbtn" aria-label="表情包设置" title="设置" onClick={() => setSettingsOpen(true)}
-        dangerouslySetInnerHTML={{ __html: pkIcon('settings', 16) }} />
+      <UI.Button className="mm-library" variant="ghost" onClick={() => setView(view === 'browse' ? 'favorites' : 'browse')}>
+        {view === 'browse' ? '收藏夹' : '返回浏览'}
+        {view === 'browse' && favIds.size > 0 && <span>{favIds.size}</span>}
+      </UI.Button>
+      {refresh && <UI.Button className="mm-wide" disabled={refreshing} onClick={refresh}>{refreshing ? '刷新中' : '刷新'}</UI.Button>}
+      <UI.Button className={refresh ? 'mm-wide' : ''} onClick={() => setSettingsOpen(true)}>设置</UI.Button>
+      {refresh && <UI.DropdownMenu>
+        <UI.DropdownMenuTrigger asChild><button type="button" className="pk-btn mm-more">更多</button></UI.DropdownMenuTrigger>
+        <UI.DropdownMenuContent>
+          <UI.DropdownMenuItem disabled={refreshing} onSelect={refresh}>刷新</UI.DropdownMenuItem>
+          <UI.DropdownMenuItem onSelect={() => setSettingsOpen(true)}>设置</UI.DropdownMenuItem>
+        </UI.DropdownMenuContent>
+      </UI.DropdownMenu>}
     </nav>
   )
   const body = view === 'favorites'

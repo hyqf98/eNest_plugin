@@ -1,224 +1,51 @@
-/* 密码生成参数与结果按可用宽度排列。 */
-
-#root {
-  display: grid;
-  place-items: center;
-  padding: var(--glass-frame-inset);
+/* 参数与结果共享顶线，生成操作常驻底部。 */
+#root { display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 12px; }
+.pkgen { width: min(1080px, 100%); height: min(720px, 100%); min-height: 0; display: flex; flex-direction: column; }
+#root .pkgen .layout {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(288px, 1fr) minmax(264px, 1.65fr); gap: 8px; overflow: hidden;
 }
-
-.pkgen {
-  width: min(1080px, 100%);
-  height: min(720px, 100%);
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+#root .pkgen :is(.params,.board) {
+  min-width: 0; min-height: 0; background: var(--pk-glass-panel); border: 1px solid var(--pk-glass-edge);
+  border-radius: 12px;
 }
-
-/* 两列在 .layout 里：左参数、右结果 */
-.pkgen .layout {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: clamp(250px, 36%, 360px) minmax(0, 1fr);
-  gap: var(--glass-frame-gap);
-  overflow: hidden;
+#root .pkgen .params { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
+#root .params .app-bar, #root .board-head { min-height: 48px; flex: none; border-bottom: 1px solid var(--pk-glass-edge); }
+#root .params .app-bar { gap: 8px; margin: 0; }
+#root .mode-icon { display: grid; width: 24px; height: 24px; place-items: center; color: var(--glass-accent-ink); flex: none; }
+#root .params .mode-selector { width: auto; min-width: 0; flex: 0 1 auto; }
+#root .params .pk-set-inline { margin-left: auto; }
+#root .board-head { gap: 4px 8px; padding: 4px 12px; }
+#root .board-head h2 { margin: 0; }
+#root .secret-result-tools { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+#root .pkgen .pk-btn { min-height: 30px; white-space: nowrap; }
+#root .pkgen .length-control { gap: 8px; margin-bottom: 8px; }
+#root .pkgen .length-control label { flex: none; margin: 0; }
+#root .pkgen .length-control input[type='range'] { flex: 1; }
+#root .pkgen .presets { gap: 4px; }
+#root .pkgen .presets button[aria-pressed='true'] { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+#root .pkgen .params fieldset { margin-block: 8px; gap: 4px 8px; }
+#root .pkgen .params legend { margin-bottom: 4px; }
+#root .pkgen .params .check { margin-block: 4px; }
+#root .pkgen #exclude { margin-top: 4px; }
+#root .pkgen .board-scroll { flex: 1; min-height: 0; overflow: auto; }
+#root .pkgen .secret-row { border-bottom: 1px solid var(--pk-glass-edge); min-height: 40px; gap: 4px; padding: 8px 12px; }
+#root .pkgen .secret-row:active { background: transparent; }
+#root .pkgen .secret-row .secret { font-size: 14px; min-width: 0; }
+#root .pkgen .secret-row button { flex: none; padding-inline: 8px; }
+#root .pkgen .recent summary { padding: 8px 12px; }
+#root .pkgen .mode-shortcuts { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 11px; }
+#root .pkgen .mode-shortcuts kbd { border: 1px solid var(--pk-glass-edge); border-radius: 4px; padding-inline: 4px; }
+#root .pkgen .generation-footer { flex: none; flex-wrap: wrap; gap: 8px; padding: 8px 0 0; border: 0; }
+.generation-policy { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.generation-submit { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+#root .generation-submit .quantity { border: 0; padding: 0; gap: 4px; }
+#root .generation-submit #count { width: 52px; height: 30px; }
+#root .pkgen .return-conditions { display: none; }
+.history-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.history-setting-error, .history-confirm [role='alert'] { color: var(--danger-c); }
+@media (max-width: 583px) {
+  #root .pkgen .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(240px, 1fr); overflow: auto; }
+  #root .pkgen .params { overflow: visible; }
+  #root .pkgen .return-conditions { display: inline-flex; }
 }
-
-/* ── 结果区 ───────────────────────────────────────────────── */
-
-.board {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-space-3);
-  background: transparent;
-  border: 0;
-}
-
-.board-head {
-  min-height: var(--glass-control-md);
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: var(--glass-space-2);
-}
-
-.board-head h2 {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text);
-  font-size: var(--glass-text-md);
-  font-weight: var(--glass-weight-semibold);
-}
-
-.board-head .muted {
-  flex: none;
-  color: var(--text-3);
-  font-size: var(--glass-text-sm);
-}
-
-.board-head .secret-result-tools {
-  flex: none;
-  margin-left: auto;
-}
-
-/* 生成的密码：等宽大字，这是页面最该被看见的东西 */
-.secret-row {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  min-height: 56px;
-  padding: var(--glass-space-2) var(--glass-space-3);
-  border-radius: var(--glass-radius-sm);
-  background: var(--pk-glass-inset);
-}
-
-/* 强度指示：四段胶囊，颜色由 JS 按强度给 */
-.meter {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--glass-space-1);
-}
-
-.meter > * {
-  height: 4px;
-  border-radius: var(--glass-radius-pill);
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-  transition: background 160ms ease;
-}
-
-/* ── 参数区 ───────────────────────────────────────────────── */
-
-.params {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-space-3);
-  padding: var(--glass-space-3);
-  border-radius: var(--glass-radius-sm);
-  background: var(--pk-glass-panel);
-  overflow: auto;
-}
-
-.field-label {
-  display: block;
-  margin-bottom: var(--glass-space-1);
-  color: var(--text-2);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-medium);
-}
-
-/* 字符类型开关：iOS 风格滑动开关 */
-.check {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  min-height: var(--glass-control-md);
-  color: var(--text-2);
-  font-size: var(--glass-text-base);
-  cursor: pointer;
-}
-
-/* 长度滑块：细轨道加圆钮 */
-.length-control {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-3);
-}
-
-.length-control input[type="range"] {
-  flex: 1;
-  height: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--glass-radius-pill);
-  background: color-mix(in srgb, var(--text) 12%, transparent);
-  box-shadow: none;
-  accent-color: var(--accent, #3579dd);
-}
-
-/* ── 最近记录 ─────────────────────────────────────────────── */
-
-.recent {
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-space-1);
-}
-
-.recent .secret-row {
-  min-height: var(--glass-control-md);
-  padding: var(--glass-space-1) var(--glass-space-2);
-}
-
-/* ── 窄屏 ─────────────────────────────────────────────────── */
-
-@media (max-width: 565px) {
-  html[data-mode] .pkgen .layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: max-content minmax(190px, 1fr);
-    overflow: auto;
-  }
-  .pkgen .layout .params { overflow: visible; gap: 6px; }
-  .pkgen .board { gap: 4px; }
-  .pkgen .app-bar { padding: 4px; gap: 4px; }
-  .pkgen .app-bar .grow { display: none; }
-  html[data-mode] .pkgen .app-bar .segmented { min-width: 0; flex: 1; flex-wrap: nowrap; overflow-x: auto; }
-  .pkgen .app-bar .segmented button { flex: none; padding-inline: 7px; }
-  .pkgen footer { display: none; }
-}
-@media (max-height: 460px) {
-  /* 让操作与参数一起排版，避免浮在复选框、数字输入框上。 */
-  .pkgen .params .gen-actions { order: -2; flex: none; }
-  .pkgen .params #error { order: -1; min-height: 0; }
-  .pkgen .params #error:empty { display: none; }
-  .pkgen .secret-row { min-height: 36px; }
-}
-@media (max-width: 565px) and (max-height: 460px) {
-  .pkgen .layout .params {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 8px 12px;
-  }
-  .pkgen .params .quantity { grid-area: 1 / 1; gap: 5px; border: 0; padding: 0; }
-  .pkgen .params #count { width: 48px; }
-  .pkgen .params .gen-actions { grid-area: 1 / 2; }
-  .pkgen .params .gen-actions button { white-space: nowrap; padding-inline: 6px; }
-  .pkgen .params > :is(.panel, #entropy-line, #error) { grid-column: 1 / -1; min-width: 0; }
-}
-
-/* 桌面把参数平铺为操作台，生成结果在下方整行展示，首条结果使用更醒目的等宽字。 */
-@media (min-width: 840px) and (min-height: 540px) {
-  html[data-mode="shell"] .pkgen .layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(168px, 1fr);
-    overflow-y: auto;
-  }
-  .pkgen .params {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 23%);
-    grid-template-rows: auto auto 1fr;
-    align-items: center;
-    gap: 8px 22px;
-    padding: 14px;
-    border: 0;
-  }
-  .pkgen .params .panel { grid-row: 1 / 4; grid-column: 1; min-width: 0; }
-  .pkgen .params .panel[data-panel="inspect"] { grid-column: 1 / -1; }
-  .pkgen .params fieldset { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-  .pkgen .params fieldset legend { padding: 0; }
-  .pkgen .params .quantity { margin: 0; border: none; padding: 0; }
-  .pkgen .params .gen-actions { align-self: end; display: grid; gap: 6px; grid-column: 2; }
-  .pkgen .params .gen-actions button { min-height: 36px; }
-  .pkgen .params #error { grid-column: 1 / -1; margin: 0; }
-  .pkgen .params #error:empty { display: none; }
-  .pkgen .board { padding: 0 14px; gap: 6px; }
-  .pkgen .board-head { padding-inline: 0; }
-  .pkgen .board .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .pkgen .board .results .secret-row { min-width: 0; }
-  .pkgen .board .results .secret-row:only-child { grid-column: 1 / -1; padding: 22px; font-size: 22px; }
-}
+@media (max-height: 460px) { #root .pkgen .mode-shortcuts { display: none; } }

@@ -6,10 +6,10 @@ import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'r
 import { CalendarSettings } from './CalendarSettings.jsx'
 import { MIN_YEAR, MAX_YEAR, addMonths, todayKey, toKey, diffDays } from '../core/index.js'
 import { monthCells, weekHead } from '../core/grid.js'
-import { ChevronLeft, ChevronRight, CalendarDays, Settings } from './icons.jsx'
+import { Button } from '../ui/index.jsx'
 import { AlmanacPanel } from './AlmanacPanel.jsx'
 import { CountdownPanel, FestivalPopup } from './CountdownPanel.jsx'
-import { YearPicker, MonthPicker } from './Picker.jsx'
+import { AnchorPopup, YearPicker, MonthPicker } from './Picker.jsx'
 import { DayHoverCard } from './DayHoverCard.jsx'
 import { useDayHover } from './useDayHover.js'
 import { WeatherCard } from './WeatherCard.jsx'
@@ -45,6 +45,7 @@ const MonthGrid = forwardRef(function MonthGrid({ cells, head, today, selected, 
             data-weekend={(head[index % 7].weekend && cell.tag !== 'work') || undefined}
             data-today={cell.key === toKey(today) || undefined}
             data-selected={cell.key === toKey(selected) || undefined}
+            aria-label={[cell.key, cell.sub, cell.tag === 'work' ? '班' : cell.tag === 'rest' ? '休' : ''].filter(Boolean).join(' ')}
             aria-current={cell.key === toKey(today) ? 'date' : undefined}
             aria-pressed={cell.key === toKey(selected)}
             data-date={cell.key}
@@ -78,8 +79,10 @@ export function App({ isForeground }) {
   const [settings, setSettings] = useState(DEFAULTS)
   const [settingsReady, setSettingsReady] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [cursor, setCursor] = useState(() => { const t = todayKey(); return { y: t.y, m: t.m } })
   const [selected, setSelected] = useState(() => todayKey())
+  const cursor = selected
+  const [moreAnchor, setMoreAnchor] = useState(null)
+  const [dayOpen, setDayOpen] = useState(false)
   const [slide, setSlide] = useState(0)
   const [tick, setTick] = useState(() => Date.now())
   const [picker, setPicker] = useState(null)          // 'year' | 'month' | null
@@ -88,7 +91,7 @@ export function App({ isForeground }) {
   const [festivalPopup, setFestivalPopup] = useState(null)  // { festival, anchor }
   const gridRef = useRef(null)
   const quick = mode === 'quick'
-  const hoverCtl = useDayHover({ enabled: quick })
+  const hoverCtl = useDayHover({ enabled: quick && !dayOpen && !picker && !settingsOpen && !moreAnchor && !countdownAnchor })
   const weatherStore = useMemo(() => createWeatherStore({ load: key => kitRef.current?.load(key, null), save: (key, value) => kitRef.current?.save(key, value) }), [])
 
   // 分钟级时钟：驱动「当前时辰」高亮与跨日刷新
@@ -127,7 +130,7 @@ export function App({ isForeground }) {
 
   const cells = useMemo(() => monthCells(cursor, { startWeekday: settings.weekStart, visibleTypes }), [cursor, settings.weekStart, visibleTypes])
   const head = useMemo(() => weekHead(settings.weekStart), [settings.weekStart])
-  const highlights = cells.filter(cell => !cell.outside && cell.subKind && cell.sub && cell.tag !== 'work')
+  const highlights = settings.showTerm ? cells.filter(cell => !cell.outside && cell.info?.term?.isTermDay) : []
   const today = todayKey()
   const diff = diffDays(today, selected)
   const selectedCell = cells.find(cell => cell.key === toKey(selected))
@@ -135,8 +138,11 @@ export function App({ isForeground }) {
   const cellFor = anchor => cells.find(cell => cell.key === anchor?.dataset?.date)
 
   const go = useCallback(delta => {
-    setSlide(delta)
-    setCursor(current => addMonths(current, delta))
+    setSlide(Math.sign(delta))
+    setSelected(current => {
+      const next = addMonths(current, delta)
+      return next.y < MIN_YEAR || next.y > MAX_YEAR ? current : next
+    })
   }, [])
   const prevMonth = useCallback(() => go(-1), [go])
   const nextMonth = useCallback(() => go(1), [go])
@@ -144,9 +150,12 @@ export function App({ isForeground }) {
 
   const jumpTo = date => {
     if (date.y < MIN_YEAR || date.y > MAX_YEAR) return
-    setCursor({ y: date.y, m: date.m })
     setSelected({ y: date.y, m: date.m, d: date.d })
   }
+  const hovered = hoverCtl.hover?.anchor?.isConnected ? cellFor(hoverCtl.hover.anchor) : null
+  const summary = hovered ?? selectedCell
+  const almanac = <AlmanacPanel key={toKey(selected)} date={selected} festivals={selectedCell?.festivals ?? []} tick={tick}
+    onSelectFestival={(festival, anchor) => setFestivalPopup({ festival, anchor })} />
   const openExternal = async url => {
     try { await api?.shell?.openExternal?.(url) } catch (e) { logDebug('open', `外部链接打开失败（${url}）：${errorText(e)}`) }
   }
@@ -166,15 +175,19 @@ export function App({ isForeground }) {
           {diff !== 0 && selectedCell && <span className="cal-diff">{diff > 0 ? `${diff} 天后` : `${-diff} 天前`}</span>}
           <WeatherCard store={weatherStore} enabled={settings.showWeather} />
         </div>
-        <div className="cal-nav pk-float-tools" role="group" aria-label="日历操作">
-          <button type="button" className="icon-btn" aria-label="上个月" onClick={prevMonth}><ChevronLeft /></button>
-          <button type="button" className="icon-btn" aria-label="下个月" onClick={nextMonth}><ChevronRight /></button>
-          <button type="button" className="today-btn" onClick={() => jumpTo(todayKey())}>今天</button>
-          <span className="nav-sep" aria-hidden="true" />
-          <button type="button" className="icon-btn" aria-label="节日倒数" aria-pressed={Boolean(countdownAnchor)}
-            onClick={event => setCountdownAnchor(countdownAnchor ? null : event.currentTarget)}><CalendarDays /></button>
-          <button type="button" className="icon-btn" aria-label="日历设置" title="日历设置" disabled={!settingsReady} onClick={() => setSettingsOpen(true)}><Settings /></button>
+        <div className="cal-nav" role="group" aria-label="日历操作">
+          <Button onClick={prevMonth} disabled={cursor.y === MIN_YEAR && cursor.m === 1}>上月</Button>
+          <Button onClick={() => jumpTo(todayKey())}>今天</Button>
+          <Button onClick={nextMonth} disabled={cursor.y === MAX_YEAR && cursor.m === 12}>下月</Button>
+          {quick ? <Button aria-expanded={!!moreAnchor} onClick={event => setMoreAnchor(moreAnchor ? null : event.currentTarget)}>更多</Button> : <>
+            <Button pressed={!!countdownAnchor} onClick={event => setCountdownAnchor(countdownAnchor ? null : event.currentTarget)}>节日倒数</Button>
+            <Button disabled={!settingsReady} onClick={() => setSettingsOpen(true)}>设置</Button>
+          </>}
         </div>
+        {moreAnchor && <AnchorPopup className="cal-more" align="right" anchor={moreAnchor} onClose={() => setMoreAnchor(null)}>
+          <Button onClick={() => { setCountdownAnchor(moreAnchor); setMoreAnchor(null) }}>节日倒数</Button>
+          <Button disabled={!settingsReady} onClick={() => { setSettingsOpen(true); setMoreAnchor(null) }}>设置</Button>
+        </AnchorPopup>}
       </header>
 
       <div className="cal-body">
@@ -182,10 +195,10 @@ export function App({ isForeground }) {
           <MonthGrid ref={gridRef} cells={cells} head={head} today={today} selected={selected} slide={slide} gridHandlers={hoverCtl.gridHandlers}
             onPick={jumpTo} />
           {!quick && highlights.length > 0 && (
-            <nav className="month-events" aria-label="本月节日与节气">
+            <nav className="month-events" aria-label="本月节气">
               {highlights.map(cell => (
-                <button type="button" key={cell.key} title={cell.sub} aria-pressed={cell.key === toKey(selected)} onClick={() => jumpTo(cell)}>
-                  <strong>{cell.d} 日</strong>{cell.sub}
+                <button type="button" key={cell.key} title={cell.info.term.name} aria-pressed={cell.key === toKey(selected)} onClick={() => jumpTo(cell)}>
+                  <strong>{cell.d} 日</strong>{cell.info.term.name}
                 </button>
               ))}
             </nav>
@@ -193,33 +206,25 @@ export function App({ isForeground }) {
         </main>
         {quick && (
           <aside className="dock" aria-label="当日信息">
-            {(() => {
-              const hovered = hoverCtl.hover ? cellFor(hoverCtl.hover.anchor) : null
-              const cell = hovered ?? selectedCell ?? cells[20]
-              return cell?.info
-                ? <DayHoverCard cell={cell} anchor={null} docked maxItems={8} />
-                : <div className="pk-empty-state">将鼠标移到日期上查看当日黄历</div>
-            })()}
+            <Button aria-expanded={dayOpen} onClick={() => setDayOpen(!dayOpen)}>{dayOpen ? '收起当日信息' : '当日信息'}</Button>
+            {dayOpen ? almanac : summary?.info ? <div aria-live="polite">
+              {summary.key !== selectedCell?.key && <span className="pk-muted">预览 · {summary.key}</span>}
+              <DayHoverCard cell={summary} anchor={null} docked maxItems={8} />
+            </div> : <span className="pk-muted">请选择日期</span>}
           </aside>
         )}
         {!quick && (
           <div className="cal-side">
-            {settings.widgetOpen && (
+            {settings.widgetOpen && (diff !== 0 || settings.widgetStyle !== 'today') && (
               <WidgetCard style={settings.widgetStyle} weather={weatherStore.snapshot().data[weatherStore.snapshot().cities[0]?.id]} />
             )}
-            <AlmanacPanel
-              key={toKey(selected)}
-              date={selected}
-              festivals={selectedCell?.festivals ?? []}
-              tick={tick}
-              onSelectFestival={(festival, anchor) => setFestivalPopup({ festival, anchor })}
-            />
+            {almanac}
           </div>
         )}
       </div>
 
-      {picker === 'year' && <YearPicker anchor={pickerAnchor} year={cursor.y} onClose={() => setPicker(null)} onPick={y => { setCursor({ y, m: cursor.m }); setPicker(null) }} />}
-      {picker === 'month' && <MonthPicker anchor={pickerAnchor} month={cursor.m} onClose={() => setPicker(null)} onPick={m => { setCursor({ y: cursor.y, m }); setPicker(null) }} />}
+      {picker === 'year' && <YearPicker anchor={pickerAnchor} year={cursor.y} onClose={() => setPicker(null)} onPick={y => { go((y - cursor.y) * 12); setPicker(null) }} />}
+      {picker === 'month' && <MonthPicker anchor={pickerAnchor} month={cursor.m} onClose={() => setPicker(null)} onPick={m => { go(m - cursor.m); setPicker(null) }} />}
       {festivalPopup && (
         <FestivalPopup festival={festivalPopup.festival} anchor={festivalPopup.anchor} onClose={() => setFestivalPopup(null)} onOpenExternal={openExternal} />
       )}

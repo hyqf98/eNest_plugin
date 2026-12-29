@@ -144,12 +144,20 @@ export async function addRoot(handleId: string): Promise<{ entry: RootEntry; add
 export async function removeRoot(rootId: string, offline = false): Promise<RootEntry[]> {
   await rootHistory()
   roots.delete(rootId)
+  const removed: RootEntry[] = []
   for (const [path, item] of history) {
     if (item.rootId !== rootId) continue
     if (offline) history.set(path, { ...item, missing: true })
-    else history.delete(path)
+    else {
+      removed.push(item)
+      history.delete(path)
+    }
   }
-  await persistHints()
+  try { await persistHints(!offline) } catch {
+    // 宿主可能已经撤销长期授权。保留可重试的离线提示，不能再恢复原有访问能力。
+    for (const item of removed) history.set(item.displayPath, { ...item, missing: true })
+    throw new Error('关联记录未能保存，请刷新文件夹列表后重新移除')
+  }
   return rootHistory()
 }
 
@@ -167,12 +175,13 @@ export async function loadHints(): Promise<RootEntry[]> {
   return entries
 }
 
-async function persistHints(): Promise<void> {
+async function persistHints(required = false): Promise<void> {
   const hints = [...history.values()].slice(-32)
   try {
     await storageSet(STORAGE_KEY, { hints } satisfies StoredRoots)
-  } catch {
-    // 提示信息持久化失败不影响本次会话使用。
+  } catch (error) {
+    if (required) throw error
+    // 临时关联的提示写入失败不影响本次会话。
   }
 }
 

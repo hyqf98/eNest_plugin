@@ -141,7 +141,7 @@ export function DownloadDialog({ detail, packages, open, onClose, onCreated }: {
         <div className="gh-dialog-actions">
           <Button onClick={onClose} disabled={busy}>取消</Button>
           <Button variant="primary" onClick={() => void submit()} disabled={busy || !downloadTarget || (autoInstall && !installTarget)} aria-busy={busy || undefined}>
-            {busy ? '启动中…' : '开始下载'}
+            {busy ? <><span className="enest-runner" aria-hidden="true" />启动中…</> : '开始下载'}
           </Button>
         </div>
       </DialogContent>

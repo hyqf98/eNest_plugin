@@ -1,6 +1,6 @@
 /** 转换、批量与日期计算共用时区和单位，窗口收窄时保留当前输入与时钟。 */
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, SettingsGear } from '../ui/index.jsx'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Select, SettingsGear } from '../ui/index.jsx'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { parseTime, timeRows, formatZoned, formatTemplates, durationText, zoneOffsetText } from '../js/core.mjs'
 import { SettingsDialog } from './SettingsDialog.jsx'
@@ -8,6 +8,33 @@ import { SettingsDialog } from './SettingsDialog.jsx'
 const api = window.enest || window.zapi
 const WORLD_KEY = 'timestamp.worldZones.v1'
 const RECENT_KEY = 'timestamp.recents.v1'
+
+const tools = [
+  { value: 'convert', label: '时间换算' },
+  { value: 'date', label: '日期计算' },
+  { value: 'batch', label: '批量转换' },
+]
+
+/* 表盘使用时区转换后的读数，跟随暂停和时区切换，无需再开计时器。 */
+const ticks = Array.from({ length: 60 }, (_, i) => (
+  <path key={i} transform={'rotate(' + i * 6 + ')'} d={i % 5 ? 'M0 -45v2' : 'M0 -45v6'}
+    className={i % 5 ? 'minute-mark' : 'hour-mark'} />
+))
+
+function ClockFace({ clock }) {
+  const [hours, minutes, seconds] = clock.slice(11).split(':').map(Number)
+  if (!Number.isFinite(seconds)) return null
+  return (
+    <svg className="clock-face" viewBox="-50 -50 100 100" aria-hidden="true">
+      <circle r="49" className="dial" />
+      {ticks}
+      <path d="M0 4V-22" transform={'rotate(' + (hours * 30 + minutes / 2) + ')'} className="hour-hand" />
+      <path d="M0 5V-34" transform={'rotate(' + (minutes * 6 + seconds / 10) + ')'} className="minute-hand" />
+      <path d="M0 9V-38" transform={'rotate(' + seconds * 6 + ')'} className="second-hand" />
+      <circle r="2.5" className="pivot" />
+    </svg>
+  )
+}
 
 export function App() {
   const kitRef = useRef(null)
@@ -42,7 +69,7 @@ export function App() {
   const [dateResult, setDateResult] = useState('')
   const [dateAddStart, setDateAddStart] = useState('')
   const [dateOffset, setDateOffset] = useState('+1d')
-  const [addResult, setAddResult] = useState('')
+  const [addResult, setAddResult] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settings, setSettings] = useState({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, defaultUnit: 'auto', batchFormat: 'date' })
 
@@ -54,7 +81,7 @@ export function App() {
   const visibleRef = useRef(true)
   const timerRef = useRef(null)
   const stateRef = useRef({})
-  stateRef.current = { input, unit, zone, rows, selected, dateStart, dateEnd, dateAddStart, dateOffset, batchFormat, batchInput, worldZones, zoneAddText: zoneAdd }
+  stateRef.current = { tab, input, unit, zone, rows, selected, dateStart, dateEnd, dateAddStart, dateOffset, batchFormat, batchInput, worldZones, zoneAddText: zoneAdd }
 
   const copy = useCallback((text) => {
     return kitRef.current.copy(text).catch((error) => {
@@ -145,12 +172,19 @@ export function App() {
   }, [])
 
   /* —— 批量（等价原 batch-run/copy/save） —— */
+  // 在下一帧前撤下已过期的批次，包括从设置页切换时区、单位和格式的情况。
+  useLayoutEffect(() => {
+    setBatchResult('')
+  }, [batchInput, zone, unit, batchFormat])
+
   const runBatch = useCallback(() => {
-    const lines = stateRef.current.batchInput.split(/\r?\n/).filter((v) => v.trim())
+    const lines = stateRef.current.batchInput.split(/\r?\n/)
+      .map((line, index) => ({ line, number: index + 1 }))
+      .filter(({ line }) => line.trim())
     if (lines.length > 1000) return kitRef.current.toast('每批最多 1000 行', 'warn')
     const snapshot = Date.now()
     const result = lines
-      .map((line) => {
+      .map(({ line, number }) => {
         try {
           const ms = parseTime(line, stateRef.current.unit, stateRef.current.zone, snapshot),
             f = stateRef.current.batchFormat
@@ -166,7 +200,7 @@ export function App() {
                   : formatZoned(ms, stateRef.current.zone))
           )
         } catch (e) {
-          return line + '\t错误：' + e.message
+          return line + '\t第 ' + number + ' 行出错，' + e.message
         }
       })
       .join('\n')
@@ -194,9 +228,9 @@ export function App() {
       const baseText = s.dateAddStart.trim() || s.dateStart
       const start = parseTime(baseText, s.unit, s.zone, nowRef.current)
       const end = parseTime(offset, 'auto', s.zone, start)
-      setAddResult(formatZoned(end, s.zone) + '\n' + end + ' 毫秒')
+      setAddResult({ value: formatZoned(end, s.zone) + '\n' + end + ' 毫秒' })
     } catch (e) {
-      setAddResult(e.message)
+      setAddResult({ error: e.message })
     }
   }, [])
 
@@ -241,6 +275,7 @@ export function App() {
         setInput(value)
       },
       onAction(action) {
+        if (stateRef.current.tab !== 'convert') return
         if (action === 'submit') {
           const row = stateRef.current.rows[stateRef.current.selected]
           if (row) copyRef.current(row.value)
@@ -324,10 +359,11 @@ export function App() {
   useEffect(() => {
     dateDiff()
   }, [dateStart, dateEnd, unit, zone, dateDiff])
-  useEffect(() => {
+  useLayoutEffect(() => {
     dateAdd()
   }, [dateAddStart, dateStart, dateOffset, unit, zone, dateAdd])
 
+  const currentTimestamp = unit === 'ms' ? nowMs : nowSec
   const pauseToggle = () => {
     setPaused((value) => !value)
   }
@@ -349,30 +385,22 @@ export function App() {
 
   return (
     <main className="time-studio">
-      <header>
-        <span className="live-dot" id="live-dot" aria-hidden="true" data-state={paused ? 'paused' : 'running'}></span>
-        <span id="live-state" className="live-label">{paused ? '时钟已暂停' : '时钟运行中'}</span>
-        <time className="mono quick-only" title={clock}>{clock.slice(-8)}</time>
-        <nav role="tablist" aria-label="功能区">
-          <button type="button" data-tab="convert" role="tab" aria-selected={tab === 'convert'} onClick={() => setTab('convert')}>转换</button>
-          <button type="button" data-tab="batch" role="tab" aria-selected={tab === 'batch'} onClick={() => setTab('batch')}>批量</button>
-          <button type="button" data-tab="date" role="tab" aria-selected={tab === 'date'} onClick={() => setTab('date')}>日期计算</button>
-        </nav>
-        <Button id="pause" variant="ghost" size="sm" pressed={paused} onClick={pauseToggle}>{paused ? '继续' : '暂停'}</Button>
-        <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-      </header>
       <div ref={workspaceRef} className="workspace">
-        <section ref={paneRef} className="pane-scroll">
-          <aside className="clock-panel">
-            <div className="clock-meta">
-              <p className="eyebrow">当前时间</p>
-              <time id="clock"><span>{clock.slice(0, 10)}</span> {clock.slice(11)}</time>
-              <span id="clock-zone">{clockZone}</span>
-              <span id="clock-offset" className="pk-badge-mini">{clockOffset}</span>
+        <aside className="clock-panel">
+          <div className="clock-meta">
+            <ClockFace clock={clock} />
+            <time id="clock" title={clock}><span>{clock.slice(0, 10)}</span>{clock.slice(-8)}</time>
+            <div className="time-zone">
+              <span id="clock-zone" title={clockZone}>{clockZone}</span>
+              <span id="clock-offset">{clockOffset}</span>
+            </div>
+            <div className="clock-actions">
+              <button id="pause" type="button" className="pk-btn pk-btn-sm" aria-pressed={paused}
+                onClick={pauseToggle}>{paused ? '继续计时' : '暂停时钟'}</button>
               <button
                 id="use-now"
                 type="button"
-                className="ghost-wide"
+                className="pk-btn pk-btn-ghost"
                 title="把当前时间填进转换框"
                 onClick={() => {
                   nowRef.current = Date.now()
@@ -385,66 +413,80 @@ export function App() {
                 使用当前时间
               </button>
             </div>
-            <details className="world">
-              <summary className="eyebrow">时区速览</summary>
-              <div id="world-clocks">
-                {[zone, ...worldZones.filter((z) => z !== zone)].map((z) => (
-                  <div key={z} className={'world-row' + (z === zone ? ' primary' : '')}>
-                    <button
-                      type="button"
-                      className="world-name"
-                      title={z + ' · 点击设为转换时区'}
-                      onClick={() => {
-                        setZone(z)
-                        renderRef.current()
-                        tickRef.current()
-                      }}
-                    >
-                      {z.split('/').pop().replace(/_/g, ' ')}
-                    </button>
-                    <span className="world-right">
-                      <time className="mono">{safeZone(() => formatZoned(nowRef.current, z), '').slice(11)}</time>
-                      <span className="world-offset">{safeZone(() => zoneOffsetText(nowRef.current, z), '').replace('UTC', '')}</span>
-                    </span>
-                    <button
-                      type="button"
-                      className="world-del"
-                      aria-label={'移除 ' + z}
-                      tabIndex={z === zone ? -1 : 0}
-                      onClick={() => {
-                        if (z === zone) return
-                        setWorldZones((prev) => {
-                          const next = prev.filter((x) => x !== z)
-                          kitRef.current?.save(WORLD_KEY, next).catch(() => {})
-                          return next
-                        })
-                      }}
-                    >
-                      <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 13) }} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div className="zone-picker">
-                <input
-                  id="zone-add"
-                  ref={zoneAddRef}
-                  list="zones"
-                  placeholder="添加时区，如 Asia/Tokyo"
-                  aria-label="添加时区"
-                  value={zoneAdd}
-                  onChange={(e) => setZoneAdd(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      addWorldZone()
-                    }
-                  }}
-                />
-                <button id="zone-add-btn" type="button" aria-label="添加时区" onClick={addWorldZone}>添加</button>
-              </div>
-            </details>
-          </aside>
+          </div>
+          <details className="world">
+            <summary className="eyebrow">时区速览</summary>
+            <div id="world-clocks">
+              {[zone, ...worldZones.filter((z) => z !== zone)].map((z) => (
+                <div key={z} className={'world-row' + (z === zone ? ' primary' : '')}>
+                  <button
+                    type="button"
+                    className="world-name"
+                    title={z + ' · 点击设为转换时区'}
+                    onClick={() => {
+                      setZone(z)
+                      renderRef.current()
+                      tickRef.current()
+                    }}
+                  >
+                    {z.split('/').pop().replace(/_/g, ' ')}
+                  </button>
+                  <span className="world-right">
+                    <time className="mono">{safeZone(() => formatZoned(nowRef.current, z), '').slice(11)}</time>
+                    <span className="world-offset">{safeZone(() => zoneOffsetText(nowRef.current, z), '').replace('UTC', '')}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="world-del"
+                    aria-label={'移除 ' + z}
+                    tabIndex={z === zone ? -1 : 0}
+                    onClick={() => {
+                      if (z === zone) return
+                      setWorldZones((prev) => {
+                        const next = prev.filter((x) => x !== z)
+                        kitRef.current?.save(WORLD_KEY, next).catch(() => {})
+                        return next
+                      })
+                    }}
+                  >
+                    <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 13) }} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="zone-picker">
+              <input
+                id="zone-add"
+                ref={zoneAddRef}
+                list="zones"
+                placeholder="添加时区，如 Asia/Tokyo"
+                aria-label="添加时区"
+                value={zoneAdd}
+                onChange={(e) => setZoneAdd(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    addWorldZone()
+                  }
+                }}
+              />
+              <button id="zone-add-btn" type="button" aria-label="添加时区" onClick={addWorldZone}>添加</button>
+            </div>
+          </details>
+        </aside>
+        <section ref={paneRef} className="pane-scroll">
+          <header className="time-tools">
+            <Select className="time-mode" ariaLabel="时间工具" value={tab} options={tools} onChange={setTab} />
+            <div className="options">
+              <Select className="time-unit" ariaLabel="时间戳单位" value={unit} onChange={setUnit} options={[
+                { value: 'auto', label: '自动识别' },
+                { value: 's', label: '秒' },
+                { value: 'ms', label: '毫秒' },
+              ]} />
+              <input id="zone" list="zones" aria-label="目标时区" value={zone} onChange={(e) => setZone(e.target.value)} />
+            </div>
+            <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+          </header>
           <section className="converter" data-page="convert" hidden={tab !== 'convert'}>
             <div className="swap">
               <label className="swap-field">
@@ -454,7 +496,7 @@ export function App() {
                   ref={inputRef}
                   className="swap-input mono"
                   aria-label="时间戳"
-                  placeholder={nowSec === '--' ? '如 1766000000' : `${nowSec}（当前）`}
+                  placeholder={currentTimestamp === '--' ? '输入时间戳' : `${currentTimestamp}（当前）`}
                   autoComplete="off"
                   spellCheck="false"
                   value={input}
@@ -475,8 +517,8 @@ export function App() {
                   }}
                 />
               </label>
-              <button type="button" className="swap-button" aria-label="交换方向" title="交换方向" onClick={swapDirection}>
-                <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('convert', 16) }} />
+              <button type="button" className="swap-button" onClick={swapDirection}>
+                {dateText.trim() ? '转时间戳' : '转日期'}
               </button>
               <label className="swap-field">
                 <span className="swap-label">日期</span>
@@ -503,23 +545,7 @@ export function App() {
                 />
               </label>
             </div>
-            <div className="query">
-              <div className="options">
-                <label>
-                  单位
-                  <select id="unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
-                    <option value="auto">自动</option>
-                    <option value="s">秒</option>
-                    <option value="ms">毫秒</option>
-                  </select>
-                </label>
-                <label>
-                  时区
-                  <input id="zone" list="zones" aria-label="目标时区" value={zone} onChange={(e) => setZone(e.target.value)} />
-                </label>
-              </div>
-              <p id="error" role="alert">{error}</p>
-            </div>
+            <p id="error" role="alert">{error}</p>
             <div id="results" className="results" role="region" aria-label="转换结果" tabIndex={-1}>
               {rows.map((row, i) => (
                 <button
@@ -534,8 +560,7 @@ export function App() {
                 >
                   <span className="label">{row.label}</span>
                   <span className="value mono">{row.value}</span>
-                  {/* 整行是复制按钮，行尾只放图形提示；读屏靠行内文字 */}
-                  <span className="copy-hint" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
+                  <span className="copy-hint" aria-hidden="true">复制</span>
                 </button>
               ))}
             </div>
@@ -583,27 +608,26 @@ export function App() {
             </div>
             <textarea
               id="batch-input"
-              placeholder="每行一个时间戳或日期，沿用转换页的单位和时区"
+              placeholder="每行一个时间戳或日期，按所选单位和时区转换"
               aria-label="批量输入"
               value={batchInput}
               onChange={(e) => setBatchInput(e.target.value)}
             ></textarea>
             <div className="actions">
               <button id="batch-run" type="button" className="pk-btn primary" onClick={runBatch}>转换</button>
-              <button id="batch-copy" type="button" className="pk-iconbtn" hidden={!batchResult}
-                aria-label="复制结果" title="复制结果" onClick={() => batchResult && copy(batchResult)}
-                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+              <button id="batch-copy" type="button" className="pk-btn" disabled={!batchResult}
+                onClick={() => batchResult && copy(batchResult)}>复制全部结果</button>
               <button
                 id="batch-save"
                 type="button"
                 className="pk-btn"
-                hidden={!batchResult}
+                disabled={!batchResult}
                 onClick={() => batchResult && saveText('timestamps.tsv', '输入\t结果\n' + batchResult)}
               >
                 导出 TSV
               </button>
             </div>
-            <pre id="batch-output" className={batchResult ? undefined : 'pk-empty-state'} aria-live="polite">{batchResult || '先输入需要转换的内容'}</pre>
+            <pre id="batch-output" className={batchResult ? undefined : 'pk-empty-state'} aria-live="polite">{batchResult || <span>先输入需要转换的内容</span>}</pre>
           </section>
           <section className="date-math" data-page="date" hidden={tab !== 'date'}>
             <h2>时间差</h2>
@@ -613,19 +637,18 @@ export function App() {
             </div>
             <button id="date-diff" type="button" className="pk-btn primary" onClick={dateDiff}>计算间隔</button>
             <output id="date-result" aria-live="polite">{dateResult}</output>
-            <p className="note">按所选时区解析；1 天为精确 24 小时，DST 跳变日按真实秒数计。</p>
+            <p className="note">按所选时区计算，1 天按 24 小时计，夏令时切换当天按实际间隔计算。</p>
             <hr />
             <h2>日期加减</h2>
             <div className="field-grid">
               <label>起点<input id="date-add-start" placeholder="同上，默认使用时间差起点" value={dateAddStart} onChange={(e) => setDateAddStart(e.target.value)} /></label>
               <label>偏移<input id="date-offset" value={dateOffset} placeholder="+1d / -2h / +30m" onChange={(e) => setDateOffset(e.target.value)} /></label>
             </div>
-            <output id="add-result" aria-live="polite">{addResult}</output>
-            <div className="actions">
-              <button id="date-add" type="button" className="pk-btn primary" onClick={dateAdd}>计算偏移</button>
-              <button id="add-copy" type="button" className="pk-iconbtn"
-                aria-label="复制偏移结果" title="复制偏移结果" onClick={() => copy(addResult)}
-                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+            <button id="date-add" type="button" className="pk-btn primary" onClick={dateAdd}>计算偏移</button>
+            <div className="offset-result">
+              <output id="add-result" aria-live="polite">{addResult?.error || addResult?.value}</output>
+              <button id="add-copy" type="button" className="pk-btn pk-btn-sm" disabled={!addResult?.value}
+                onClick={() => addResult?.value && copy(addResult.value)}>复制偏移结果</button>
             </div>
           </section>
         </section>

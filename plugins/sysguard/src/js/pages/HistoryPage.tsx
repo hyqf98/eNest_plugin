@@ -41,31 +41,40 @@ export function HistoryPage() {
   const [frameCount, setFrameCount] = useState(0)
   const [moment, setMoment] = useState<Moment | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const requestId = useRef(0)
+  const hasSamples = frameCount > 0 && series.length > 0
   const chartRef = useRef<HTMLDivElement>(null)
   const instance = useRef<MetricChart | null>(null)
   const colors = metricColors()
   const dark = useThemeMode()
 
   const load = useCallback(async () => {
+    // 切换时间范围后，旧曲线和旧时刻的返回值都失效。
+    const id = ++requestId.current
     setLoading(true)
+    setMoment(null)
+    setFrameCount(0)
     setError(null)
     const range = RANGES[rangeIndex]
     const to = Date.now()
     const from = to - range.ms
     try {
       const result = await call<{ series: HistorySeriesPoint[]; frameCount: number }>(backendMethods.historySeries, [from, to, 180])
+      if (id !== requestId.current) return
       setSeries(result.series)
       setFrameCount(result.frameCount)
-      if (!result.frameCount) setError('这段时间还没有记录')
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (id === requestId.current) setError(err instanceof Error ? err.message : String(err))
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
   }, [rangeIndex])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    void load()
+    return () => { requestId.current++ }
+  }, [load])
 
   useEffect(() => {
     const element = chartRef.current
@@ -73,7 +82,7 @@ export function HistoryPage() {
     const chart = new MetricChart(element)
     instance.current = chart
     return () => { chart.dispose(); instance.current = null }
-  }, [])
+  }, [hasSamples])
 
   useEffect(() => {
     const chart = instance.current
@@ -82,23 +91,25 @@ export function HistoryPage() {
     const from = points[0]?.at
     const to = points.at(-1)?.at
     void chart.render([{ name: 'CPU', color: colors.cpu, points, area: true }], { max: 100, unit: '%', windowFrom: from, windowTo: to, splitNumber: 4, axis: true })
-  }, [series, colors.cpu, dark])
+  }, [hasSamples, series, colors.cpu, dark])
 
   const pickMoment = useCallback(async (event: React.MouseEvent<HTMLDivElement>) => {
     if (!series.length) return
+    const id = ++requestId.current
+    setError(null)
     const rect = event.currentTarget.getBoundingClientRect()
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
     const at = series[0].at + (series[series.length - 1].at - series[0].at) * ratio
     try {
       const result = await call<Moment | null>(backendMethods.historyMoment, [Math.round(at)])
-      setMoment(result)
+      if (id === requestId.current) setMoment(result)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (id === requestId.current) setError(err instanceof Error ? err.message : String(err))
     }
   }, [series])
 
   return (
-    <div className="tm-page" style={{ gridTemplateRows: 'auto auto minmax(0, 1fr)' }}>
+    <div className="tm-page tm-history">
       <div className="tm-toolbar">
         <span className="tm-history-ranges">
           {RANGES.map((range, index) => (
@@ -113,14 +124,20 @@ export function HistoryPage() {
             </button>
           ))}
         </span>
-        <span className="tm-card-meta">{loading ? '读取中…' : `${frameCount} 帧`}</span>
-        {error ? <span className="tm-card-meta">{error}</span> : null}
+        {hasSamples && <span className="tm-card-meta">{frameCount} 帧</span>}
+        {hasSamples && error && <span className="tm-card-meta" role="alert">{error}</span>}
       </div>
-      <div className="tm-card">
-        <div className="tm-card-head"><span className="tm-card-title">CPU 占用</span><span className="tm-card-meta">点曲线看当时最忙的进程</span></div>
+      {!hasSamples && loading && <div className="pk-loading-state" role="status">正在读取历史记录…</div>}
+      {!hasSamples && !loading && (
+        <div className="pk-empty-state" role="status">
+          <span>{error || '这段时间还没有记录'}</span>
+        </div>
+      )}
+      {hasSamples && <div className="tm-card">
+        <div className="tm-card-head"><span className="tm-card-title">CPU 占用</span></div>
         <div className="tm-history-chart" ref={chartRef} onClick={pickMoment} />
-      </div>
-      <div className="tm-card" style={{ minHeight: 0 }}>
+      </div>}
+      {hasSamples && <div className="tm-card" style={{ minHeight: 0 }}>
         <div className="tm-card-head">
           <span className="tm-card-title">{moment ? `${formatDateTime(moment.at)} 的进程` : '选择一个时刻'}</span>
           {moment ? <span className="tm-card-meta">距所选 {Math.round(moment.distanceMs / 1000)} 秒</span> : null}
@@ -142,10 +159,12 @@ export function HistoryPage() {
               </tbody>
             </table>
           ) : (
-            <div className="tm-empty"><span className="tm-empty-title">在上方曲线上点一下</span><span className="tm-empty-hint">会显示那一刻占用最高的进程</span></div>
+            <div className="pk-empty-state is-compact">
+              <span>点击曲线，查看当时占用最高的进程</span>
+            </div>
           )}
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

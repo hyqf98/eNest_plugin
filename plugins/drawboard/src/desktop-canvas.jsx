@@ -5,6 +5,7 @@ import { TextEditOverlay } from './jsx/TextEditOverlay.jsx'
 import { createDesktopTransport } from './js/desktopTransport.mjs'
 import { makeText, uid } from './js/objects.mjs'
 import { THEMES, normalizeSettings } from './js/theme.mjs'
+import '@enest/plugin-kit/loading.css'
 import './css/main.css'
 import './css/desktop.css'
 import './js/desktopFont.mjs'
@@ -166,7 +167,7 @@ function DesktopCanvas() {
         world: existing ? { x: existing.x, y: existing.y } : world, size: Math.max(settings.strokeWidth * 9, 20) })}
       onContextMenu={event => { event.preventDefault(); operate() }} />
     {editing && drawing && <TextEditOverlay editing={editing} vp={vp} color={settings.color} theme={theme} onCommit={commitText} onCancel={operate} />}
-    {(error || drawing) && <div className="db-desktop-hint" role="status">{error || (waiting ? '正在保存笔画…' : 'Esc 或右键返回桌面操作')}</div>}
+    {(error || drawing) && <div className="db-desktop-hint" role="status">{error || (waiting ? <><span className="enest-runner" aria-hidden="true" />正在保存笔画…</> : 'Esc 或右键返回桌面操作')}</div>}
   </div>
 }
 

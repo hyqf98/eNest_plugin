@@ -5,11 +5,11 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MoreMenu } from '../ui/index.jsx'
+import { SessionSwitcher } from './SessionSwitcher.jsx'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
-import { pkIcon } from '@enest/plugin-kit/icons'
 import { AssertionEditor, PairEditor, SessionInput } from './SessionFields.jsx'
 import {
   DEFAULT_ENVS, EnvStore, envResolve, buildUrl,
@@ -26,9 +26,9 @@ import {
 const api = window.enest || window.zapi
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString('zh-CN', { hour12: false })
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']
-const MODES = [['http', 'HTTP'], ['tcp', 'TCP'], ['ws', 'WebSocket']]
 const RESP_PAGE = 512 * 1024
-const READY_STATUS = '就绪 · HTTP 流式 / TCP hexdump / WebSocket'
+const READY_STATUS = '就绪'
+const ENV_KEY = 'netkit_envs'
 const DEFAULT_VIEW = { wrapResponse: true }
 const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
 
@@ -40,6 +40,7 @@ function httpStatus(response) {
 }
 
 function PanelEmpty({ title, hint, role }) {
+  if (role === 'status') return <div className="pk-loading-state" role="status">{title}</div>
   return (
     <div className="pk-empty-state" role={role}>
       <strong className="pk-empty-title">{title}</strong>
@@ -65,9 +66,9 @@ let sessionSeq = 0
 function newSessionData(kind) {
   return {
     id: `s-${++sessionSeq}`, kind,
-    name: kind === 'http' ? 'HTTP' : kind === 'tcp' ? 'TCP' : 'WS',
+    name: '请求 ' + sessionSeq,
     // http
-    method: 'GET', url: '', headersKv: [], paramsKv: [],
+    method: 'GET', url: '', headersKv: [], paramsKv: [], urlOwner: null, preview: false, literalUrl: '',
     bodyKind: 'none', bodyText: '',
     asserts: [],
     resp: null, respView: 'pretty', paused: false,
@@ -77,7 +78,7 @@ function newSessionData(kind) {
     socketId: null, rx: new RingBuffer(), decoderId: 'hexdump', regexPattern: '',
     showTimestamp: false, sendKind: 'text', sendHistory: [], loopIv: 1000, loopCnt: 10,
     // ws
-    wsUrl: '', wsFrames: [], wsPing: 0, wsPong: 0,
+    wsUrl: '', wsFrames: [], wsPing: 0, wsPong: 0, sendText: '', connecting: false,
     wsView: 'text', wsPaused: false,
     // 运行时（不触发渲染）
     httpDispose: null, ws: null, loopTimer: null, loopLeft: 0, dirty: false, dropped: false
@@ -91,7 +92,13 @@ export function App() {
   const responsePrefs = usePreferences('net-kit.view.v1', DEFAULT_VIEW, value => ({ wrapResponse: value.wrapResponse !== false }))
   const kitRef = useRef(null)
   const dlgRef = useRef(null)
-  const modeRef = useRef('shell')
+  const quickQuery = useRef('')
+  const quickBeforeReady = useRef('')
+  const [editingEnv, setEditingEnv] = useState(null)
+  const [envSaving, setEnvSaving] = useState(false)
+  const [envError, setEnvError] = useState('')
+  const [envReady, setEnvReady] = useState(false)
+  const envPending = useRef(false)
 
   // —— 持久化 store（kit storage 包装，非渲染状态）——
   const envStoreRef = useRef(null)
@@ -128,9 +135,13 @@ export function App() {
   }
 
   function isSessionEmpty(s) {
-    if (s.kind === 'http') return !s.url && !s.headersKv.length && !s.resp
-    if (s.kind === 'tcp') return !s.socketId && !s.rx.length
-    return !s.ws && !s.wsFrames.length
+    if (s.kind === 'http') return !s.url && s.method === 'GET' && !s.headersKv.length && !s.paramsKv.length
+      && !s.bodyText && s.bodyKind === 'none' && !s.asserts.length && !s.resp
+    if (s.kind === 'tcp') return !s.socketId && !s.rx.length && !s.sendText && !s.sendHistory.length && !s.connecting
+      && s.host === '127.0.0.1' && Number(s.port) === 8080 && !s.tls && Number(s.timeoutMs) === 10000
+      && !s.regexPattern && s.decoderId === 'hexdump' && !s.showTimestamp && s.sendKind === 'text'
+      && Number(s.loopIv) === 1000 && Number(s.loopCnt) === 10
+    return !s.ws && !s.wsFrames.length && !s.wsUrl && !s.sendText && !s.connecting
   }
 
   // —— 持久化（storage）——
@@ -138,7 +149,6 @@ export function App() {
     const kit = kitRef.current
     if (!kit) return
     await Promise.allSettled([
-      kit.save('netkit_envs', envStoreRef.current.toJSON()),
       kit.save('netkit_history', historyRef.current.toJSON()),
       kit.save('netkit_collections', collectionsRef.current.toJSON())
     ])
@@ -184,9 +194,10 @@ export function App() {
     if (cur && cur.kind === kind) return
     if (cur && isSessionEmpty(cur)) {
       const fresh = newSessionData(kind)
-      fresh.id = cur.id
+      fresh.name = cur.name
       closeSessionQuiet(cur)
       sessionsMapRef.current.set(fresh.id, fresh)
+      activeIdRef.current = fresh.id
     } else {
       const s = newSessionData(kind)
       sessionsMapRef.current.set(s.id, s)
@@ -203,6 +214,7 @@ export function App() {
   }
 
   function activateSession(id) {
+    if (!sessionsMapRef.current.has(id)) return
     activeIdRef.current = id
     syncSessions(); rerender()
   }
@@ -217,33 +229,51 @@ export function App() {
 
   // —— HTTP：发送（流式，逻辑与原 sendHttp/consumeChunk/finalizeHttp 等价）——
   const sendHttp = useCallback((s) => {
+    if (!s || s.resp?.pending || !api?.net?.fetch) return
     const vars = currentVars()
     const { method, url } = s
-    const urlRes = envResolve(buildUrl(url.trim(), s.paramsKv), vars)
-    if (!urlRes.text) return
-    if (urlRes.missing.length) {
-      kitRef.current?.toast(`未定义环境变量：${urlRes.missing.join(', ')}`, 'error')
+    if (!url.trim()) { kitRef.current?.toast('请输入请求网址', 'warn'); return }
+    const base = httpTarget(s, vars)
+    if (!base) { kitRef.current?.toast('请输入有效的 HTTP 或 HTTPS 网址，并核对环境变量', 'warn'); return }
+    if (s.urlOwner && s.urlOwner.origin !== base.origin) {
+      // 地址编辑或环境切换改变了站点，旧参数仍归原地址。新地址先预览，再单独发送。
+      s.url = s.urlOwner.source
+      s.literalUrl = s.urlOwner.literal
+      showHttpPreview(base.href)
       return
     }
-    const headers = {}
-    for (const h of s.headersKv) {
-      if (h.enabled !== false && h.key) headers[h.key] = envResolve(h.value ?? '', vars).text
+    s.urlOwner = { origin: base.origin, source: url, literal: s.literalUrl }
+    const urlRes = { text: base.href, missing: [] }
+    const params = s.paramsKv.map(pair => {
+      if (pair.enabled === false || !pair.key) return pair
+      const value = envResolve(pair.value, vars)
+      urlRes.missing.push(...value.missing)
+      return { ...pair, value: value.text }
+    })
+    urlRes.text = buildUrl(base.href, params)
+    if (urlRes.missing.length) {
+      kitRef.current?.toast('未定义环境变量：' + urlRes.missing.join(', '), 'error')
+      return
+    }
+    const headers = Object.create(null)
+    for (const header of s.headersKv) {
+      if (header.enabled !== false && header.key) headers[header.key] = s.literalFields ? header.value ?? '' : envResolve(header.value ?? '', vars).text
     }
     let body
     if (method !== 'GET' && method !== 'HEAD' && s.bodyKind !== 'none') {
       body = s.bodyText
-      if (s.bodyKind === 'json') body = envResolve(body, vars).text
+      if (s.bodyKind === 'json' && !s.literalFields) body = envResolve(body, vars).text
     }
     s.httpDispose?.()
     s.httpDispose = null
     s.paused = false
+    s.preview = false
     const started = performance.now()
     s.resp = { method, pending: true, status: 0, headers: {}, chunks: [], sseEvents: [], bytes: 0, reqId: null, early: [] }
     const response = s.resp
     s.asserts.forEach((a) => { a.result = null })
     rerender()
 
-    const kit = kitRef.current
     const consumeChunk = (ev) => {
       if (!s.resp?.pending) return
       if (ev.error) {
@@ -266,7 +296,7 @@ export function App() {
           const results = runAssertions(s.asserts, { status: s.resp.status, elapsedMs, bodyText: text, json: s.resp.json })
           s.asserts.forEach((a, i) => { a.result = results[i] })
         }
-        historyRef.current.push({ kind: 'http', method, url, status: s.resp.status, ms: Math.round(elapsedMs) })
+        historyRef.current.push({ kind: 'http', method, url: urlRes.text, status: s.resp.status, ms: Math.round(elapsedMs) })
         void persistAll()
         rerender()
         return
@@ -321,17 +351,20 @@ export function App() {
       s.resp = { pending: false, error: netError(err?.message), status: 0, headers: {}, chunks: [], sseEvents: [], bytes: 0, early: [] }
       rerender()
     })
-    void kit
   }, [currentVars, persistAll, rerender])
   const sendHttpRef = useRef(sendHttp)
   sendHttpRef.current = sendHttp
 
   // —— TCP：连接 / 收流 / 发送 / 循环 ——
   const connectTcp = useCallback(async (s) => {
+    if (s.connecting || s.socketId) return
     if (!s.host || !s.port) { kitRef.current?.toast('请填写 host 与 port', 'warn'); return }
-    setStatus('连接中…')
+    s.connecting = true
+    rerender()
+    setStatus(<span className="pk-loading-state is-compact" role="status">连接中…</span>)
     try {
       const { socketId } = await api.net.socket.connect({ host: s.host, port: s.port, tls: s.tls, timeoutMs: s.timeoutMs })
+      if (sessionsMapRef.current.get(s.id) !== s) { await api.net.socket.close(socketId); return }
       s.socketId = socketId
       s.rx.clear()
       setStatus(`已连接 ${s.host}:${s.port}`)
@@ -355,7 +388,7 @@ export function App() {
     } catch (err) {
       setStatus('连接失败')
       kitRef.current?.toast(netError(err?.message), 'error')
-    }
+    } finally { s.connecting = false; rerender() }
   }, [rerender, setStatus])
 
   const tcpTimerRef = useRef(0)
@@ -392,8 +425,7 @@ export function App() {
       if (btnRef) btnRef.textContent = '循环发送'
       return
     }
-    const input = duplexSendRef.current
-    const text = input?.value
+    const text = s.sendText
     if (!text) { kitRef.current?.toast('请先填写发送内容', 'warn'); return }
     const period = Math.max(50, Number(iv) || 1000)
     const total = Math.max(0, Number(cnt) || 0)
@@ -416,12 +448,16 @@ export function App() {
 
   // —— WebSocket：连接 ——
   const connectWs = useCallback(async (s) => {
+    if (s.connecting || s.ws) return
     const kind = wsUrlKind(s.wsUrl)
     if (kind === 'invalid') { kitRef.current?.toast('URL 需以 ws:// 或 wss:// 开头', 'warn'); return }
     const target = s.wsUrl.trim()
+    s.connecting = true
+    rerender()
     try {
       s.wsPing = 0; s.wsPong = 0; s.wsFrames = []
       const { socketId } = await api.net.websocket.connect({ url: target })
+      if (sessionsMapRef.current.get(s.id) !== s) { await api.net.websocket.close(socketId); return }
       const disposers = []
       const ws = {
         readyState: 1,
@@ -475,7 +511,7 @@ export function App() {
       rerender()
     } catch (err) {
       kitRef.current?.toast(netError(err?.message), 'error')
-    }
+    } finally { s.connecting = false; rerender() }
   }, [rerender, setStatus])
 
   // —— curl / 集合 / 对话框动作 ——
@@ -485,6 +521,11 @@ export function App() {
         const req = parseCurl(text)
         s.method = req.method
         s.url = req.url
+        s.urlOwner = null
+        s.literalUrl = req.url
+        s.literalFields = true
+        s.preview = true
+        s.asserts = []
         s.headersKv = req.headers.map(([k, v]) => ({ key: k, value: v, enabled: true }))
         s.paramsKv = []
         s.bodyKind = req.bodyKind
@@ -545,12 +586,14 @@ export function App() {
   // —— 集合树动作（右键与可点击菜单共用目标项闭包）——
   const loadCollectionRequest = useCallback((r) => {
     let s = activeSessionOf('http')
-    if (!s) s = addSessionQuiet('http')
+    if (!s || !isSessionEmpty(s)) s = addSessionQuiet('http')
     Object.assign(s, {
-      method: r.method, url: r.url,
+      name: r.name || s.name, method: r.method, url: r.url, urlOwner: null, literalUrl: '', literalFields: false, resp: null, asserts: [],
       headersKv: structuredClone(r.headersKv ?? []), paramsKv: structuredClone(r.paramsKv ?? []),
       bodyKind: r.bodyKind ?? 'none', bodyText: r.bodyText ?? ''
     })
+    setCompactCollectionsOpen(false)
+    setCompactResponseId(null)
     syncSessions(); rerender()
   }, [rerender]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -629,7 +672,7 @@ export function App() {
     const head = document.createElement('div')
     head.className = 'nk-dlg-head'
     const span = document.createElement('span'); span.textContent = title; head.append(span)
-    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.title = '关闭'; x.textContent = '✕'
+    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.title = '关闭'; x.textContent = '关闭'
     x.addEventListener('click', () => dlg.close())
     head.append(x)
     const body = document.createElement('div')
@@ -662,7 +705,7 @@ export function App() {
     const head = document.createElement('div')
     head.className = 'nk-dlg-head'
     const span = document.createElement('span'); span.textContent = title; head.append(span)
-    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.title = '关闭'; x.textContent = '✕'
+    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.title = '关闭'; x.textContent = '关闭'
     x.addEventListener('click', () => dlg.close())
     head.append(x)
     const body = document.createElement('div')
@@ -691,21 +734,25 @@ export function App() {
     head.className = 'nk-dlg-head'
     const span = document.createElement('span'); span.textContent = `历史（最近 ${Math.min(history.items.length, HISTORY_LIMIT)} 条）`; head.append(span)
     const clear = document.createElement('button')
-    clear.className = 'pk-iconbtn pk-iconbtn--sm'
+    clear.className = 'pk-btn pk-btn-sm'
     clear.type = 'button'
     clear.setAttribute('aria-label', '清空历史')
     clear.title = '清空历史'
-    clear.innerHTML = pkIcon('trash')
+    clear.textContent = '清空'
     clear.disabled = !history.items.length
     clear.addEventListener('click', () => { history.clear(); void persistAll(); rerender(); dlg.close() })
-    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.title = '关闭'; x.textContent = '✕'
+    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.title = '关闭'; x.textContent = '关闭'
     x.addEventListener('click', () => dlg.close())
-    // .x 自带 margin-left:auto，会把「清空 + 关闭」这一组一起推到右边，不需要额外占位元素。
     head.append(clear, x)
     const list = document.createElement('ul')
     list.className = 'nk-hist nk-dlg-body'
     if (!history.items.length) {
-      const empty = document.createElement('li'); empty.className = 'pk-empty-state'; empty.textContent = '暂无请求历史'; list.append(empty)
+      const empty = document.createElement('li')
+      empty.className = 'pk-empty-state'
+      const label = document.createElement('span')
+      label.textContent = '暂无请求历史'
+      empty.append(label)
+      list.append(empty)
     }
     for (const h of history.items) {
       const li = document.createElement('li')
@@ -715,10 +762,8 @@ export function App() {
       const ms = document.createElement('span'); ms.className = 'pk-muted nk-mono'; ms.textContent = h.ms != null ? formatMs(h.ms) : ''
       li.append(m, u, s, ms)
       li.addEventListener('click', () => {
-        const cur = activeSessionOf('http') ?? addSessionQuiet('http')
-        cur.url = h.url
         dlg.close()
-        syncSessions(); rerender()
+        showHttpPreview(h.url, { method: h.method || 'GET' })
       })
       list.append(li)
     }
@@ -733,107 +778,96 @@ export function App() {
     return s
   }
 
-  // —— 环境变量编辑对话框 ——
-  const openEnvDialog = () => {
-    const dlg = dlgHostRef.current
-    if (!dlg) return
+  function openEnvDialog() {
     const store = envStoreRef.current
-    const root = document.createElement('div')
-    const head = document.createElement('div')
-    head.className = 'nk-dlg-head'
-    const span = document.createElement('span'); span.textContent = `环境变量 · ${store.current}`; head.append(span)
-    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.title = '关闭'; x.textContent = '✕'
-    x.addEventListener('click', () => { void persistAll(); dlg.close(); rerender() })
-    head.append(x)
-    const body = document.createElement('div')
-    body.className = 'nk-dlg-body'
-    const note = document.createElement('div')
-    note.className = 'pk-muted'
-    note.textContent = '在 URL / Header / Body 中以 {{key}} 引用；按环境独立保存。'
-    body.append(note)
-    const kv = []
-    for (const [k, v] of Object.entries(store.varsOf(store.current))) kv.push({ key: k, value: v, enabled: true })
-    const kvBox = document.createElement('div')
-    const renderKv = () => {
-      kvBox.replaceChildren()
-      if (!kv.length) {
-        const empty = document.createElement('div'); empty.className = 'nk-empty'; empty.textContent = '暂无变量，点击下方添加'; kvBox.append(empty)
-      }
-      kv.forEach((pair, idx) => {
-        const row = document.createElement('div'); row.className = 'nk-kv'
-        const on = document.createElement('input'); on.type = 'checkbox'; on.checked = pair.enabled !== false
-        on.title = on.checked ? '启用' : '禁用'
-        on.addEventListener('change', () => { pair.enabled = on.checked })
-        const k = document.createElement('input'); k.className = 'nk-input nk-mono'; k.placeholder = 'Key'; k.value = pair.key ?? ''
-        k.setAttribute('data-input-context', 'editor')
-        k.addEventListener('input', () => { pair.key = k.value })
-        const v = document.createElement('input'); v.className = 'nk-input nk-mono'; v.placeholder = 'Value'; v.value = pair.value ?? ''
-        v.setAttribute('data-input-context', 'editor')
-        v.addEventListener('input', () => { pair.value = v.value })
-        const del = document.createElement('button'); del.className = 'del'; del.type = 'button'; del.title = '删除'; del.textContent = '✕'
-        del.addEventListener('click', () => { kv.splice(idx, 1); renderKv() })
-        row.append(on, k, v, del)
-        kvBox.append(row)
-      })
-      const add = document.createElement('button'); add.className = 'pk-btn pk-btn-ghost pk-btn-sm nk-kv-add'; add.type = 'button'; add.textContent = '+ 添加'
-      add.addEventListener('click', () => { kv.push({ key: '', value: '', enabled: true }); renderKv() })
-      kvBox.append(add)
-    }
-    renderKv()
-    body.append(kvBox)
-    const save = document.createElement('button'); save.className = 'pk-btn pk-btn-primary'; save.type = 'button'; save.textContent = '保存'
-    save.addEventListener('click', () => {
-      const fresh = {}
-      for (const p of kv) if (p.key && p.enabled !== false) fresh[p.key] = p.value ?? ''
-      envStoreRef.current.vars[envStoreRef.current.current] = fresh
-      envStoreRef.current.names = Object.keys(envStoreRef.current.vars)
-      void persistAll()
-      dlg.close()
-      setEnvNames([...envStoreRef.current.names])
-      setEnvVersion((v) => v + 1)
-      rerender()
-      kitRef.current?.toast('环境变量已保存', 'success')
-    })
-    body.append(save)
-    root.append(head, body)
-    dlg.replaceChildren(root)
-    dlg.showModal()
+    setEnvError('')
+    setEditingEnv({ name: store.current, rows: store.rowsOf(store.current) })
   }
 
-  // —— Quick 智能识别 ——
-  const quickRoute = useCallback((raw) => {
-    const q = String(raw ?? '').trim()
-    if (!q) return
-    let s = getActive()
-    if (/^curl\s/i.test(q)) {
-      if (s.kind !== 'http') { switchKind('http'); s = getActive() }
-      try {
-        const req = parseCurl(q)
-        Object.assign(s, { method: req.method, url: req.url, headersKv: req.headers.map(([k, v]) => ({ key: k, value: v, enabled: true })), bodyKind: req.bodyKind, bodyText: req.body, paramsKv: [] })
-        rerender()
-        sendHttpRef.current(s)
-        return
-      } catch (err) { kitRef.current?.toast(err.message, 'error'); return }
-    }
-    if (/^https?:\/\//i.test(q)) {
-      if (s.kind !== 'http') { switchKind('http'); s = getActive() }
-      s.method = 'GET'
-      s.url = q
-      rerender()
-      sendHttpRef.current(s)
+  async function saveEnvironment() {
+    if (!editingEnv || envPending.current) return
+    const { rows, name } = editingEnv
+    const names = rows.map(row => row.key.trim())
+    const repeated = new Set(names.filter((key, index) => key && names.indexOf(key) !== index))
+    if (repeated.size || names.some(key => !/^[\w.-]+$/.test(key))) {
+      setEnvError('请检查变量名。变量名须唯一，且只能使用字母、数字、下划线、点或连字符。')
       return
     }
-    const m = /^([\w.-]+):(\d{1,5})$/.exec(q)
-    if (m) {
-      if (s.kind !== 'tcp') { switchKind('tcp'); s = getActive() }
-      s.host = m[1]
-      s.port = Number(m[2])
-      rerender()
-      void connectTcp(s)
-      return
-    }
-    kitRef.current?.toast('输入 http(s):// 走 HTTP、host:port 探活、curl 开头解析发送', 'info')
-  }, [connectTcp, rerender])
+    envPending.current = true
+    setEnvSaving(true)
+    setEnvError('')
+    const store = envStoreRef.current
+    const next = { ...store.toJSON(), [name]: rows.map((row, index) => ({ ...row, key: names[index] })) }
+    try {
+      await api.storage.commit([{ op: 'set', key: ENV_KEY, value: next }])
+      store.vars = next
+      setEditingEnv(null)
+      setEnvVersion(value => value + 1)
+      kitRef.current?.toast('环境变量已保存', 'success')
+    } catch (error) {
+      setEnvError(error.message || '保存失败，请重试。')
+    } finally { envPending.current = false; setEnvSaving(false) }
+  }
+
+  function httpTarget(session, vars, source = session.url) {
+    try {
+      const resolved = source === session.literalUrl ? { text: source, missing: [] } : envResolve(source, vars)
+      if (resolved.missing.length) return null
+      const target = new URL(resolved.text)
+      return /^https?:$/.test(target.protocol) && !target.username && !target.password ? target : null
+    } catch { return null }
+  }
+
+  function showHttpPreview(url, request) {
+    const existing = getActive()
+    const session = existing?.kind === 'http' && isSessionEmpty(existing) ? existing : addSessionQuiet('http')
+    session.url = url
+    session.literalUrl = url
+    session.preview = true
+    if (request) Object.assign(session, request)
+    const target = httpTarget(session, {})
+    session.name = target?.host || session.name
+    session.urlOwner = target && { origin: target.origin, source: url, literal: url }
+    setCompactResponseId(null)
+    setCompactCollectionsOpen(false)
+    syncSessions(); rerender()
+  }
+
+  // 顶栏解析只准备新请求，网络动作仍由正文按钮单独确认。
+  const quickRoute = (raw) => {
+    const query = String(raw ?? '').trim()
+    if (!query) { kitRef.current?.toast('请输入要预览的网址', 'info'); return }
+    if (!getActive()) { quickBeforeReady.current = query; return }
+    try {
+      if (/^curl\s/i.test(query)) {
+        const req = parseCurl(query)
+        if (!httpTarget({ url: req.url, literalUrl: req.url }, {})) throw new Error('请核对 curl 中的 HTTP 或 HTTPS 网址')
+        showHttpPreview(req.url, { method: req.method, headersKv: req.headers.map(([key, value]) => ({ key, value, enabled: true })),
+          bodyKind: req.bodyKind, bodyText: req.body, literalFields: true })
+      } else if (/^https?:\/\//i.test(query)) {
+        if (!httpTarget({ url: query, literalUrl: query }, {})) throw new Error('请输入有效的 HTTP 或 HTTPS 网址')
+        showHttpPreview(query)
+      } else if (/^wss?:\/\//i.test(query)) {
+        const address = new URL(query)
+        if (address.username || address.password) throw new Error('请从网址移除登录信息')
+        const session = addSessionQuiet('ws')
+        session.wsUrl = query
+        session.name = address.host
+        setCompactCollectionsOpen(false)
+        syncSessions(); rerender()
+      } else {
+        const match = /^(\[[0-9a-f:]+\]|[\w.-]+):(\d{1,5})$/i.exec(query)
+        const port = Number(match?.[2])
+        if (!match || port < 1 || port > 65535) throw new Error('请输入网址、主机与端口或 curl 命令')
+        const session = addSessionQuiet('tcp')
+        session.host = match[1].replace(/^\[|\]$/g, '')
+        session.port = port
+        session.name = match[0]
+        setCompactCollectionsOpen(false)
+        syncSessions(); rerender()
+      }
+    } catch (error) { kitRef.current?.toast(error.message, 'error') }
+  }
   const quickRouteRef = useRef(quickRoute)
   quickRouteRef.current = quickRoute
 
@@ -841,23 +875,22 @@ export function App() {
   useEffect(() => {
     const kit = PluginKit.create({
       title: '网络调试台',
-      quickPlaceholder: 'http(s)://… 即发 · host:port 探活 · curl 开头解析发送',
-      height: 520
+      quickPlaceholder: '输入网址、主机与端口或 curl，预览后发送',
+      height: 520,
+      onQuery: value => { quickQuery.current = value },
+      onAction: action => { if (action === 'submit') quickRouteRef.current(quickQuery.current) },
     })
     kitRef.current = kit
-    modeRef.current = kit.mode
-    kit.onMode((m) => { modeRef.current = m; rerender() })
-    api?.onEnter?.((event) => {
-      const q = String(event?.payload ?? '').trim()
-      if (q) { kit.setQuery(q); quickRouteRef.current(q) }
+    const offMode = kit.onMode(rerender)
+    const offEnter = api?.onEnter?.((event) => {
+      const value = typeof event?.payload === 'string' ? event.payload : event?.payload?.text
+      const query = String(value ?? '').trim()
+      if (!query || query === quickQuery.current) return
+      quickQuery.current = query
+      kit.setQuery(query)
+      quickRouteRef.current(query)
     })
-    api?.quickInput?.onAction?.((action) => {
-      if (action === 'submit') {
-        const value = document.querySelector('.pk-quickbar-input')?.value ?? ''
-        quickRouteRef.current(value)
-      }
-    })
-    api?.onBeforeClose?.(async () => {
+    const offClose = api?.onBeforeClose?.(async () => {
       for (const s of sessionsMapRef.current.values()) {
         stopLoop(s)
         s.httpDispose?.(); s.httpDispose = null; s.resp = null
@@ -871,7 +904,7 @@ export function App() {
       const kitInstance = kit
       try {
         const [envs, hist, cols] = await Promise.all([
-          kitInstance.load('netkit_envs', null),
+          kitInstance.load(ENV_KEY, null),
           kitInstance.load('netkit_history', []),
           kitInstance.load('netkit_collections', null)
         ])
@@ -880,6 +913,7 @@ export function App() {
         envStoreRef.current.names = Object.keys(envStoreRef.current.vars)
         historyRef.current.items = Array.isArray(hist) ? hist : []
         if (cols?.groups?.length) collectionsRef.current.groups = cols.groups
+        setEnvReady(true)
       } catch (error) {
         // 「首次运行没有数据」与「读取失败」原本走同一分支：存储坏了用户会以为历史和环境变量全丢了。
         kitInstance.toast?.('读取本地数据失败，本次以空数据启动（原有内容不会被覆盖）', 'warn')
@@ -895,8 +929,13 @@ export function App() {
       activeIdRef.current = s.id
       syncSessions()
       setStatus(READY_STATUS)
+      if (quickBeforeReady.current) {
+        const query = quickBeforeReady.current
+        quickBeforeReady.current = ''
+        quickRouteRef.current(query)
+      }
     })()
-    return () => { alive = false; kit.destroy?.() }
+    return () => { alive = false; offMode(); offEnter?.(); offClose?.(); kit.destroy?.() }
   }, [persistAll, rerender, setStatus, stopLoop])
 
   // ============ 渲染（DOM 结构 / 类名与原 buildXxx 工厂一致） ============
@@ -936,10 +975,40 @@ export function App() {
     )
   }
 
+  const renderHttpAddress = (session) => {
+    const target = httpTarget(session, currentVars())
+    return <div className="nk-address-strip">
+      <div className="nk-row nk-address">
+        <select className="nk-select" aria-label="请求方法" value={session.method}
+          onChange={event => { session.method = event.target.value; rerender() }}>
+          {METHODS.map(method => <option key={method} value={method}>{method}</option>)}
+        </select>
+        <SessionInput className="nk-input nk-mono grow" placeholder="https://api.example.com/path" aria-label="请求网址"
+          model={session} field="url" title={session.url} onBeforeChange={() => {
+            const previous = httpTarget(session, currentVars())
+            if (previous && !session.urlOwner) session.urlOwner = { origin: previous.origin, source: session.url, literal: session.literalUrl }
+          }} onAfterChange={rerender} onKeyDown={event => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return
+            event.preventDefault()
+            if (session.preview) { event.currentTarget.nextElementSibling?.focus(); return }
+            sendHttpRef.current(session)
+          }} />
+        <button className="pk-btn pk-btn-primary" type="button" disabled={session.resp?.pending}
+          onClick={() => sendHttpRef.current(session)}>发送</button>
+        {session.resp?.pending && <button className="pk-btn" type="button" onClick={() => {
+          session.httpDispose?.(); session.httpDispose = null
+          session.resp = { pending: false, error: '已停止等待。请求可能已发出。' }
+          rerender()
+        }}>停止等待</button>}
+      </div>
+      {session.preview && <p className="nk-address-preview" role="status">待发送 · {target?.origin || '请核对网址'}</p>}
+    </div>
+  }
+
   /** HTTP 构建卡（等价原 buildHttpBuilder；原版 preview 节点为游离 DOM 未挂载，不渲染） */
   const renderHttpBuilder = (s) => {
     const curTab = s.__subTab ?? 'params'
-    const tabs = [['params', 'Params'], ['headers', 'Headers'], ['body', 'Body'], ['asserts', '断言']]
+    const tabs = [['params', '参数'], ['headers', '请求头'], ['body', '正文'], ['asserts', '断言']]
     return (
       <div className="nk-col nk-builder">
         <div className="nk-card">
@@ -947,7 +1016,7 @@ export function App() {
             <span>请求构建</span>
             <span className="nk-spacer"></span>
             <MoreMenu
-              ariaLabel="请求构建更多操作"
+              label="更多" ariaLabel="请求构建更多操作"
               items={[
                 { key: 'curl-in', label: 'curl 导入', onSelect: () => openCurlDialog(s) },
                 { key: 'curl-out', label: '导出 curl', onSelect: () => exportCurl(s) },
@@ -956,18 +1025,6 @@ export function App() {
             />
           </div>
           <div className="nk-card-body nk-request">
-            <div className="nk-row nk-address">
-              <select className="nk-select" aria-label="请求方法" value={s.method}
-                onChange={(e) => { s.method = e.target.value; rerender() }}>
-                {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-              <SessionInput
-                className="nk-input nk-mono grow" placeholder="https://api.example.com/path 或 {{host}}/path"
-                aria-label="请求 URL" model={s} field="url"
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendHttpRef.current(s) } }}
-              />
-              <button className="pk-btn pk-btn-primary" type="button" onClick={() => sendHttpRef.current(s)}>发送</button>
-            </div>
             <div className="nk-seg nk-seg-gap">
               {tabs.map(([t, label]) => (
                 <button key={t} type="button" data-t={t} className={t === curTab ? 'active' : ''}
@@ -1124,23 +1181,21 @@ export function App() {
               onClick={() => { s.paused = !s.paused; rerender() }}>{s.paused ? '继续' : '暂停'}</button>
           )}
           {!r.pending && r.bodyText != null && (
-            <MoreMenu
+            <>
+              <UI.Button size="sm" onClick={() => void kitRef.current?.copy(r.bodyText)}>复制响应</UI.Button>
+              <MoreMenu
               buttonClassName="pk-btn-sm"
-              ariaLabel="响应更多操作"
+              label="更多" ariaLabel="响应更多操作"
               items={[
-                { key: 'copy', label: '复制响应', onSelect: () => void kitRef.current?.copy(r.bodyText) },
                 { key: 'save', label: '保存为文件', onSelect: () => void kitRef.current?.saveText('response.txt', r.bodyText) },
               ]}
-            />
+              />
+            </>
           )}
         </div>
         <div className="nk-card-body">
           {r.pending && !r.sse && !r.chunks.length ? (
-            <>
-              <div className="nk-skeleton nk-skeleton-line"></div>
-              <div className="nk-skeleton nk-skeleton-line"></div>
-              <div className="nk-skeleton nk-skeleton-line"></div>
-            </>
+            <div className="pk-loading-state" role="status">正在等待响应…</div>
           ) : r.sse && !r.sseEvents.length ? (
             <PanelEmpty title={r.pending ? '等待事件…' : '暂无事件'} role={r.pending ? 'status' : undefined} />
           ) : r.sse ? (
@@ -1196,7 +1251,7 @@ export function App() {
                   <span className="pk-muted"> {g.requests.length}</span>
                 </button>
                 <span className="pk-row-actions">
-                  <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={g.name + ' 分组操作'} items={collectionGroupItems(g)} />
+                  <MoreMenu label="更多" buttonClassName="pk-btn-sm" ariaLabel={g.name + ' 分组操作'} items={collectionGroupItems(g)} />
                 </span>
               </div>
               {!treeCollapsed.has(g.id) && g.requests.map((r) => (
@@ -1206,7 +1261,7 @@ export function App() {
                     <span className="nk-tree-url">{r.url}</span>
                   </button>
                   <span className="pk-row-actions nk-tree-actions">
-                    <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={(r.name || r.url || '请求') + ' 的更多操作'} items={collectionRequestItems(g, r)} />
+                    <MoreMenu label="更多" buttonClassName="pk-btn-sm" ariaLabel={(r.name || r.url || '请求') + ' 的更多操作'} items={collectionRequestItems(g, r)} />
                   </span>
                 </div>
               ))}
@@ -1238,15 +1293,14 @@ export function App() {
       <div className="nk-col">
         <div className="nk-card">
           <div className="nk-card-head">
-            <span>TCP</span>
             <SessionInput className="nk-input nk-mono nk-input-narrow" placeholder="host" aria-label="TCP 主机" model={s} field="host" />
             <SessionInput className="nk-input nk-mono nk-input-xs" type="number" placeholder="port" aria-label="TCP 端口" model={s} field="port" fallback={0} />
             <label className="nk-check">
               <input type="checkbox" checked={s.tls} onChange={(e) => { s.tls = e.target.checked; rerender() }} />TLS
             </label>
             <SessionInput className="nk-input nk-mono nk-input-xs" type="number" model={s} field="timeoutMs" fallback={10000} title="连接超时（ms）" />
-            <button className="pk-btn pk-btn-primary" type="button" disabled={!!s.socketId} onClick={() => void connectTcp(s)}>
-              {s.socketId ? '已连接' : '连接'}
+            <button className="pk-btn pk-btn-primary" type="button" disabled={Boolean(s.socketId) || s.connecting} onClick={() => void connectTcp(s)}>
+              {s.connecting ? '连接中' : s.socketId ? '已连接' : '连接'}
             </button>
             <button className="pk-btn pk-btn-danger" type="button" disabled={!s.socketId}
               onClick={() => { try { api.net.socket.close(s.socketId) } catch { /* 已关 */ } }}>断开</button>
@@ -1275,8 +1329,8 @@ export function App() {
                       <input type="checkbox" checked={s.showTimestamp}
                         onChange={(e) => { s.showTimestamp = e.target.checked; rerender() }} />时间戳
                     </label>
-                    <button className="pk-iconbtn pk-iconbtn--sm" type="button" aria-label="清空接收缓冲" title="清空接收缓冲"
-                      onClick={() => { s.rx.clear(); rerender() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+                    <button className="pk-btn pk-btn-sm" type="button" aria-label="清空接收缓冲"
+                      onClick={() => { s.rx.clear(); rerender() }}>清空</button>
                   </div>
                   <div className="nk-stream">
                     {!bytes.length && !decodeError ? <PanelEmpty title="暂无接收数据" /> : <div className="nk-viewer nk-viewer-plain">
@@ -1301,7 +1355,7 @@ export function App() {
                       onChange={(e) => { s.sendKind = e.target.value; rerender() }}>
                       {SEND_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
                     </select>
-                    <input ref={duplexSendRef} className="nk-input nk-mono grow"
+                    <input ref={duplexSendRef} className="nk-input nk-mono grow" value={s.sendText} onChange={event => { s.sendText = event.target.value; rerender() }}
                       placeholder={'发送内容（hex 用空格分隔；\\n \\t \\x41 转义可用）'}
                       data-input-context="editor"
                       onKeyDown={(e) => {
@@ -1327,7 +1381,7 @@ export function App() {
                       onChange={(e) => {
                         if (!e.target.value) return
                         const hit = s.sendHistory.find((h) => h.text === e.target.value)
-                        if (hit) { s.sendKind = hit.kind; if (duplexSendRef.current) duplexSendRef.current.value = hit.text; rerender() }
+                        if (hit) { s.sendKind = hit.kind; s.sendText = hit.text; rerender() }
                       }}>
                       <option value="">发送历史</option>
                       {s.sendHistory.slice(0, 20).map((h, i) => (
@@ -1350,10 +1404,9 @@ export function App() {
       <div className="nk-col">
         <div className="nk-card">
           <div className="nk-card-head">
-            <span>WS</span>
             <SessionInput className="nk-input nk-mono grow" placeholder="wss://host/path（ws:// 明文走宿主桥）" aria-label="WebSocket 地址"
               model={s} field="wsUrl" />
-            <button className="pk-btn pk-btn-primary" type="button" onClick={() => void connectWs(s)}>{s.ws ? '已连接' : '连接'}</button>
+            <button className="pk-btn pk-btn-primary" type="button" disabled={Boolean(s.ws) || s.connecting} onClick={() => void connectWs(s)}>{s.connecting ? '连接中' : s.ws ? '已连接' : '连接'}</button>
             <button className="pk-btn pk-btn-danger" type="button" disabled={!s.ws}
               onClick={() => { try { s.ws?.close() } catch { /* 已关 */ } }}>断开</button>
             <span className="nk-badge neutral">{`ping ${s.wsPing} / pong ${s.wsPong}`}</span>
@@ -1373,8 +1426,8 @@ export function App() {
                   <span className="nk-spacer"></span>
                   <button className="pk-btn pk-btn-ghost pk-btn-sm" type="button"
                     onClick={() => { s.wsPaused = !s.wsPaused; rerender() }}>{s.wsPaused ? '继续' : '暂停'}</button>
-                  <button className="pk-iconbtn pk-iconbtn--sm" type="button" aria-label="清空消息" title="清空消息"
-                    onClick={() => { s.wsFrames = []; rerender() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+                  <button className="pk-btn pk-btn-sm" type="button" aria-label="清空消息"
+                    onClick={() => { s.wsFrames = []; rerender() }}>清空</button>
                 </div>
                 <div className="nk-sse nk-sse-fill">
                   {!s.wsFrames.length && <PanelEmpty title="暂无消息" />}
@@ -1390,7 +1443,7 @@ export function App() {
                   })}
                 </div>
                 <div className="nk-row nk-ws-send">
-                  <input ref={wsSendRef} className="nk-input nk-mono grow" placeholder="发送文本（hex 视图下按 hex 字面发送）"
+                  <input ref={wsSendRef} className="nk-input nk-mono grow" value={s.sendText} onChange={event => { s.sendText = event.target.value; rerender() }} placeholder="发送文本（hex 视图下按 hex 字面发送）"
                     data-input-context="editor"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.isComposing) {
@@ -1415,7 +1468,7 @@ export function App() {
                         s.ws.send(text)
                         s.wsFrames.push({ dir: 'out', at: Date.now(), text })
                       }
-                      input.value = ''
+                      s.sendText = ''
                       rerender()
                     }}>发送</button>
                 </div>
@@ -1427,78 +1480,35 @@ export function App() {
     )
   }
 
-  // mode 镜像到 <html data-mode>（kit 已负责），body 布局类名与原一致
-  const bodyClass = modeRef.current === 'shell' ? 'nk-split' : 'nk-single'
   return (
-    <main className="nk" id="app" data-tick={tick} data-response={activeId && compactResponseId === activeId || undefined}>
-      {/* 顶栏：模式切换 + 环境 + 会话 Tab */}
+    <main className="nk" id="app" data-tick={tick} data-address={active?.kind === 'http' || undefined}
+      data-response={activeId && compactResponseId === activeId || undefined}>
       <header className="nk-top">
-        <nav className="nk-modes" id="modes" aria-label="模式">
-          {MODES.map(([kind, label]) => (
-            <button key={kind} type="button" data-kind={kind} aria-pressed={active?.kind === kind} className={active?.kind === kind ? 'active' : ''}
-              onClick={() => switchKind(kind)}>{label}</button>
-          ))}
-        </nav>
-        <div className="nk-env shell-only" id="env-box">
-          <select id="env-select" aria-label="环境" value={envCurrent}
-            onChange={(e) => pickEnv(e.target.value)}>
-            {envNames.map((n) => <option key={n} value={n}>{n}</option>)}
+        <SessionSwitcher active={active} sessions={sessions} switchKind={switchKind}
+          activate={activateSession} close={closeSession} add={addSession} />
+        <div className="nk-spacer" />
+        <div className="nk-env">
+          <select id="env-select" aria-label="环境" value={envCurrent} onChange={event => pickEnv(event.target.value)}>
+            {envNames.map(name => <option key={name} value={name}>{name}</option>)}
           </select>
         </div>
-        <div className="nk-spacer"></div>
-        <UI.Button className="nk-collections-toggle shell-only" variant="ghost" size="sm" aria-controls="nk-collections"
+        <UI.Button className="nk-collections-toggle" size="sm" aria-controls="nk-collections"
           aria-expanded={compactCollectionsOpen} onClick={() => setCompactCollectionsOpen(open => !open)}>集合</UI.Button>
-        <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-        <MoreMenu
-          buttonClassName="shell-only"
-          ariaLabel="更多操作"
-          items={[
-            { key: 'history', label: '请求历史', onSelect: openHistory },
-            { key: 'env', label: '编辑环境变量', onSelect: openEnvDialog },
-          ]}
-        />
+        <UI.Button size="sm" onClick={() => setSettingsOpen(true)}>设置</UI.Button>
+        <MoreMenu label="更多" ariaLabel="更多操作" items={[
+          { key: 'history', label: '请求历史', onSelect: openHistory },
+          { key: 'env', label: '编辑环境变量', disabled: !envReady, onSelect: openEnvDialog },
+        ]} />
       </header>
 
-      {/* 会话 Tab（桌面多会话；Quick 单会话） */}
-      <div className="nk-tabs shell-only" id="tabs" role="tablist">
-        {sessions.map((s) => (
-          <div key={s.id} className={'nk-tab' + (s.id === activeId ? ' active' : '')}>
-            <button type="button" role="tab" className="nk-tab-select" aria-selected={s.id === activeId}
-              onClick={() => activateSession(s.id)}>{s.name}</button>
-            <button className="nk-tab-x" type="button" title="关闭会话" aria-label={'关闭 ' + s.name + ' 会话'}
-              onClick={() => closeSession(s.id)}>✕</button>
-          </div>
-        ))}
-        <button className="nk-tab-add" type="button" onClick={() => addSession('http')}>+ 新会话</button>
-      </div>
-
-      {/* 内容区 */}
-      <section className={`nk-body ${bodyClass}`} id="body" data-collections-open={compactCollectionsOpen || undefined}>
+      {active?.kind === 'http' && renderHttpAddress(active)}
+      <section className="nk-body nk-split" id="body" data-collections-open={compactCollectionsOpen || undefined}>
         {!active && <PanelEmpty title="正在读取工作台…" role="status" />}
-        {active && modeRef.current === 'shell' && active.kind === 'http' && (
-          <>
-            {renderTreeCol()}
-            {renderHttpBuilder(active)}
-            {renderHttpRespCol(active)}
-          </>
-        )}
-        {active && modeRef.current === 'shell' && active.kind === 'tcp' && (
-          <>
-            {renderTreeCol()}
-            <div className="nk-col nk-session">{renderTcpPanel(active)}</div>
-          </>
-        )}
-        {active && modeRef.current === 'shell' && active.kind === 'ws' && (
-          <>
-            {renderTreeCol()}
-            <div className="nk-col nk-session">{renderWsPanel(active)}</div>
-          </>
-        )}
-        {active && modeRef.current === 'quick' && (
-          <div className={`nk-col${active.kind === 'http' ? ' nk-quick-http' : ''}`}>
-            {active.kind === 'http' ? <>{renderHttpBuilder(active)}{renderHttpRespCol(active)}</> : active.kind === 'tcp' ? renderTcpPanel(active) : renderWsPanel(active)}
-          </div>
-        )}
+        {active && <>
+          {renderTreeCol()}
+          {active.kind === 'http' ? <>{renderHttpBuilder(active)}{renderHttpRespCol(active)}</>
+            : <div className="nk-col nk-session" key={active.id}>{active.kind === 'tcp' ? renderTcpPanel(active) : renderWsPanel(active)}</div>}
+        </>}
       </section>
 
       <footer className="nk-foot">
@@ -1511,7 +1521,7 @@ export function App() {
         </div>}
       </footer>
 
-      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="网络调试设置" status={responsePrefs.status}>
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="网络调试设置" closeLabel="关闭" status={responsePrefs.status}>
         <SettingsGroup title="HTTP 响应">
           <SettingsSwitch label="响应文本自动换行"
             checked={responsePrefs.value.wrapResponse} disabled={!responsePrefs.ready}
@@ -1519,6 +1529,19 @@ export function App() {
         </SettingsGroup>
       </SettingsFrame>
 
+      {editingEnv && <UI.Dialog open onOpenChange={open => { if (!open && !envPending.current) setEditingEnv(null) }}>
+        <UI.DialogOverlay />
+        <UI.DialogContent className="nk-env-dialog" data-input-context="overlay">
+          <UI.DialogTitle>环境变量 · {editingEnv.name}</UI.DialogTitle>
+          <UI.DialogDescription>停用后保留变量和值。启用的变量可用 {'{{名称}}'} 引用。</UI.DialogDescription>
+          <PairEditor pairs={editingEnv.rows} label="变量" validateKeys disabled={envSaving} />
+          {envError && <p className="nk-error" role="alert">{envError}</p>}
+          <div className="nk-row nk-row-end">
+            <UI.Button disabled={envSaving} onClick={() => setEditingEnv(null)}>取消</UI.Button>
+            <UI.Button variant="primary" disabled={envSaving} onClick={() => void saveEnvironment()}>{envSaving ? '保存中…' : '保存'}</UI.Button>
+          </div>
+        </UI.DialogContent>
+      </UI.Dialog>}
       {/* 通用浮层宿主（原 index.html body 直挂 dialog#dlg） */}
       <dialog id="dlg" ref={(node) => { dlgHostRef.current = node; dlgRef.current = node }}></dialog>
     </main>

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { MoreMenu } from '../ui/index.jsx'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, saveSearchKeyword } from '../js/api.js'
 import { HomePage } from './HomePage.jsx'
@@ -12,9 +13,9 @@ import { useKit } from './widgets.jsx'
 
 const PlayerPage = lazy(() => import('./PlayerPage.jsx').then(module => ({ default: module.PlayerPage })))
 const LivePage = lazy(() => import('./LivePage.jsx').then(module => ({ default: module.LivePage })))
-const loadingPlayer = <div className="pk-empty-state" role="status">正在加载播放器…</div>
+const loadingPlayer = <div className="pk-loading-state" role="status">正在加载播放器…</div>
 
-/** 侧栏导航在窄窗口收成一行图标。 */
+/** 窄窗口常驻首页、分类和我的，其余入口放在更多菜单中。 */
 const RAIL = [
   { name: 'home', label: '首页', icon: 'film' },
   { name: 'vod', label: '分类', icon: 'grid' },
@@ -33,7 +34,7 @@ export function App() {
   const [view, setView] = useState({ name: 'home' })
   const [libraryTab, setLibraryTab] = useState('keep')
   const [player, setPlayer] = useState(null)
-  const [sites, setSites] = useState([])
+  const [sites, setSites] = useState(null)
   const [keyword, setKeyword] = useState('')
   const [notice, setNotice] = useState('')
   const [reloadSeq, setReloadSeq] = useState(0)   // 手动刷新：递增强制当前页重挂载重拉
@@ -63,7 +64,10 @@ export function App() {
         const current = await call('config.current')
         setNotice(current?.notice ?? '')
       } catch { /* 未配置时静默 */ }
-    } catch { /* 后端未就绪时静默，首页引导配置 */ }
+    } catch {
+      // 初次读取失败时展示配置入口，刷新失败时保留已有站点。
+      setSites(current => current ?? [])
+    }
   }, [])
 
   useEffect(() => { void refreshSites() }, [refreshSites])
@@ -72,7 +76,7 @@ export function App() {
     // 兼容列表项 vod_id 与收藏/历史条目 vodId 两种字段形态
     const vodId = item.vodId ?? item.vod_id
     const siteKey = item.siteKey
-    setView({ name: 'detail', siteKey, vodId: String(vodId), siteName: item.siteName ?? sites.find(s => s.key === siteKey)?.name ?? '', from })
+    setView({ name: 'detail', siteKey, vodId: String(vodId), siteName: item.siteName ?? sites?.find(s => s.key === siteKey)?.name ?? '', from })
   }, [sites])
 
   const openPlayer = useCallback((params) => { setPlayer(params) }, [])
@@ -109,7 +113,8 @@ export function App() {
             onSwitchFlag={i => setPlayer(p => p ? { ...p, flagIndex: i } : p)} /></Suspense>
         ) : (
           // 边界：视图在悬浮窗里但当前没有播放页（如重载后）——给一个还原入口，不留黑屏
-          <div className="tb-floating-empty">
+          <div className="pk-empty-state">
+            <span>当前没有播放内容</span>
             <button className="tb-player-icon-btn" onClick={exitFloatToHost}>还原到主窗口</button>
           </div>
         )}
@@ -129,6 +134,7 @@ export function App() {
           {RAIL.map(item => (
             <button
               key={item.name}
+              data-page={item.name}
               type="button"
               className={`tb-rail-btn glass-nav-item${activePage === item.name ? ' pk-active' : ''}`}
               aria-current={activePage === item.name ? 'page' : undefined}
@@ -142,6 +148,13 @@ export function App() {
           ))}
         </div>
 
+        <MoreMenu label="更多" ariaLabel="更多页面和操作" buttonClassName="tb-rail-more" items={[
+          ...RAIL.filter(item => ['live', 'cloud'].includes(item.name)).map(item => ({
+            key: item.name, label: item.label, onSelect: () => setView({ name: item.name }),
+          })),
+          { key: 'config', label: '设置', onSelect: () => setView({ name: 'config' }) },
+          { key: 'reload', label: '刷新当前页', hidden: !!player, onSelect: () => { setReloadSeq(s => s + 1); void refreshSites() } },
+        ]} />
         <div className="tb-rail-actions">
           <button
             type="button"
@@ -178,13 +191,8 @@ export function App() {
         {view.name === 'live' ? <div className="tb-live-mount"><Suspense fallback={loadingPlayer}><LivePage onBack={() => setView({ name: 'home' })} onGoConfig={() => setView({ name: 'config' })} /></Suspense></div> : null}
         {view.name === 'cloud' ? <CloudPage /> : null}
         {view.name === 'library' ? (
-          <>
-            <div className="tb-library-tabs" role="group" aria-label="我的影视">
-              <button type="button" className={`tb-rail-btn${libraryTab === 'keep' ? ' pk-active' : ''}`} aria-pressed={libraryTab === 'keep'} onClick={() => setLibraryTab('keep')}>收藏</button>
-              <button type="button" className={`tb-rail-btn${libraryTab === 'history' ? ' pk-active' : ''}`} aria-pressed={libraryTab === 'history'} onClick={() => setLibraryTab('history')}>观看历史</button>
-            </div>
-            <ListPage key={libraryTab} mode={libraryTab} onOpenVod={item => openVod(item, 'library')} onPlayResume={resumeHistory} />
-          </>
+          <ListPage key={libraryTab} mode={libraryTab} onModeChange={setLibraryTab}
+            onOpenVod={item => openVod(item, 'library')} onPlayResume={resumeHistory} />
         ) : null}
         {view.name === 'config' ? <ConfigPage onConfigChanged={refreshSites} /> : null}
       </main>

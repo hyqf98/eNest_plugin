@@ -1,5 +1,5 @@
 /** 发消息工具：kind 特有字段从驱动 sendFields 描述符渲染，payload 可格式化预览，Mod+Enter 快捷发送 */
-import { el, fieldRow, helpDisclosure, payloadHighlight } from '@mw/components.js'
+import { el, runner, fieldRow, helpDisclosure, payloadHighlight } from '@mw/components.js'
 import { attachJsonEditor, attachSuggestions } from '@mw/editorAssist.js'
 import { commands, displayShortcut } from '@mw/commands.js'
 import { rankSuggestions } from '@mw/completionMatch.js'
@@ -222,7 +222,7 @@ export default {
       sending = true
       sendBtn.disabled = true
       hint.dataset.state = ''
-      hint.textContent = `正在发送到 ${topic}…`
+      hint.replaceChildren(runner(), `正在发送到 ${topic}…`)
       try {
         const res = await api.mw('messages.send', input)
         checkDelivery(res)

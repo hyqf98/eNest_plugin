@@ -136,34 +136,18 @@ html[data-pk-glass] .tb-state.is-error {
   color: var(--danger, #c33d3d);
 }
 
-/* 「我的」页头部 */
-html[data-pk-glass] .tb-library-tabs {
-  display: inline-flex;
+/* 收藏与搜索结果的选择器和数量共用一行，给海报留出空间。 */
+#root .tb-library-meta, #root .tb-results-head {
+  align-items: center;
+  justify-content: flex-start;
   flex-wrap: nowrap;
-  gap: 2px;
-  width: fit-content;
+  gap: 10px;
   margin-bottom: var(--glass-space-4);
+  padding: 0;
 }
-
-html[data-pk-glass] .tb-library-tabs .tb-rail-btn {
-  min-block-size: 26px;
-  padding: 2px var(--glass-space-4);
-  border-radius: var(--glass-radius-xs);
-  font-size: var(--glass-text-sm);
-}
-
-html[data-pk-glass] .tb-library-meta {
-  gap: var(--glass-space-2);
-  margin-bottom: var(--glass-space-4);
-}
-
-html[data-pk-glass] .tb-library-page .tb-page-title {
-  flex: 1;
-  font-size: var(--glass-text-lg);
-}
-
-/* 搜索结果页的来源 tab */
-html[data-pk-glass] .tb-collect-tabs {
-  gap: var(--glass-space-2);
-  padding-bottom: var(--glass-space-4);
-}
+#root .tb-library-meta .pk-iconbtn { margin-left: auto; }
+#root .tb-results-head > div:first-of-type { flex: 1; }
+#root .tb-results-head :is(.tb-page-title, .tb-muted) { margin: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+#root .tb-content-picker { width: clamp(132px, 17vw, 204px); max-width: 48%; }
+#root .tb-content-picker .pk-select-trigger { width: 100%; min-height: 34px; }
+#root .tb-results-head .pk-select-menu { left: auto; right: 0; }

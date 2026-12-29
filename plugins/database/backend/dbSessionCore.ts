@@ -19,6 +19,8 @@ export interface DbSession {
   readOnly: boolean
   openedAt: number
   busyOperation?: string
+  /** 正在使用同一驱动句柄的监控读取。前台操作等它释放，不继承监控错误。 */
+  inspection?: Promise<void>
   /** 可在当前批次边界停止的耗时任务（例如导入），不会关闭整个会话。 */
   busyCancel?: { cancel(): void; finished: Promise<void> }
   /** 进行中的查询（cancel 用） */
@@ -28,7 +30,28 @@ export interface DbSession {
 export const sessions = new Map<string, DbSession>()
 export const opening = new Map<string, symbol>()
 
+export function hasForegroundWork(session: DbSession): boolean {
+  return session.running.size > 0 || !!(session.busyOperation && !session.inspection)
+}
+
+export async function waitForInspection(session: DbSession, signal?: AbortSignal): Promise<void> {
+  const pending = session.inspection
+  if (!pending) return
+  if (signal) {
+    // 等待期间只取消排队的查询。中断采样会使部分驱动关闭整个工作连接。
+    signal.throwIfAborted()
+    let wake!: () => void
+    const cancelled = new Promise<void>(resolve => { wake = resolve })
+    signal.addEventListener('abort', wake, { once: true })
+    try { await Promise.race([pending, cancelled]) }
+    finally { signal.removeEventListener('abort', wake) }
+    signal.throwIfAborted()
+  } else await pending
+  if (sessions.get(session.sessionKey) !== session || session.handle.closed) throw new Error('database session closed; reconnect')
+}
+
 export async function inSession<T>(session: DbSession, operation: string, work: () => Promise<T>): Promise<T> {
+  if (session.inspection) await waitForInspection(session)
   if (session.running.size || session.busyOperation) throw new Error(`This console is busy with ${session.busyOperation || 'a query'}; wait or open another console`)
   session.busyOperation = operation
   try { return await work() } finally { session.busyOperation = undefined }

@@ -4,7 +4,7 @@
  * 仍由引擎 innerHTML 渲染到对应容器，React 不接管其子树。原生 <select> 保留，由 plugin-kit 升级。
  */
 import { useEffect } from 'react'
-import { sshIndexedView } from '@ssh/js/launch-index.js'
+import { failSshStartup } from '@ssh/js/launch-index.js'
 import { icon } from '@ssh/js/icons.js'
 
 /** 原版静态骨架逐字复刻（不含 vendor script 与模块脚本，二者由 entry/index.html 承担） */
@@ -52,8 +52,12 @@ function AppSkeleton() {
                 </button>
               </div>
             </div>
+            <form id="quick-address" className="sov-address" hidden>
+              <input aria-label="服务器地址" autoComplete="off" spellCheck="false" placeholder="用户名@主机:端口" required />
+              <button className="sov-btn sov-btn-primary" type="submit">快速填入</button>
+            </form>
             <div className="tree" id="tree">
-              <div className="pk-empty-state" role="status">加载中…</div>
+              <div className="pk-loading-state" role="status">正在读取连接…</div>
             </div>
           </div>
         </aside>
@@ -79,7 +83,7 @@ function AppSkeleton() {
             <section className="panel active" id="panel-term">
               <div className="term-wrap" id="term-wrap">
                 <div className="term-banner" id="term-banner"></div>
-                <div className="term-empty pk-empty-state" id="term-empty">选择连接后开始</div>
+                <div className="term-empty pk-loading-state" id="term-empty" role="status"><span>正在读取工作区…</span></div>
                 <div id="term-host" className="term-host"></div>
                 {/* 补全浮层叠在终端上，不再单独提供命令输入条 */}
                 <div className="completion-list" id="completion-list"></div>
@@ -97,7 +101,7 @@ function AppSkeleton() {
                 <span className="session-status" id="metrics-status"></span>
               </div>
               <div className="metrics-body" id="metrics-body">
-                <div className="pk-empty-state">未开启监控</div>
+                <div className="pk-empty-state is-compact"><span>未开启监控</span></div>
               </div>
             </section>
 
@@ -110,7 +114,7 @@ function AppSkeleton() {
               </div>
               <div className="sftp-meta" id="sftp-meta"></div>
               <div className="sftp-list" id="sftp-list">
-                <div className="pk-empty-state">未连接</div>
+                <div className="pk-empty-state is-compact"><span>未连接</span></div>
               </div>
             </section>
           </div>
@@ -134,7 +138,7 @@ function AppSkeleton() {
             <button className="icon-btn" id="btn-drawer-more" title="更多" aria-label="更多" dangerouslySetInnerHTML={{ __html: icon('more', { size: 15 }) }} />
           </div>
           <div className="right-body" id="right-body">
-            <div className="pk-empty-state" role="status">加载中…</div>
+            <div className="pk-loading-state" role="status">正在读取…</div>
           </div>
         </aside>
         <div className="drawer-scrim" id="drawer-scrim" hidden></div>
@@ -247,6 +251,7 @@ function AppSkeleton() {
                 <label className="field span2">标签（逗号分隔）<input id="f-tags" type="text" placeholder="production, api" /></label>
                 <label className="field span2">备注<textarea id="f-note" placeholder="这台机器的用途、登录注意事项"></textarea></label>
                 <label className="connection-favorite span2"><input id="f-favorite" type="checkbox" /> 收藏连接</label>
+                <label className="connection-favorite span2"><input id="f-monitor" type="checkbox" /> 连接后在首页采集资源</label>
               </div>
             </details>
             <details className="adv-block" id="adv-block">
@@ -388,7 +393,7 @@ export function App() {
       await import('@ssh/js/term.js')
       await import('@ssh/js/app.js')
       await import('@ssh/js/workbench.js')
-    })().catch(error => sshIndexedView.fail(error))
+    })().catch(failSshStartup)
     return () => { alive = false }
   }, [])
 

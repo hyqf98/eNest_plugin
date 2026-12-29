@@ -15,6 +15,7 @@ export function bindTreeActions(actions) {
 
 /* ========== left tree ========== */
 export function renderLeft() {
+  window.SshWorkbenchBridge?.refreshOverview?.()
   const tree = $('tree')
   if (!tree) return
   const ui = store.state.ui
@@ -49,6 +50,7 @@ export function renderLeft() {
   }
   const grouped = store.childrenOf('').map(group => renderGroup(group, 0)).join('')
   const markup = grouped + loose.map(profile => renderProfile(profile, 0)).join('')
+  $('quick-address').hidden = Boolean(store.state.profiles.length)
   const label = !store.state.profiles.length ? '暂无连接' : sidebarSearch() ? '没有匹配的连接' : '暂无最近连接'
   tree.innerHTML = markup || `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${label}</strong></div>`
 

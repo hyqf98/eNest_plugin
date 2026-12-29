@@ -1,5 +1,4 @@
 import { createDialog } from '@enest/plugin-kit/workbench'
-import { createSettingsNotice } from '@enest/plugin-kit/paper-settings'
 import { driverIdentity } from './driverIdentity.js'
 
 export function extensionViews(descriptor, expectedType = 'view') {
@@ -83,8 +82,15 @@ export function renderDriverSettingsList(root, drivers, onOpen, emptyText = '暂
     }
     list.append(group)
   }
-  if (list.childElementCount) root.replaceChildren(list)
-  else root.replaceChildren(createSettingsNotice({ title: emptyText }))
+  if (list.childElementCount) {
+    root.replaceChildren(list)
+    return
+  }
+  const empty = document.createElement('p')
+  empty.className = 'pk-empty-state is-compact'
+  empty.setAttribute('role', 'status')
+  empty.textContent = emptyText
+  root.replaceChildren(empty)
 }
 
 export async function selectDriverSetting(driver, viewId) {

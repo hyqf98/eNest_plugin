@@ -164,9 +164,7 @@ export function buildMonthBands(minIndex, maxIndex, dayWidth) {
     if (right > left) {
       bands.push({
         key: `mb${monthStart}`,
-        label: cur.getMonth() === 0 || bands.length === 0
-          ? `${cur.getFullYear()}年${cur.getMonth() + 1}月`
-          : `${cur.getMonth() + 1}月`,
+        label: `${cur.getFullYear()}年${cur.getMonth() + 1}月`,
         left,
         width: right - left,
         current: todayStr().slice(0, 7) === toDateStr(cur).slice(0, 7)

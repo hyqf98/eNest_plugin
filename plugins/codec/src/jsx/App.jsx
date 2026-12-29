@@ -1,8 +1,7 @@
 /** 编解码面板：处理快捷入口、最近转换和用户选定的复制、导出操作。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { pkIcon } from '@enest/plugin-kit/icons'
 import { logDebug, errorText } from '@enest/plugin-kit/log'
-import { Button, MoreMenu, Select, SettingsGear } from '../ui/index.jsx'
+import { Button, MoreMenu, Segmented, Select } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { useConversion } from './useConversion.js'
 import {
@@ -26,37 +25,76 @@ export function App() {
   const fileInputRef = useRef(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [history, setHistory] = useState([])
+  const [historyState, setHistoryState] = useState('loading')
+  const [clearingHistory, setClearingHistory] = useState(false)
+  const historyQueue = useRef(Promise.resolve())
+  const historyClear = useRef(false)
+  const historyLoad = useRef(0)
+  const [pane, setPane] = useState('input')
   const historyRef = useRef([])
   const historyRevision = useRef(0)
   const historyReady = useRef(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settings, setSettings] = useState(defaults)
   const live = settings.liveConversion !== false
-  const { view, change, pickMode, applyDefault, run, paste, importFile, cancel } = useConversion(kitRef)
+  const { view, current, change, pickMode, applyDefault, run, paste, importFile, cancel } = useConversion(kitRef)
   const { mode, direction, input, batch, result } = view
   const { output = '', rows: batchRows, status, error, file } = result ?? {}
   const fileChip = result?.imported ? file : null
   const inSize = useMemo(() => count(input), [input])
   const outSize = useMemo(() => fileChip ? bytesLabel(fileChip.size) : count(output), [fileChip, output])
+  const hasBadRows = batchRows?.some(row => !row.ok)
   const canSwap = output && mode !== 'jwt' && !(mode === 'dataurl' && direction === 'decode')
     && !batchRows?.some(row => !row.ok || row.value.includes('\n'))
 
-  const saveHistory = useCallback(rows => {
-    historyRef.current = rows
-    setHistory(rows)
-    kitRef.current.save(HISTORY_KEY, rows).catch(error => logDebug('history', `转换历史保存失败：${errorText(error)}`))
+  const saveHistory = useCallback(update => {
+    const task = historyQueue.current.catch(() => {}).then(async () => {
+      const next = update(historyRef.current)
+      await kitRef.current.api.storage.commit([{ op: 'set', key: HISTORY_KEY, value: next }])
+      historyRef.current = next
+      setHistory(next)
+    })
+    historyQueue.current = task
+    return task
+  }, [])
+
+  const readHistory = useCallback(() => {
+    const version = ++historyLoad.current
+    setHistoryState('loading')
+    historyReady.current = kitRef.current.load(HISTORY_KEY, []).then(value => {
+      if (version !== historyLoad.current) return false
+      if (!Array.isArray(value)) throw new Error('历史格式错误')
+      historyRef.current = normalizeHistory(value)
+      setHistory(historyRef.current)
+      setHistoryState('ready')
+      return true
+    }).catch(error => {
+      if (version === historyLoad.current) setHistoryState('error')
+      logDebug('history', '转换历史读取失败：' + errorText(error))
+      return false
+    })
   }, [])
 
   const remember = useCallback(async (snapshot, revision) => {
-    const { input, mode, direction, batch } = snapshot
-    if (!input || input.length > HISTORY_TEXT_LIMIT || mode === 'jwt') return
-    if (!(await historyReady.current) || historyRevision.current !== revision) return
+    const { input, mode, direction, batch, result } = snapshot
+    if (!input || input.length > HISTORY_TEXT_LIMIT || mode === 'jwt' || result?.imported) return
+    if (!(await historyReady.current) || historyRevision.current !== revision || historyClear.current) return
     const entry = { source: 'input', text: input, mode, direction, batch, at: Date.now() }
-    saveHistory(pushHistory(historyRef.current, entry))
+    await saveHistory(rows => pushHistory(rows, entry)).catch(error => logDebug('history', '转换历史保存失败：' + errorText(error)))
   }, [saveHistory])
 
+  async function clearHistory() {
+    if (historyState !== 'ready' || historyClear.current) return
+    historyClear.current = true
+    setClearingHistory(true)
+    historyRevision.current++
+    try { await saveHistory(() => []); kitRef.current?.toast('记录已清空', 'success') }
+    catch (error) { kitRef.current?.toast(errorText(error), 'error') }
+    finally { historyClear.current = false; setClearingHistory(false) }
+  }
+
   const sendResult = useCallback(async (action, snapshot) => {
-    if (!snapshot?.result?.output) return
+    if (!snapshot?.result?.output || snapshot !== current.current) return
     const { file, output } = snapshot.result
     const kit = kitRef.current
     const revision = historyRevision.current
@@ -70,7 +108,7 @@ export function App() {
     } catch (error) {
       kit.toast(error.message, 'error')
     }
-  }, [remember])
+  }, [current, remember])
 
   const clear = useCallback(() => {
     change({ input: '' })
@@ -78,17 +116,40 @@ export function App() {
   }, [change])
 
   const swap = () => {
-    if (!canSwap) return
+    if (!canSwap || current.current !== view) return
     void remember(view, historyRevision.current)
     change({ input: output, direction: direction === 'encode' ? 'decode' : 'encode' })
   }
 
   const recallHistory = row => {
     setHistoryOpen(false)
+    setPane('input')
     const options = { mode: row.mode, direction: row.direction, batch: row.batch === true }
     if (row.source === 'input') change({ ...options, input: row.text })
     else change({ ...options, input: '', result: { output: row.text, status: '这条旧记录只保留了结果' } })
     inputRef.current?.focus()
+  }
+
+  function locateInput(index, end = index + 1) {
+    setPane('input')
+    requestAnimationFrame(() => {
+      const input = inputRef.current
+      if (!input) return
+      input.focus()
+      input.setSelectionRange(index, end)
+    })
+  }
+
+  function locateLine(line) {
+    const rows = input.split('\n')
+    const index = rows.slice(0, line - 1).reduce((offset, row) => offset + row.length + 1, 0)
+    locateInput(index, index + (rows[line - 1]?.length ?? 0))
+  }
+
+  function runCurrent() {
+    const snapshot = run()
+    setPane('output')
+    return snapshot
   }
 
   const modeHelp =
@@ -112,13 +173,14 @@ export function App() {
 
   useEffect(() => {
     const onKey = event => {
-      if (event.isComposing || event.defaultPrevented || document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return
+      if (event.isComposing || event.keyCode === 229 || event.repeat || event.defaultPrevented || document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return
       if (event.key === 'Escape') setHistoryOpen(false)
       if (!event.metaKey && !event.ctrlKey) return
       if (event.key === 'Enter') {
         event.preventDefault()
         const snapshot = run()
-        if (!event.shiftKey) void sendResult('copy', snapshot)
+        setPane('output')
+        if (!event.shiftKey && !snapshot?.result?.rows?.some(row => !row.ok)) void sendResult('copy', snapshot)
       }
       if (event.key.toLowerCase() === 'u') {
         event.preventDefault()
@@ -149,7 +211,11 @@ export function App() {
         change({ input: value })
       },
       onAction(action) {
-        if (action === 'submit') void sendResult('copy', run())
+        if (action === 'submit') {
+          const snapshot = run()
+          setPane('output')
+          if (kitRef.current.settings.liveConversion !== false && !snapshot?.result?.rows?.some(row => !row.ok)) void sendResult('copy', snapshot)
+        }
         else if (action === 'clear') clear()
       },
     })
@@ -157,7 +223,7 @@ export function App() {
     kit.onSettings((values, key) => {
       setSettings({ ...values })
       if (key === 'liveConversion' && !values.liveConversion) cancel()
-      else if (key === 'liveConversion' || key === 'strictUtf8') run()
+      else if ((key === 'liveConversion' || key === 'strictUtf8') && !current.current.result?.imported) change({})
     })
     const handleEnter = ({ code, payload }) => {
       const text = typeof payload === 'string' ? payload : payload?.text
@@ -173,26 +239,18 @@ export function App() {
     void kit.ready.then(() => {
       if (alive && Object.hasOwn(MODES, kit.settings.defaultMode)) applyDefault(kit.settings.defaultMode)
     })
-    const revision = historyRevision.current
-    historyReady.current = kit.load(HISTORY_KEY, []).then(value => {
-      if (!alive || revision !== historyRevision.current) return true
-      historyRef.current = normalizeHistory(value)
-      setHistory(historyRef.current)
-      return true
-    }).catch(error => {
-      logDebug('history', `转换历史读取失败：${errorText(error)}`)
-      return false
-    })
+    readHistory()
     return () => {
       alive = false
       historyRevision.current++
+      historyLoad.current++
       offEnter?.()
       kit.destroy()
     }
-  }, [applyDefault, cancel, change, clear, pickMode, run, sendResult])
+  }, [applyDefault, cancel, change, clear, current, pickMode, readHistory, run, sendResult])
 
   return (
-    <main className="codec">
+    <main className="codec" data-pane={pane}>
       <div className="chrome">
         <header className="topbar">
           <Select
@@ -210,7 +268,7 @@ export function App() {
               aria-pressed={direction === 'encode'}
               onClick={() => direction !== 'encode' && change({ direction: 'encode' })}
             >
-              编码 →
+              编码
             </button>
             <button
               id="dir-dec"
@@ -219,17 +277,16 @@ export function App() {
               aria-pressed={direction === 'decode'}
               onClick={() => direction !== 'decode' && change({ direction: 'decode' })}
             >
-              ← 解码
+              解码
             </button>
           </div>
-          <MoreMenu label={batch ? '逐行' : live ? '即时' : '选项'} ariaLabel="转换选项" buttonClassName="pk-btn-sm"
-            items={[
-              { key: 'live', label: '即时转换', as: 'check', checked: live, onCheckedChange: value => kitRef.current.setPref('liveConversion', value) },
-              { key: 'batch', label: '逐行转换', as: 'check', checked: batch, onCheckedChange: value => change({ batch: value }) },
-            ]} />
+          <Button size="sm" pressed={batch} onClick={() => change({ batch: !batch })}>逐行</Button>
           <span id="mode-help" className="hint">{modeHelp}</span>
-          <span className="flex"></span>
-          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+          <span className="flex" />
+          <MoreMenu label="更多" ariaLabel="转换选项" buttonClassName="pk-btn-sm" items={[
+            { key: 'live', label: '即时转换', as: 'check', checked: live, onCheckedChange: value => kitRef.current.setPref('liveConversion', value) },
+            { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) },
+          ]} />
           <Button
             id="history"
             variant="ghost"
@@ -257,10 +314,8 @@ export function App() {
                 id="history-clear"
                 size="sm"
                 variant="ghost"
-                onClick={() => {
-                  historyRevision.current++
-                  saveHistory([])
-                }}
+                disabled={historyState !== 'ready' || clearingHistory || !history.length}
+                onClick={() => void clearHistory()}
               >
                 清空记录
               </Button>
@@ -277,7 +332,11 @@ export function App() {
                 </li>
               ))}
             </ul>
-            <div id="history-empty" className="pk-empty-state" hidden={history.length > 0}>
+            {historyState === 'error' && <div role="alert" className="codec-history-error">
+              <span>无法读取历史</span><Button size="sm" onClick={readHistory}>重试</Button>
+            </div>}
+            {historyState === 'loading' && <div className="pk-loading-state" role="status">正在读取记录…</div>}
+            <div id="history-empty" className="pk-empty-state is-compact" hidden={historyState !== 'ready' || history.length > 0}>
               <strong className="pk-empty-title">暂无转换记录</strong>
               <p className="pk-empty-hint">复制、导出或回填后记录原文。文件、JWT 和超过 {HISTORY_TEXT_LIMIT} 个字符的文本不记录。</p>
             </div>
@@ -285,26 +344,19 @@ export function App() {
         </header>
       </div>
 
+      <div className="codec-pane-select"><Segmented value={pane} ariaLabel="原文和结果" options={[
+        { value: 'input', label: '原文' }, { value: 'output', label: '结果' },
+      ]} onChange={setPane} /></div>
       <section className="panes">
-        <div className="pane">
+        <div className="pane codec-input-pane">
           <div className="pane-head">
             <label htmlFor="input">输入</label>
-            <button
-              id="file-chip"
-              type="button"
-              className="chipfile"
-              hidden={!fileChip}
-              title={fileChip ? `另存 ${fileChip.name} · ${bytesLabel(fileChip.size)}` : undefined}
-              onClick={() => sendResult('file', view)}
-            >
-              {fileChip?.name}
-            </button>
+            {fileChip && <span id="file-chip" className="chipfile" title={fileChip.name}>{fileChip.name}</span>}
             <span id="in-size" className="hint num">{inSize}</span>
             <Button id="file-btn" size="sm" variant="ghost" title="选择文件，生成 Data URL" hidden={mode !== 'dataurl'}
               onClick={() => fileInputRef.current?.click()}>选文件</Button>
             <Button id="paste" size="sm" variant="ghost" onClick={paste}>粘贴</Button>
-            <button id="clear" type="button" className="pk-iconbtn" onClick={clear} aria-label="清空输入" title="清空输入"
-              dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+            <Button id="clear" size="sm" onClick={clear} disabled={!input && !fileChip}>清空输入</Button>
           </div>
           <textarea
             id="input"
@@ -315,22 +367,19 @@ export function App() {
             onChange={event => change({ input: event.target.value }, true)}
           ></textarea>
         </div>
-        <div className="pane">
+        <div className="pane codec-output-pane">
           <div className="pane-head">
             <label htmlFor="output">结果</label>
             <span id="out-size" className="hint num">{outSize}</span>
             <div className="pk-float-tools codec-result-tools" role="group" aria-label="转换和结果操作">
-              <Button id="run" size="sm" variant="primary" onClick={run}>执行</Button>
-              <button id="copy" type="button" className="pk-iconbtn" disabled={!output}
-                aria-label="复制结果" title="复制结果"
-                onClick={() => sendResult('copy', view)}
-                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
-              <MoreMenu ariaLabel="结果操作" buttonClassName="pk-btn-sm" items={[
-                { key: 'save-file', label: '存为文件', disabled: !file, onSelect: () => sendResult('file', view) },
-                { key: 'export', label: '导出', disabled: !output, onSelect: () => sendResult('export', view) },
+              {!live && <Button id="run" size="sm" variant="primary" disabled={!input} onClick={runCurrent}>执行</Button>}
+              <Button id="copy" size="sm" variant={live ? 'primary' : undefined} disabled={!output}
+                onClick={() => void sendResult('copy', view)}>{hasBadRows ? '复制报告' : '复制结果'}</Button>
+              <MoreMenu label="更多" ariaLabel="结果操作" buttonClassName="pk-btn-sm" items={[
+                { key: 'save-file', label: '存为文件', hidden: !file, onSelect: () => sendResult('file', view) },
+                { key: 'export', label: '导出文本', disabled: !output, onSelect: () => sendResult('export', view) },
+                { key: 'swap', label: '回填反转', hidden: mode === 'jwt' || mode === 'dataurl' && direction === 'decode', disabled: !canSwap, onSelect: swap },
               ]} />
-              <button type="button" className="pk-iconbtn" aria-label="回填反转" title="回填结果并切换方向"
-                disabled={!canSwap} onClick={swap} dangerouslySetInnerHTML={{ __html: pkIcon('convert') }} />
             </div>
           </div>
           <textarea
@@ -339,13 +388,14 @@ export function App() {
             spellCheck="false"
             placeholder="转换结果"
             aria-live="polite"
-            value={output}
+            value={output} hidden={Boolean(batchRows)}
           ></textarea>
           <div id="batch-list" className="batch" role="region" aria-label="逐行结果" aria-live="polite" tabIndex={0} hidden={!batchRows}>
             {batchRows?.map(row => (
               <div key={row.line} className={'batch-row' + (row.ok ? '' : ' bad')}>
                 <span className="batch-line num">{String(row.line)}</span>
                 <code>{row.value}</code>
+                {!row.ok && <Button size="sm" onClick={() => locateLine(row.line)}>定位第 {row.line} 行</Button>}
               </div>
             ))}
           </div>
@@ -355,19 +405,9 @@ export function App() {
       {error && (
         <div id="error" role="alert">
           <span>转换失败：{error.message}</span>
-          {error.index > 0 && (
-            <button
-              type="button"
-              className="err-locate"
-              onClick={() => {
-                const field = inputRef.current
-                field?.focus()
-                field?.setSelectionRange(error.index, error.index + 1)
-              }}
-            >
-              定位第 {error.index + 1} 个字符
-            </button>
-          )}
+          {Number.isInteger(error.index) && error.index >= 0 && <Button size="sm" onClick={() => locateInput(error.index)}>
+            定位第 {error.index + 1} 个字符
+          </Button>}
         </div>
       )}
       <footer>

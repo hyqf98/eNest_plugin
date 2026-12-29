@@ -36,11 +36,23 @@ export function createSettings(ctx) {
     const page = document.createElement('section'); page.className = 'wb-settings-page'; page.setAttribute('aria-label', 'SSH 设置'); main.append(page); navigation.setView('settings')
     page.innerHTML = `<header><button data-back class="wb-icon-action" title="返回工作区" aria-label="返回工作区">${icon('back', { size: 15 })}</button><strong>设置</strong></header><div class="wb-settings-layout"><nav>${SECTIONS.map(([id,label]) => `<button data-section="${id}">${label}</button>`).join('')}</nav><div class="wb-settings-content"></div></div>`
     const content = page.querySelector('.wb-settings-content')
+    let sectionVersion = 0
     const close = () => { releaseAiSettings(); page.hidden = true;ctx.settingsOpen=false;ctx.paintRight(); navigation.setView(ctx.view); if (settingsReturnFocus?.isConnected && settingsReturnFocus.checkVisibility()) settingsReturnFocus.focus({preventScroll:true}); else bridge.termFocus() }
     page.querySelector('[data-back]').onclick = close
     page.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } })
     async function show(next) {
-      section = next; navigation.setView(next === 'library' ? 'library' : 'settings'); page.querySelectorAll('[data-section]').forEach(button => button.classList.toggle('active', button.dataset.section === next))
+      // 页面和容器会复用。切换分区后忽略上一次尚未返回的列表、错误和组件。
+      const version = ++sectionVersion
+      const isCurrent = () => version === sectionVersion && page.isConnected && !page.hidden
+      releaseAiSettings()
+      navigation.setView(next === 'library' ? 'library' : 'settings')
+      for (const button of page.querySelectorAll('[data-section]')) {
+        const active = button.dataset.section === next
+        button.classList.toggle('active', active)
+        button.setAttribute('aria-current', active ? 'page' : 'false')
+      }
+      page.querySelector('[data-section].active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      content.scrollTop = 0
       if (next === 'appearance') {
         content.innerHTML = `<h2>界面主题</h2><label class="wb-follow-theme"><input type="checkbox" name="followShellTheme" ${bridge.followShellTheme ? 'checked' : ''}>跟随 eNest 主题配色</label>`
         content.querySelector('h2').after(createWorkbenchPaperChoices(store.state.ui.paper, paper => {
@@ -89,17 +101,40 @@ export function createSettings(ctx) {
         content.querySelector('[data-reset]').onclick = () => { registry.bindings = {}; prefs.shortcuts = {}; void host.storage.set(PREFERENCES, prefs); void show('shortcuts') }
       }
       if (next === 'monitor') {
-        content.innerHTML = `<h2>资源采集</h2><form class="wb-settings-form"><label>刷新间隔<select name="interval">${INTERVAL_OPTIONS.map(n => `<option value="${n}" ${Number(prefs.monitorInterval) === n ? 'selected' : ''}>${n / 1000} 秒</option>`).join('')}</select></label><button class="btn primary">保存</button></form><details class="ssh-inline-help"><summary>采集范围</summary><p>打开工作台后，在后台读取可直接登录的已保存服务器，已有终端会话时复用该连接。需要密码、私钥授权或双因素时只标记，不弹窗。CPU 与网络速率按服务器独立计算。</p></details>`
+        content.innerHTML = `<h2>资源采集</h2><form class="wb-settings-form"><label>刷新间隔<select name="interval">${INTERVAL_OPTIONS.map(n => `<option value="${n}" ${Number(prefs.monitorInterval) === n ? 'selected' : ''}>${n / 1000} 秒</option>`).join('')}</select></label><button class="btn primary">保存</button></form><details class="ssh-inline-help"><summary>采集范围</summary><p>首页通过已连接的 SSH 会话读取主机资源，离开首页时停止首页采集。编辑连接时可以按主机关闭首页采集。终端右栏单独显示当前会话的资源。</p></details>`
         content.querySelector('form').onsubmit = event => { event.preventDefault(); applyMonitorInterval(Number(event.target.interval.value)); void host.storage.set(PREFERENCES, prefs); toast('刷新间隔已更新') }
       }
       if (next === 'trust') {
         content.innerHTML = '<h2>可信服务器</h2><details class="ssh-inline-help"><summary>指纹校验说明</summary><p>首次信任时记录服务器指纹，后续指纹变化会阻止连接。</p></details>'
-        try { const hosts = await request('trust.list'); content.insertAdjacentHTML('beforeend', hosts.length ? table(['主机','指纹','首次连接','操作'], hosts.map((x,i) => `<tr><td>${esc(x.host)}:${x.port}</td><td><code>${esc(x.fingerprint)}</code></td><td>${new Date(x.firstSeen).toLocaleString()}</td><td><button data-forget="${i}" class="wb-icon-action" title="移除已保存指纹" aria-label="移除">${icon('trash', { size: 14 })}</button></td></tr>`)) : '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">尚无信任记录</strong></div>'); content.querySelectorAll('[data-forget]').forEach(button => button.onclick = safe(async () => { const item = hosts[Number(button.dataset.forget)]; if (!await bridge.confirmDialog(`移除 ${item.host}:${item.port} 的已保存指纹？请先通过其他渠道核实服务器身份。下次连接将重新建立信任。`, { title: '移除服务器信任', danger: true })) return; await request('trust.remove', { name: `${item.host}:${item.port}`, confirmed: true }); await show('trust') })) } catch (e) { content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`) }
+        try {
+          const hosts = await request('trust.list')
+          if (!isCurrent()) return
+          const list = hosts.length
+            ? table(['主机', '指纹', '首次连接', '操作'], hosts.map((host, i) => `<tr>
+                <td>${esc(host.host)}:${host.port}</td>
+                <td><code>${esc(host.fingerprint)}</code></td>
+                <td>${new Date(host.firstSeen).toLocaleString()}</td>
+                <td><button data-forget="${i}" class="wb-icon-action" title="移除已保存指纹" aria-label="移除">${icon('trash', { size: 14 })}</button></td>
+              </tr>`))
+            : '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">尚无信任记录</strong></div>'
+          content.insertAdjacentHTML('beforeend', list)
+          for (const button of content.querySelectorAll('[data-forget]')) {
+            button.onclick = safe(async () => {
+              const item = hosts[Number(button.dataset.forget)]
+              const name = `${item.host}:${item.port}`
+              const confirmed = await bridge.confirmDialog(`移除 ${name} 的已保存指纹？请先通过其他渠道核实服务器身份。下次连接将重新建立信任。`, { title: '移除服务器信任', danger: true })
+              if (!confirmed || !isCurrent()) return
+              await request('trust.remove', { name, confirmed: true })
+              if (isCurrent()) await show('trust')
+            })
+          }
+        } catch (e) {
+          if (isCurrent()) content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`)
+        }
       }
       if (next === 'ai') {
         // 供应商列表与表单由共享包渲染；即时保存，不走别的分区那种「保存」按钮。
         // 其他分区是直接改 content 的内容，这里要先清空，否则会和上一个分区叠在一起
-        releaseAiSettings()
         content.innerHTML = ''
         // 不套 .wb-settings-form：那套规则会给容器加卡片外观并把 label 改成两列网格，和区块自带的样式打架。
         // 标题与卡片样式包里自带，这里只给一个普通容器
@@ -110,14 +145,16 @@ export function createSettings(ctx) {
           notify: message => toast(message),
         }).then(controller => {
           // 用户在挂载完成前已经换到别的分区：容器还在但内容被改写，直接关掉不再碰页面
-          if (!sectionRoot.isConnected || section !== 'ai') { controller.destroy(); return }
+          if (!sectionRoot.isConnected || !isCurrent()) { controller.destroy(); return }
           aiSettings = controller
-        }).catch(e => content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`))
+        }).catch(e => {
+          if (isCurrent()) content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`)
+        })
       }
     }
     page.querySelectorAll('[data-section]').forEach(button => button.onclick = () => void show(button.dataset.section))
-    await show(section)
     page.querySelector('[data-back]').focus()
+    await show(section)
   }
 
   return { settings }

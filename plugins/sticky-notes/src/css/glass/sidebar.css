@@ -116,13 +116,11 @@ html[data-pk-glass] .library .library-head .pk-btn.new {
   align-items: center;
   justify-content: center;
   gap: 0;
-  width: 34px;
+  width: auto;
   height: 34px;
   min-height: 34px;
-  padding: 0;
+  padding: 0 10px;
 }
-
-html[data-pk-glass] .library .library-head .pk-btn.new svg { width: 16px; height: 16px; }
 
 /* 快速记录表单里的「记录」是文字主按钮，和图标按钮的尺寸分开。 */
 html[data-pk-glass] .quick-composer .pk-btn.new {

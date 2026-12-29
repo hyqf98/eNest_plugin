@@ -1,6 +1,5 @@
 /** 当前分享的文件选择、取件信息和下载日志，只切换已分享文件的展示内容。 */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { pkIcon } from '@enest/plugin-kit/icons'
 import { Select } from '../ui/index.jsx'
 import { fmtRemain, fmtTime } from '../js/util.mjs'
 
@@ -67,14 +66,14 @@ export function ShareDetails({ share, logs, stopping, onStop, onCopy }) {
           <div className="code-block">
             <span className="field-label">取件码</span>
             <span id="share-code" className="code-value pk-mono">{share.code}</span>
-            <button id="copy-code" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制取件码" title="复制取件码"
-              onClick={() => void onCopy(share.code)} dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+            <button id="copy-code" type="button" className="pk-btn pk-btn-sm" disabled={stopping}
+              onClick={() => void onCopy(share.code)}>复制取件码</button>
           </div>
           <ul id="addr-list" className="addr-list pk-mono">
             {urls.map(url => (
               <li key={url}>
-                <a href="#" title={`${url}（点击复制）`}
-                  onClick={event => { event.preventDefault(); void onCopy(url) }}>{url.replace(/^http:\/\//, '')}</a>
+                <a href={stopping ? undefined : '#'} aria-disabled={stopping} title={`${url}（点击复制）`}
+                  onClick={event => { event.preventDefault(); if (!stopping) void onCopy(url) }}>{url.replace(/^http:\/\//, '')}</a>
               </li>
             ))}
           </ul>
@@ -92,14 +91,14 @@ export function ShareDetails({ share, logs, stopping, onStop, onCopy }) {
             <span className="meter-label">连接</span>
             <span id="conn-count" className="meter-value pk-mono">{share.activeConnections ?? 0}</span>
           </div>
-          <button id="stop-btn" type="button" className="btn danger" disabled={stopping} onClick={onStop}>{stopping ? '停止中…' : '停止分享'}</button>
+          <button id="stop-btn" type="button" className="btn danger" disabled={stopping} onClick={onStop}>{stopping ? <><span className="enest-runner" aria-hidden="true" />停止中…</> : '停止分享'}</button>
         </div>
       </div>
       <div className="log-block">
         <p className="block-title">下载请求</p>
         <ul id="req-log" className="req-log pk-mono">
           {logs.length === 0 ? (
-            <li className="pk-empty-state">
+            <li className="pk-empty-state is-compact">
               <strong className="pk-empty-title">暂无下载请求</strong>
               <p className="pk-empty-hint">等待接收方扫码。</p>
             </li>

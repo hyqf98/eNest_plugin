@@ -53,6 +53,7 @@ import { createSshHost } from '@enest/ssh-backend/client'
       if (profile.tunnel?.enabled) {
         const connection = options.sshConnection || profile.tunnel.connection
         if (connection?.host && connection?.username) {
+          if (!options.sshConnection && !connection.secretRef) throw new Error('请在编辑连接中补齐 SSH 隧道密码。')
           const session = await host.ssh.connect(connection)
           ownedSessionId = String(session?.sessionId || '')
           if (!ownedSessionId) throw new Error('SSH 隧道连接未返回会话')

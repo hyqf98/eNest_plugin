@@ -3,7 +3,7 @@
  * 所有与后端的通信都从这里走，视图不直接碰 window.enest.backend。
  */
 
-import type { AppSettings, Bed, BedDefinition, BedDraft, BedKind, GalleryItem, GalleryPage, GalleryQuery, LinkFormat, UploadTask } from '../shared/contracts'
+import type { AppSettings, Bed, BedDefinition, BedDraft, BedKind, GalleryItem, GalleryPage, GalleryQuery, LinkFormat, RemovalResult, RemovalTarget, UploadTask } from '../shared/contracts'
 import { EVENTS, METHODS } from '../shared/contracts'
 import type { PluginServiceStatus } from '@enest/plugin-sdk'
 
@@ -33,7 +33,7 @@ export interface ConfigGet { beds: BedView[]; settings: AppSettings; definitions
 
 export const config = {
   get: () => call<ConfigGet>(METHODS.configGet),
-  save: (bed: BedDraft) => call<{ beds: BedView[]; settings: AppSettings }>(METHODS.configSave, [bed]),
+  save: (bed: BedDraft) => call<{ beds: BedView[]; settings: AppSettings; releaseRefs?: string[] }>(METHODS.configSave, [bed]),
   removeBed: (id: string) => call<{ cancelled?: boolean; beds: BedView[]; releaseRefs: string[] }>(METHODS.configRemoveBed, [id], 120_000),
   test: (bedId: string) => call<{ ok: boolean; url: string }>(METHODS.bedTest, [bedId], 60_000),
 }
@@ -55,8 +55,7 @@ export const upload = {
 export const gallery = {
   list: (query: GalleryQuery) => call<GalleryPage>(METHODS.galleryList, [query], 30_000),
   update: (id: string, patch: { url?: string; fileName?: string }) => call<GalleryItem>(METHODS.galleryUpdate, [id, patch]),
-  remove: (ids: string[], deleteRemote: boolean) =>
-    call<{ removed: string[]; failed: Array<{ id: string; error: string }> }>(METHODS.galleryRemove, [ids, deleteRemote], 120_000),
+  remove: (targets: RemovalTarget[]) => call<RemovalResult>(METHODS.galleryRemove, [targets], 120_000),
   image: (id: string) => call<{ kind: 'data'; dataUrl: string; mime: string } | { kind: 'proxy'; url: string; mime: string }>(METHODS.galleryImage, [id], 45_000),
 }
 

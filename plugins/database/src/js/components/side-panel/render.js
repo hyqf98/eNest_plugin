@@ -73,6 +73,9 @@ export function autoloadExpanded(panel) {
   queueMicrotask(() => {
     panel.autoloadScheduled = false
     if (panel.disposed || panel.tool !== 'connections') return
+    // 首页只展示已经建立的工作连接，恢复侧栏展开状态不能触发后台连接。
+    const page = document.getElementById('app')?.dataset.page
+    if (panel.surface !== 'quick' && (!page || page === 'home' || page === 'empty')) return
     for (const conn of state.connections) {
       const key = rootKey(conn.id)
       if (panel.expanded.has(key) && !panel.treeData.has(key) && !panel.requests.has(key) && !panel.errors.has(key) && driverDescriptor(conn.driver)) void panel.loadNode(key)

@@ -3,67 +3,59 @@
 
 .ch-app { position: relative; z-index: 1; padding: var(--glass-frame-inset); gap: var(--glass-frame-gap); box-sizing: border-box; }
 
-/* ── 侧栏导航 ───────────────────────────── */
-
+/* 浮动书签在阅读区外独占一列。矮窗只滚动导航自身，首尾都可抵达。 */
 .ch-rail {
-  flex: 0 0 clamp(158px, 16vw, 202px);
-  width: clamp(158px, 16vw, 202px);
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-space-2);
-  padding: 12px 10px;
-  box-sizing: border-box;
+  flex: none;
+  align-self: center;
+  width: 64px;
+  margin-inline-start: clamp(10px, 1.6vw, 26px);
+  max-height: calc(100% - 24px);
+  padding: 6px;
   overflow: hidden auto;
   scrollbar-width: none;
-  border: 0;
-  background: var(--pk-glass-panel);
+  border: 1px solid var(--pk-glass-edge);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
+  border-radius: 22px;
+  box-shadow: 0 7px 24px #15294710, 0 1px 4px #1529470a;
 }
-.ch-rail::-webkit-scrollbar { display: none; }
-
-/* 侧栏内搜索：宽于旧的内联搜索框，下拉伸到整列宽 */
-.ch-rail .ch-searchbox { max-width: none; min-width: 0; flex: none; width: 100%; }
-.ch-rail-items { display: flex; flex-direction: column; gap: 2px; flex: none; }
-
+.ch-rail-items { display: grid; gap: 3px; }
 #root .ch-app .ch-rail-btn {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--glass-space-2);
-  width: 100%;
-  min-block-size: 34px;
-  padding: var(--glass-space-1) var(--glass-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-xs);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-regular);
-  line-height: 1.3;
-  white-space: nowrap;
-  text-align: start;
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-#root .ch-app .ch-rail-btn:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 54%, transparent); }
-#root .ch-app .ch-rail-btn.pk-active {
-  color: var(--glass-accent-ink);
-  background: var(--glass-row-selected);
-  font-weight: var(--glass-weight-semibold);
-}
-#root .ch-app .ch-rail-btn:active:not(:disabled) { transform: scale(0.97); }
-.ch-rail-glyph { display: grid; place-items: center; flex: none; line-height: 0; }
-.ch-rail-glyph svg { display: block; width: 16px; height: 16px; pointer-events: none; }
-.ch-rail-label { overflow: hidden; text-overflow: ellipsis; }
-
-.ch-rail-foot {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  flex: none;
-  margin-top: auto;
-  padding-top: var(--glass-space-2);
+  justify-content: center;
+  align-items: center;
+  min-height: 52px;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
 }
+#root .ch-app .ch-rail-btn:hover { background: var(--glass-row-hover); color: var(--text); }
+#root .ch-app .ch-rail-btn.pk-active {
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  font-weight: 650;
+}
+.ch-rail-glyph svg { display: block; width: 20px; height: 20px; }
+.ch-rail-btn[data-view="sources"] { margin-block-start: 10px; }
+.ch-rail-btn[data-view="sources"]::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  width: 52%;
+  border-top: 1px solid var(--glass-line);
+}
+#root .ch-app .ch-refresh { flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--text-2); }
+#root .ch-app .ch-refresh:hover:enabled { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
 
 /* ── 阅读区 ─────────────────────────────────── */
 

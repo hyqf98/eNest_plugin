@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { call, loadSettings, saveSettings } from '../js/api.js'
+import { Loading } from './widgets.jsx'
 import { notifyError, notifyOk } from '../js/notify.js'
 
 /** 阅读底色独立于目录主题；自动模式使用当前插件表面的颜色。 */
@@ -14,11 +15,20 @@ const READER_THEMES = [
 /** 设置页：阅读 / 网络 / 缓存 / 数据 四组，全部走统一 storage 持久化 */
 export function SettingsPage() {
   const [settings, setSettings] = useState(null)
-  const [cacheInfo, setCacheInfo] = useState({ count: 0, bytes: 0 })
+  const [cacheInfo, setCacheInfo] = useState(null)
   const [busy, setBusy] = useState('')
   const [proxy, setProxy] = useState({ mode: 'shell', url: '', effective: '' })
   const [proxyUrlDraft, setProxyUrlDraft] = useState('')
   const [editingManual, setEditingManual] = useState(false)
+
+  const refreshCache = async () => {
+    try {
+      const list = await call('cache.list')
+      setCacheInfo({ count: list.length, bytes: list.reduce((sum, entry) => sum + (entry.bytes || 0), 0) })
+    } catch {
+      setCacheInfo(null)
+    }
+  }
 
   useEffect(() => {
     void loadSettings().then(setSettings).catch(() => setSettings({}))
@@ -26,16 +36,10 @@ export function SettingsPage() {
       p => { setProxy(p); setProxyUrlDraft(p.url || '') },
       () => {}
     )
-    void call('cache.list').then(
-      list => setCacheInfo({
-        count: list.length,
-        bytes: list.reduce((s, e) => s + (e.bytes || 0), 0),
-      }),
-      () => {}
-    )
+    void refreshCache()
   }, [])
 
-  if (!settings) return <div className="nh-empty">加载设置…</div>
+  if (!settings) return <Loading label="正在读取设置…" />
 
   const update = async (patch) => {
     setSettings(prev => ({ ...prev, ...patch }))
@@ -58,13 +62,14 @@ export function SettingsPage() {
     setBusy('cache')
     try {
       await call('cache.remove', ['', ''])
-      await call('cache.list').then(list => setCacheInfo({ count: list.length, bytes: 0 }), () => {})
-      notifyOk('缓存已清空')
     } catch (e) { notifyError(e) }
-    finally { setBusy('') }
+    finally {
+      await refreshCache()
+      setBusy('')
+    }
   }
 
-  const mb = Math.round(cacheInfo.bytes / 1048576)
+  const mb = Math.round((cacheInfo?.bytes ?? 0) / 1048576)
 
   return (
     <div className="nh-settings">
@@ -208,11 +213,12 @@ export function SettingsPage() {
         <div className="nh-set-row">
           <div className="nh-set-info">
             <div className="nh-set-label">当前缓存</div>
-            <div className="pk-muted nh-set-note">{cacheInfo.count} 本 · {mb > 0 ? `${mb} MB` : '0'}</div>
+            <div className="pk-muted nh-set-note">{cacheInfo ? cacheInfo.count + ' 本 · ' + mb + ' MB' : '缓存占用待确认'}</div>
           </div>
           <div className="nh-set-control">
-            <button className="pk-btn pk-btn-sm nh-danger" disabled={busy === 'cache' || !cacheInfo.count} onClick={() => void clearAllCache()}>
-              {busy === 'cache' ? '清理中…' : '清空缓存'}
+            {!cacheInfo && <button type="button" className="pk-btn pk-btn-sm" onClick={refreshCache}>重试统计</button>}
+            <button className="pk-btn pk-btn-sm nh-danger" disabled={busy === 'cache' || !cacheInfo?.count} onClick={() => void clearAllCache()}>
+              {busy === 'cache' ? <><span className="enest-runner" aria-hidden="true" />清理中…</> : '清空缓存'}
             </button>
           </div>
         </div>

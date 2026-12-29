@@ -2,6 +2,7 @@
  * assistant-task.mjs — 完整窗口里的助手主区与共享会话列。
  * 面板仍是 launcher 持有的单例；主区和右侧工具窗只切换挂载位置，会话、A2UI host 与确认状态不重建。
  */
+import { showLoading } from '../loading.js'
 import { rt } from '../runtime.js'
 import { svgIcon } from '../icons.js'
 import { activeWorkspaceTab, openWorkspaceTab } from '../workspaceState.js'
@@ -91,7 +92,8 @@ export function mountSessionList(container, { panel = null, onSelect } = {}) {
 
   function updateSummary() {
     const count = snapshot.sessions.length
-    status.textContent = snapshot.busy ? `正在回答 · ${count} 个会话` : `${count} 个会话`
+    if (snapshot.busy) showLoading(status, `正在回答 · ${count} 个会话`)
+    else status.textContent = `${count} 个会话`
     footCount.textContent = count ? `${count} 个` : ''
     newBtn.disabled = !instance || !!snapshot.busy
     list.setAttribute('aria-busy', String(!!snapshot.busy))
@@ -150,7 +152,7 @@ export function mountSessionList(container, { panel = null, onSelect } = {}) {
       .slice()
       .sort((left, right) => Number(right.active) - Number(left.active) || Number(right.updatedAt || 0) - Number(left.updatedAt || 0))
     if (!sessions.length) {
-      const empty = el('div', 'db-assistant-session-empty')
+      const empty = el('div', 'db-assistant-session-empty pk-empty-state is-compact')
       empty.innerHTML = `${svgIcon('sparkles', { size: 20 })}<strong>${needle ? '没有匹配的会话' : '还没有会话'}</strong><span>${needle ? '换个关键词试试。' : '新建会话后，问题和上下文会保留在这里。'}</span>`
       list.replaceChildren(empty)
     } else {
@@ -315,8 +317,8 @@ export function mountAssistantTask(page, { wb = null, tab = null, sessionHost: e
   const drawerToggle = button('db-assistant-drawer-toggle', '打开会话列表', `${svgIcon('documents', { size: 16 })}<span>会话</span>`)
   drawerToggle.setAttribute('aria-expanded', 'false')
   const panelHost = el('div', 'db-assistant-panel-host')
-  const loading = el('div', 'db-assistant-loading')
-  loading.innerHTML = `${svgIcon('sparkles', { size: 22 })}<strong>正在打开助手…</strong><span>会话与上下文会从同一份状态恢复</span>`
+  const loading = el('div', 'pk-loading-state', '正在打开助手…')
+  loading.setAttribute('role', 'status')
   panelHost.append(loading)
   const scrim = button('db-assistant-drawer-scrim', '关闭会话列表', '')
   scrim.hidden = true

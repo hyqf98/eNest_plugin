@@ -5,7 +5,10 @@
  *   listBackups / restoreBackup / pathParts / openManagedFolder
  * 设置由前端持久化（enest.storage），写操作每次把 settings 作为参数传入。
  */
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { exec } from './exec'
+import { configureShellFiles, listBackups, managedLocation, restoreBackup } from './shellFiles'
 import { parentPort } from './parentPort'
 import * as linux from './platforms/linux'
 import * as mac from './platforms/mac'
@@ -14,6 +17,10 @@ import type { PluginSettings } from './types'
 
 const port = parentPort
 if (!port) throw new Error('env-vars service requires an Electron utility parent')
+
+let owner: string | undefined
+let initializationError: Error | undefined
+let privateBackups = false
 
 const isDarwin = process.platform === 'darwin'
 const isWindows = process.platform === 'win32'
@@ -47,14 +54,16 @@ function requireScope(input: unknown): string {
 }
 
 function settingsFrom(input: unknown): PluginSettings {
+  if (isDarwin && input && typeof input === 'object' && 'macTarget' in input && !['zprofile', 'zshrc', 'zshenv'].includes(String(input.macTarget))) {
+    throw new Error('写入目标无效，请重新选择配置文件')
+  }
   return isDarwin ? mac.parseSettings(input) : linux.parseSettings(input)
 }
 
 const methods: Record<string, (...args: never[]) => unknown> = {
   snapshot: () => {
     if (isWindows) return win.snapshot()
-    if (isDarwin) return mac.snapshot()
-    return linux.snapshot()
+    return { ...(isDarwin ? mac.snapshot() : linux.snapshot()), privateBackups }
   },
   setVar: (...args: never[]) => {
     const raw = requireObject(args[0], 'setVar')
@@ -87,6 +96,10 @@ const methods: Record<string, (...args: never[]) => unknown> = {
       if (scope !== 'persistent') {
         throw new Error(isDarwin ? 'macOS 持久删除仅支持 persistent 范围' : 'Linux 持久删除仅支持 persistent 范围')
       }
+      const target = join(homedir(), isDarwin ? '.' + settings.macTarget : '.profile')
+      if (raw.managed === false || (raw.origin !== undefined && raw.origin !== target)) {
+        throw new Error('仅能删除所选配置文件中由 eNest 管理的变量，请检查来源和写入目标')
+      }
       return isDarwin ? mac.deleteVar(name, settings) : linux.deleteVar(name)
     }
     throw new Error('当前平台不支持删除环境变量')
@@ -97,15 +110,14 @@ const methods: Record<string, (...args: never[]) => unknown> = {
     return isDarwin ? mac.parseSettings(raw) : linux.parseSettings(raw)
   },
   listBackups: () => {
-    if (isDarwin) return mac.listBackups()
-    if (isLinux) return linux.listBackups()
+    if (isDarwin || isLinux) return listBackups()
     return [] // Windows 写注册表，无文件备份
   },
   restoreBackup: (...args: never[]) => {
     if (!isDarwin && !isLinux) throw new Error('备份恢复仅支持 macOS 与 Linux')
     const file: unknown = args[0]
     if (typeof file !== 'string' || !file.trim()) throw new Error('备份文件参数无效')
-    return isDarwin ? mac.restoreBackup(file) : linux.restoreBackup(file)
+    return restoreBackup(file)
   },
   pathParts: () => {
     if (!isDarwin) throw new Error('PATH 来源视图仅支持 macOS')
@@ -114,43 +126,37 @@ const methods: Record<string, (...args: never[]) => unknown> = {
   openManagedFolder: (...args: never[]) => {
     const raw = requireObject(args[0], 'openManagedFolder')
     const filePath = typeof raw.path === 'string' ? raw.path : ''
-    const home = requireHome()
-    if (isDarwin) {
-      if (!filePath) return exec('/usr/bin/open', [home])
-      if (!filePath.startsWith(home + '/')) throw new Error('路径超出允许范围')
-      return exec('/usr/bin/open', ['-R', filePath])
-    }
     if (isWindows) return exec('explorer.exe', ['shell:Downloads'])
-    if (isLinux) {
-      // xdg-open 只开目录：受管/备份文件统一打开其所在目录（home）。
-      if (filePath) {
-        if (!filePath.startsWith(home + '/')) throw new Error('路径超出允许范围')
-        const base = filePath.slice(home.length + 1)
-        if (base !== '.profile' && !/^\.profile(\.enest-backup-\d{8}-\d{6}|\.enest-tmp)?$/.test(base)) {
-          throw new Error('路径超出允许范围')
-        }
-      }
-      return exec('xdg-open', [home])
-    }
+    const location = managedLocation(filePath)
+    if (isDarwin) return exec('/usr/bin/open', filePath ? ['-R', location] : [location])
+    if (isLinux) return exec('xdg-open', [filePath ? dirname(location) : location])
     throw new Error('当前平台不支持打开文件夹')
   }
 }
 
-function requireHome(): string {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const os = require('node:os') as typeof import('node:os')
-  return os.homedir()
-}
-
 port.on('message', async ({ data: raw }) => {
-  const data = raw as { id?: unknown; pluginId?: unknown; method?: unknown; args?: unknown; proxy?: Record<string, unknown> } | undefined
+  const data = raw as {
+    type?: string; context?: { pluginDataPath?: unknown }; id?: unknown; pluginId?: unknown
+    method?: unknown; args?: unknown; proxy?: Record<string, unknown>
+  } | undefined
   const { id, pluginId, method, args = [], proxy } = data ?? {}
+  // 只接收宿主初始化消息指定的目录，普通调用无法切换根路径。
+  if (data?.type === 'init' && typeof pluginId === 'string' && !owner) {
+    owner = pluginId
+    try {
+      configureShellFiles(data.context?.pluginDataPath)
+      privateBackups = !!data.context?.pluginDataPath
+    } catch (error) { initializationError = error as Error }
+    return
+  }
+  if (owner && owner !== pluginId) return
   if (!Number.isInteger(id) || typeof pluginId !== 'string' || typeof method !== 'string' || !Object.hasOwn(methods, method) || !Array.isArray(args)) return
   for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY']) {
     if (typeof proxy?.[key] === 'string') process.env[key] = proxy[key]
     else delete process.env[key]
   }
   try {
+    if (initializationError) throw initializationError
     const result = await methods[method]!(...args as never[])
     // Keep IPC messages bounded.
     const bytes = Buffer.byteLength(JSON.stringify(result) ?? '')

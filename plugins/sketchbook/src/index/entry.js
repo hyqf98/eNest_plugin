@@ -86,7 +86,11 @@ void Promise.all([loadPreviewTheme(), savedMode]).then(([theme, mode]) => {
   renderPreview()
 }).catch(() => {
   if (disposed) return
+  pack = null
+  workbench?.dispose()
+  workbench = null
   const message = document.createElement('p')
+  message.setAttribute('role', 'alert')
   message.textContent = '无法读取素描本主题声明，请重新打开样式台。'
   container.replaceChildren(message)
 })
@@ -102,6 +106,7 @@ const dispose = () => {
   systemMode.removeEventListener('change', followSystem)
   stopVisibility()
   workbench?.dispose()
+  container.replaceChildren()
   releaseFonts()
   delete document.documentElement.dataset.launchMode
 }

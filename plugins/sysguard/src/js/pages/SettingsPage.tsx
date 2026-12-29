@@ -22,11 +22,14 @@ export function SettingsPage() {
   const [config, setConfig] = useState<HistoryConfig | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [legacy, setLegacy] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   useEffect(() => {
     void (async () => {
       try {
         setConfig(await call<HistoryConfig>(backendMethods.historyConfig))
+        setLegacy(Boolean(await call<string>(backendMethods.historyLegacy)))
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
       }
@@ -38,12 +41,24 @@ export function SettingsPage() {
     try {
       const next = await call<HistoryConfig>(backendMethods.historyConfig, [patch])
       setConfig(next)
+      setLegacy(Boolean(await call<string>(backendMethods.historyLegacy)))
       setSaved(true)
       setTimeout(() => setSaved(false), 1500)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
   }, [])
+
+  async function importHistory() {
+    setImporting(true)
+    try {
+      if (await call<boolean>(backendMethods.historyImport)) {
+        setLegacy(false)
+        setSaved(true)
+      }
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+    finally { setImporting(false) }
+  }
 
   // 存档字节数换成 MB 后可能不在预设档位里（例如 190 MB 会落到 50 MB），
   // 取最接近的档位显示，避免下拉框显示与实际配置不一致
@@ -96,7 +111,14 @@ export function SettingsPage() {
                 options={SIZE_OPTIONS} className="tm-rate" minWidth={116} hint={undefined}
                 onChange={(value: string) => void update({ maxBytesMB: Number(value) })} />
             </div>
-          </div> : !error && <div className="tm-empty">正在读取设置…</div>}
+            {legacy && <div className="tm-setting-row">
+              <div>
+                <div className="tm-setting-label">旧版性能记录</div>
+                <div className="tm-setting-note">导入缺少的日期，保留原文件</div>
+              </div>
+              <button type="button" className="tm-btn" disabled={importing} onClick={() => void importHistory()}>{importing ? <><span className="enest-runner" aria-hidden="true" />导入中…</> : '导入'}</button>
+            </div>}
+          </div> : !error && <div className="pk-loading-state" role="status">正在读取设置…</div>}
         </section>
       </div>
     </div>

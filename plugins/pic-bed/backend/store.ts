@@ -183,12 +183,38 @@ export function updateGalleryItem(id: string, patch: Partial<Pick<GalleryItem, '
     let updated: GalleryItem | null = null
     const next = items.map(item => {
       if (item.id !== id) return item
-      updated = { ...item, ...patch }
+      updated = { ...item }
+      if (typeof patch.fileName === 'string' && patch.fileName.trim()) updated.fileName = patch.fileName
+      if (typeof patch.url === 'string' && patch.url.trim()) updated.url = patch.url
       return updated
     })
     if (!updated) return null
     await persistGallery(next)
     return updated
+  })
+}
+
+/** 在请求发出前标记所选对象。即使页面重开，未确认结果的记录也只能在本地处理。 */
+export function reserveRemoteRemovals(targets: GalleryItem[]): Promise<void> {
+  return serialized(async () => {
+    const expected = new Map(targets.map(item => [item.id, JSON.stringify(item)]))
+    const count = await storageGet<number>(GALLERY_INDEX_KEY)
+    const changedShards = new Map<number, GalleryItem[]>()
+    for (let index = 0; index < Number(count) && expected.size; index++) {
+      const shard = await storageGet<GalleryItem[]>(galleryKey(index))
+      if (!Array.isArray(shard)) continue
+      for (const item of shard) {
+        if (!item || !expected.has(item.id)) continue
+        if (item.remoteRemovalPending || expected.get(item.id) !== JSON.stringify(item)) {
+          throw new Error('相册已变，请刷新后重新核对')
+        }
+        expected.delete(item.id)
+        item.remoteRemovalPending = true
+        changedShards.set(index, shard)
+      }
+    }
+    if (expected.size) throw new Error('相册已变，请刷新后重新核对')
+    for (const [index, shard] of changedShards) await storageSet(galleryKey(index), shard)
   })
 }
 

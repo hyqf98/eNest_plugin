@@ -6,15 +6,21 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MindMapSvg } from './MindMapSvg.jsx'
-import { FitIcon, MinusIcon, PlusIcon } from './icons.jsx'
+import { FitIcon, MindmapIcon, MinusIcon, OutlineIcon, PlusIcon } from './icons.jsx'
 import {
   makeViewport, applyWheel, zoomTo, fitToBounds, centerOn, screenToWorld, worldToScreen, panBy, ZOOM_MIN, ZOOM_MAX,
 } from '../js/viewport.mjs'
 
 /* 指针移动超过这么多像素才算拖拽，避免点击时手抖误触发移动。 */
 const DRAG_THRESHOLD = 5
-/* 首次打开时内容范围比这还小就直接居中显示，不放大到看不清。 */
-const FIT_PADDING = 56
+const LAYOUTS = [['mindmap', '导图', MindmapIcon], ['outline', '大纲', OutlineIcon]]
+
+// 场景本身已含一圈空白。上下给悬浮工具留出位置，左右尽量利用整张画布。
+function fitScene(viewport, bounds, size) {
+  const inset = Math.min(44, size.h * .16)
+  const next = fitToBounds(viewport, bounds, size.w, size.h - 2 * inset, { padding: 12, maxZoom: 1 })
+  return { ...next, y: next.y + inset }
+}
 
 /** 从事件目标向上找最近的带 data-id 的节点或折叠标记。 */
 function hitTest(target) {
@@ -40,7 +46,7 @@ function hitTest(target) {
  */
 export function MindMapCanvas({
   scene, theme, selectedId = null, editingId = null, highlightIds = null, focusId = null,
-  onSelect, onToggleFold, onEdit, onAddChild, onMove, onContextMenu, onReady,
+  onSelect, onToggleFold, onEdit, onAddChild, onMove, onContextMenu, onReady, onLayoutChange,
   children,
 }) {
   const hostRef = useRef(null)
@@ -74,42 +80,37 @@ export function MindMapCanvas({
 
   /* ---------- 视口什么时候自动适配 ----------
      不监听窗口 resize：壳调整字号、间距时也会派发 resize，那会把用户调好的视图重置掉。
-     但容器尺寸确实会变：选中节点打开右侧详情、收起大纲栏，画布就窄一块。
-     变窄后原来的缩放会把右边的主题推出视野，看到的是被切掉一半的文字。分三种情况：
+     目录与详情浮在画布上，不影响适配。切换布局会改变整张图的宽高，需要重新取景。
 
-     1. 换了导图（或首次加载）：整体适配。
+     1. 换了导图、布局或首次加载：整体适配。
      2. 同一张图、容器尺寸变了：用户自己调过缩放就只平移不缩放，没调过就重新适配。
      3. 指针会话进行中（正按着某个节点拖）：一律不动。这时挪画布会让拖拽的落点全部错位，
         而且用户刚放下的节点位置也会跟着跳。尺寸变化只记下来，等下一次真正的尺寸变化再处理。 */
-  const fitted = useRef({ rootId: null, w: 0, h: 0 })
+  const fitted = useRef({ rootId: null, layout: null, w: 0, h: 0 })
   const manual = useRef(false)
   useEffect(() => {
     if (!size.w || !size.h || !scene?.bounds) return
     const rootId = scene.nodes[0]?.id ?? null
     const last = fitted.current
+    fitted.current = { rootId, layout: scene.layout, w: size.w, h: size.h }
 
     // 拖拽中：记下新尺寸，不碰视口，也不在松手后补做适配（用户的落点刚定）。
-    if (gesture.current) {
-      fitted.current = { rootId, w: size.w, h: size.h }
-      return
-    }
+    if (gesture.current) return
 
-    if (last.rootId !== rootId) {
-      fitted.current = { rootId, w: size.w, h: size.h }
+    if (last.rootId !== rootId || last.layout !== scene.layout) {
       manual.current = false
-      setVp(prev => fitToBounds(prev, scene.bounds, size.w, size.h, { padding: FIT_PADDING, maxZoom: 1 }))
+      setVp(prev => fitScene(prev, scene.bounds, size))
       return
     }
     if (last.w === size.w && last.h === size.h) return
-    fitted.current = { rootId, w: size.w, h: size.h }
 
     setVp(prev => {
-      if (!manual.current) return fitToBounds(prev, scene.bounds, size.w, size.h, { padding: FIT_PADDING, maxZoom: 1 })
+      if (!manual.current) return fitScene(prev, scene.bounds, size)
       // 用户自己调过缩放：把原来视野中心的内容挪到新视野中心，只平移。
       const center = { x: (last.w / 2 - prev.x) / prev.zoom, y: (last.h / 2 - prev.y) / prev.zoom }
       return centerOn(prev, center, size.w, size.h)
     })
-  }, [size.w, size.h, scene])
+  }, [size, scene])
 
   /* ---------- 居中到某个节点（搜索命中、新建后跟随） ---------- */
   const lastFocus = useRef(null)
@@ -122,8 +123,9 @@ export function MindMapCanvas({
     setVp(prev => {
       const onScreen = worldToScreen(prev, node.x + node.w / 2, node.y + node.h / 2)
       // 已经在视野里就不动，避免每输入一个字画布都跳。
-      const margin = 40
-      if (!focusId.center && onScreen.x > margin && onScreen.x < size.w - margin && onScreen.y > margin && onScreen.y < size.h - margin) return prev
+      const marginX = 10 + node.w * prev.zoom / 2
+      const marginY = 56 + node.h * prev.zoom / 2
+      if (!focusId.center && onScreen.x > marginX && onScreen.x < size.w - marginX && onScreen.y > marginY && onScreen.y < size.h - marginY) return prev
       return centerOn(prev, { x: node.x + node.w / 2, y: node.y + node.h / 2 }, size.w, size.h)
     })
   }, [focusId, size.w, size.h, scene])
@@ -269,7 +271,7 @@ export function MindMapCanvas({
   const zoomIn = useCallback(() => { manual.current = true; setVp(prev => zoomTo(prev, prev.zoom * 1.2, size.w, size.h)) }, [size.w, size.h])
   const zoomOut = useCallback(() => { manual.current = true; setVp(prev => zoomTo(prev, prev.zoom / 1.2, size.w, size.h)) }, [size.w, size.h])
   // 适配之后视图又回到「跟着内容走」的状态：再改容器尺寸仍然自动适配。
-  const fit = useCallback(() => { manual.current = false; setVp(prev => fitToBounds(prev, scene.bounds, size.w, size.h, { padding: FIT_PADDING, maxZoom: 1 })) }, [scene, size.w, size.h])
+  const fit = useCallback(() => { manual.current = false; setVp(prev => fitScene(prev, scene.bounds, size)) }, [scene, size])
 
   /* 把视口控制回传给上层：工具栏按钮与快捷键（⌘= ⌘- ⌘0）用。
      回传的是一个引用稳定的对象，它的方法每次调用时现取最新的实现——
@@ -317,32 +319,23 @@ export function MindMapCanvas({
               editingId={editingId}
               highlightIds={highlight}
             />
-            {/* 空白引导：整张图只有中心主题时，围着它画一圈虚线和操作提示 */}
+            {/* 只剩中心主题时，提示跟随它平移，字号和间距不随画布缩放。 */}
             {scene.nodes.length === 1 && (() => {
               const root = scene.nodes[0]
-              // 椭圆比根节点大一圈；提示文字放在椭圆下沿。尺寸是世界坐标下的固定值。
-              const haloW = Math.max(360, root.w + 200)
-              const haloH = Math.max(210, root.h + 150)
               return (
                 <div
-                  className="mm-empty"
-                  aria-hidden="true"
-                  style={{ left: root.x + root.w / 2 - haloW / 2, top: root.y + root.h / 2 - haloH / 2, width: haloW, height: haloH }}
+                  className="mm-empty-hint"
+                  data-mm-ui="true"
+                  style={{
+                    left: root.x + root.w / 2,
+                    top: root.y + root.h + 26 / vp.zoom,
+                    transform: `translateX(-50%) scale(${1 / vp.zoom})`,
+                  }}
                 >
-                  <div className="mm-empty-halo" style={{ left: 0, top: 0, width: haloW, height: haloH }} />
-                  <div
-                    className="mm-empty-hint"
-                    style={{
-                      left: haloW / 2 - 220,
-                      top: haloH + 14,
-                      width: 440,
-                      // 反向缩放：世界层被放大或缩小时，提示文字保持屏幕上的原始字号。
-                      transform: `scale(${1 / vp.zoom})`,
-                    }}
-                  >
-                    <span className="mm-empty-hint-title">从中心主题长出第一条分支</span>
-                    <span><kbd>Tab</kbd> 新建子主题　<kbd>Enter</kbd> 新建同级主题　双击可改文字</span>
-                  </div>
+                  <button type="button" className="pk-btn mm-empty-hint-title" onClick={() => onAddChild?.(root.id)}>
+                    <PlusIcon size={14} /> 添加子主题 <kbd>Tab</kbd>
+                  </button>
+                  <span><kbd>Enter</kbd> 新建同级主题　双击可改文字</span>
                 </div>
               )
             })()}
@@ -361,8 +354,17 @@ export function MindMapCanvas({
         )}
       </div>
 
-      {/* 右下角的缩放控件 */}
-      <div className="mm-zoom" role="group" aria-label="缩放" data-mm-ui>
+      {/* 布局和缩放共用一组悬浮工具，操作时画布不接管指针。 */}
+      <div className="mm-zoom" role="group" aria-label="画布工具" data-mm-ui>
+        <div className="mm-layout-controls" role="group" aria-label="主题排列方式">
+          {LAYOUTS.map(([value, label, Icon]) => (
+            <button key={value} type="button" className="pk-btn pk-btn-sm pk-btn-ghost"
+              aria-pressed={scene.layout === value} aria-label={label + '布局'} title={label + '布局'}
+              onClick={() => { if (scene.layout !== value) onLayoutChange(value) }}>
+              <Icon size={16} /><span>{label}</span>
+            </button>
+          ))}
+        </div>
         <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost mm-zoom-btn" onClick={zoomOut} aria-label="缩小" title="缩小（⌘-）"><MinusIcon size={14} /></button>
         <button type="button" className="mm-zoom-value" onClick={fit} title="适配内容（⌘0）" aria-label="适配内容">{Math.round(vp.zoom * 100)}%</button>
         <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost mm-zoom-btn" onClick={zoomIn} aria-label="放大" title="放大（⌘=）"><PlusIcon size={14} /></button>

@@ -10,7 +10,7 @@ import { Empty, ErrorBox, useKit } from './widgets.jsx'
  * - 目录浏览（文件夹下钻 + 视频文件直接播放）
  */
 export function CloudPage() {
-  const [accounts, setAccounts] = useState([])
+  const [accounts, setAccounts] = useState(null)
   const [states, setStates] = useState({})
   const [error, setError] = useState('')
   const [adding, setAdding] = useState(false)
@@ -131,12 +131,13 @@ export function CloudPage() {
             <span className="tb-field-label">令牌</span>
             <input className="pk-input tb-flat-input" placeholder="可选，公开站点可留空" value={token} onChange={e => setToken(e.target.value)} />
           </label>
-          <button className="pk-btn pk-btn-primary tb-cloud-form-submit" disabled={busy || !url.trim()} onClick={add}>{busy ? '验证中…' : '添加'}</button>
+          <button className="pk-btn pk-btn-primary tb-cloud-form-submit" disabled={busy || !url.trim()} onClick={add}>{busy ? <><span className="enest-runner" aria-hidden="true" />验证中…</> : '添加'}</button>
         </div>
       ) : null}
 
+      {!accounts && !error && <div className="pk-loading-state" role="status">正在读取网盘源…</div>}
       <div className="tb-config-list">
-        {accounts.map(a => (
+        {accounts?.map(a => (
           <div key={a.id} className="tb-config-item">
             <div className="tb-config-copy">
               <div className="name">{a.name}</div>
@@ -158,7 +159,7 @@ export function CloudPage() {
             </div>
           </div>
         ))}
-        {!accounts.length && !error && !adding ? <Empty title="暂无网盘源" hint="添加网盘后，可在搜索中查看网盘内容。" /> : null}
+        {accounts && !accounts.length && !error && !adding ? <Empty title="暂无网盘源" hint="添加网盘后，可在搜索中查看网盘内容。" /> : null}
       </div>
 
       {/* 登录/授权弹窗：打开登录页 + 粘贴 token */}
@@ -180,7 +181,7 @@ export function CloudPage() {
                 try { const u = await call('openlist.loginUrl', [loginPrompt.id]); window.open(u, '_blank') } catch (e) { setError(e?.message || String(e)) }
               }}>打开登录页</button>
               <input className="pk-input tb-flat-input tb-dialog-input" autoFocus aria-label="访问令牌" placeholder="粘贴令牌" value={token} onChange={e => setToken(e.target.value)} />
-              <button className="pk-btn pk-btn-primary" disabled={busy || !token.trim()} onClick={submitToken}>{busy ? '校验中…' : '完成授权'}</button>
+              <button className="pk-btn pk-btn-primary" disabled={busy || !token.trim()} onClick={submitToken}>{busy ? <><span className="enest-runner" aria-hidden="true" />校验中…</> : '完成授权'}</button>
             </div>
           </div>
         </>
@@ -208,7 +209,7 @@ export function CloudPage() {
                   {!f.isDir ? <span className="tb-muted">{f.sizeText}</span> : null}
                 </button>
               ))}
-              {!browse.items.length ? <div className="tb-dialog-empty">空目录</div> : null}
+              {!browse.items.length ? <div className="pk-empty-state is-compact"><span>空目录</span></div> : null}
             </div>
           </div>
         </>

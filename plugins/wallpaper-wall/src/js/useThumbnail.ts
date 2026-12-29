@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { thumbs, library } from './api'
+// 首页、网格和本地库共用缩略图队列。离屏后无人等待的排队项直接移除。
+import { useCallback, useEffect, useState } from 'react'
+import { thumbs, library, media } from './api'
 import { ThumbnailCache } from '../shared/thumbnailCache'
 
 interface CacheEntry {
@@ -7,100 +8,111 @@ interface CacheEntry {
   error?: string
 }
 
-const cache = new ThumbnailCache<CacheEntry>(400)
-const inFlight = new Map<string, Promise<CacheEntry>>()
-const queue: Array<() => void> = []
-let active = 0
-const MAX_ACTIVE = 4
-
-export function useThumbnail(url: string | undefined, headers?: Record<string, string>): { dataUrl: string | null; loading: boolean; error?: string } {
-  const key = url ? `source:${url}` : ''
-  const [entry, setEntry] = useState<CacheEntry | null>(() => key ? cache.get(key) ?? null : null)
-
-  useEffect(() => {
-    if (!key || !url) {
-      setEntry(null)
-      return
-    }
-    const cached = cache.get(key)
-    if (cached) {
-      setEntry(cached)
-      return
-    }
-    let cancelled = false
-    setEntry(null)
-    void loadThumb(key, () => thumbs.get(url, headers)).then(next => {
-      if (!cancelled) setEntry(next)
-    })
-    return () => { cancelled = true }
-  }, [key, url, headers])
-
-  return { dataUrl: entry?.dataUrl ?? null, loading: entry === null, error: entry?.error }
+interface ThumbnailJob {
+  key: string
+  load: () => Promise<CacheEntry>
+  listeners: Set<(result: CacheEntry) => void>
 }
 
-export function useLibraryThumbnail(id: string): { dataUrl: string | null; loading: boolean; error?: string } {
-  const key = id ? `library:${id}` : ''
-  const [entry, setEntry] = useState<CacheEntry | null>(() => key ? cache.get(key) ?? null : null)
+const cache = new ThumbnailCache<CacheEntry>(400)
+const jobs = new Map<string, ThumbnailJob>()
+const queue: ThumbnailJob[] = []
+const MAX_ACTIVE = 4
+let active = 0
 
+async function run(job: ThumbnailJob) {
+  active++
+  let result: CacheEntry
+  try {
+    result = await job.load()
+  } catch (error) {
+    result = { dataUrl: null, error: error instanceof Error ? error.message : String(error) }
+  }
+  // 删除或重新导入期间完成的旧请求不再写回缓存。
+  if (jobs.get(job.key) === job) {
+    jobs.delete(job.key)
+    if (result.dataUrl) cache.set(job.key, result)
+    job.listeners.forEach(listener => listener(result))
+  }
+  active--
+  pump()
+}
+
+function pump() {
+  while (active < MAX_ACTIVE) {
+    const job = queue.shift()
+    if (!job) break
+    void run(job)
+  }
+}
+
+function dropQueued(job: ThumbnailJob) {
+  const index = queue.indexOf(job)
+  if (index === -1) return
+  queue.splice(index, 1)
+  jobs.delete(job.key)
+}
+
+function useThumb(key: string, load: ThumbnailJob['load'], priority: boolean) {
+  const [finished, setFinished] = useState<{ key: string; result: CacheEntry }>()
+  const cached = cache.get(key)
   useEffect(() => {
-    if (!id || !key) {
-      setEntry(null)
+    if (!key || cached) return
+    // 从首次渲染到订阅之间，另一张卡片可能已完成相同请求。
+    const ready = cache.get(key)
+    if (ready) {
+      setFinished({ key, result: ready })
       return
     }
-    const cached = cache.get(key)
-    if (cached) {
-      setEntry(cached)
-      return
+    let job = jobs.get(key)
+    if (!job) {
+      job = { key, load, listeners: new Set() }
+      jobs.set(key, job)
+      queue.push(job)
     }
-    let cancelled = false
-    setEntry(null)
-    void loadThumb(key, async () => {
-      const result = await library.thumbnail(id)
-      return { dataUrl: result.dataUrl, error: result.message }
-    }).then(next => {
-      if (!cancelled) setEntry(next)
-    })
-    return () => { cancelled = true }
-  }, [id, key])
+    // 网格已经订阅同一张图时只提升排队顺序，保留所有订阅者。
+    if (priority) {
+      const index = queue.indexOf(job)
+      if (index > 0) {
+        queue.splice(index, 1)
+        queue.unshift(job)
+      }
+    }
+    const onReady = (result: CacheEntry) => setFinished({ key, result })
+    job.listeners.add(onReady)
+    pump()
+    return () => {
+      job.listeners.delete(onReady)
+      if (!job.listeners.size) dropQueued(job)
+    }
+  }, [key, load, priority, cached])
+  const entry = cached ?? (finished?.key === key ? finished.result : undefined)
+  return { dataUrl: entry?.dataUrl ?? null, loading: !!key && !entry, error: entry?.error }
+}
 
-  return { dataUrl: entry?.dataUrl ?? null, loading: entry === null, error: entry?.error }
+export function useThumbnail(url?: string, headers?: Record<string, string>, priority = false) {
+  const key = url ? JSON.stringify([url, headers]) : ''
+  const load = useCallback(async () => {
+    if (!url) return { dataUrl: null }
+    const result = await thumbs.get(url, headers)
+    return { dataUrl: result.dataUrl, error: result.message }
+  }, [url, headers])
+  return useThumb(key, load, priority)
+}
+
+export function useLibraryThumbnail(id: string, priority = false) {
+  const load = useCallback(async () => {
+    const result = await library.thumbnail(id)
+    return { dataUrl: result.dataUrl, error: result.message }
+  }, [id])
+  return useThumb(id ? 'library:' + id : '', load, priority)
 }
 
 export function invalidateLibraryThumbnail(id: string): void {
-  cache.delete(`library:${id}`)
-}
-
-async function loadThumb(key: string, loader: () => Promise<{ dataUrl: string | null; error?: string }>): Promise<CacheEntry> {
-  const running = inFlight.get(key)
-  if (running) return running
-  const promise = new Promise<CacheEntry>((resolve, reject) => {
-    const start = () => {
-      active += 1
-      loader().then(result => {
-        const entry: CacheEntry = { dataUrl: result.dataUrl, error: result.error }
-        cache.set(key, entry)
-        resolve(entry)
-      }).catch(error => {
-        const entry: CacheEntry = { dataUrl: null, error: error instanceof Error ? error.message : String(error) }
-        cache.set(key, entry)
-        reject(error)
-      }).finally(() => {
-        active -= 1
-        pump()
-      })
-    }
-    queue.push(start)
-    pump()
-  }).catch(() => ({ dataUrl: null }))
-  inFlight.set(key, promise)
-  promise.finally(() => inFlight.delete(key))
-  return promise
-}
-
-function pump(): void {
-  while (active < MAX_ACTIVE) {
-    const next = queue.shift()
-    if (!next) return
-    next()
-  }
+  media.invalidateLibraryPreview(id)
+  const key = 'library:' + id
+  const job = jobs.get(key)
+  if (job) dropQueued(job)
+  jobs.delete(key)
+  cache.delete(key)
 }

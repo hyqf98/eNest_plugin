@@ -7,14 +7,14 @@ import { MODE_LABEL } from '@mw/constants.js'
 import { localInputValue, short } from './state.js'
 
 export function createViewerElements() {
-  const detailButton = el('button', { class: 'btn ghost sm', disabled: true, 'aria-label': '显示消息详情', 'aria-expanded': 'false' }, '详情')
+  const detailButton = el('button', { class: 'btn ghost sm', disabled: true, 'aria-label': '查看消息', 'aria-expanded': 'false' }, '查看消息')
 
   const copyBtn = el('button', { class: 'btn sm' }, '复制')
   const resendBtn = el('button', { class: 'btn sm write' }, '重发…')
   const metaDiv = el('div', { class: 'meta' })
   const payloadPane = el('div', { class: 'payload-pane' })
   const detailBody = el('div', { class: 'msg-detail-body', role: 'region', 'aria-label': '消息内容', tabindex: '0' }, [metaDiv, payloadPane])
-  const closeButton = el('button', { class: 'btn ghost sm', 'aria-label': '关闭消息详情' }, '×')
+  const closeButton = el('button', { class: 'btn ghost sm', 'aria-label': '返回列表' }, '返回列表')
   const viewer = el('aside', { class: 'msg-viewer', hidden: true }, [
     el('div', { class: 'vh' }, ['消息详情', el('span', { class: 'grow' }), copyBtn, resendBtn, closeButton]),
     detailBody
@@ -77,7 +77,7 @@ export function createFilterElements(s, detailButton, shortWindow) {
   const timeIn = el('input', { type: 'datetime-local', value: localInputValue(Date.now() - 15 * 60 * 1000), class: 'mw-query-time' })
   const textIn = el('input', { type: 'text', placeholder: '匹配 Key', class: 'mw-query-match', autocomplete: 'off' })
   const maxSel = el('select', {}, ['50', '100', '200'].map((n) => el('option', { value: n }, n)))
-  const queryButton = el('button', { class: 'btn primary' }, '查询')
+  const queryButton = el('button', { class: 'btn primary' }, '拉取')
   const tailBtn = el('button', { class: 'btn ghost query-tail' }, '开始监听')
 
   const optionsButton = el('button', { class: 'btn ghost sm', 'aria-expanded': String(s.ctx.mode !== 'quick' && !shortWindow.matches) }, '筛选')

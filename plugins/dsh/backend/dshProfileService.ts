@@ -13,9 +13,11 @@ import * as zlib from 'node:zlib'
 // @ts-expect-error js-yaml 没有本项目可用的声明；Vite 将现有依赖内联，不依赖 runtime 安装。
 import yaml from 'js-yaml'
 import { dshDataDirs } from '@backend/dshRuntimeStore'
+import { assertDshPath, removeDshEntries } from '@backend/dshPaths'
+import { backendContext } from '@backend/runtimeContext'
 import {
-  assertDshPath, DSH_SETTINGS_FILENAME, getDshSettings,
-  validateDshProfileName, writeDshFileAtomic
+  DSH_SETTINGS_FILENAME, getDshSettings,
+  validateDshProfileName, validateDshSettingsPatch, writeDshFileAtomic
 } from '@backend/dshSettingsStore'
 import type {
   DshBackupEntry, DshEnvironmentResetInput, DshEnvironmentResetResult,
@@ -54,7 +56,8 @@ function profilesDir(): string {
   return assertDshPath(dshHome, join(dshHome, 'profiles'))
 }
 function profileDir(name: string): string {
-  return assertDshPath(profilesDir(), join(profilesDir(), validateDshProfileName(name)))
+  const root = profilesDir()
+  return assertDshPath(root, join(root, validateDshProfileName(name)))
 }
 function builtin(name: string): name is DshProfileTemplate {
   return (DSH_BUILTIN_PROFILES as readonly string[]).includes(name)
@@ -226,7 +229,8 @@ function treeSize(root: string): number {
   return readdirSync(root).reduce((total, name) => total + treeSize(join(root, name)), 0)
 }
 /** staging 与目标同层，先完整准备再替换；rename 失败恢复原目录。 */
-function replaceTree(target: string, fill: (staging: string) => void, preserveModules = false): void {
+function replaceTree(target: string, fill: (staging: string) => void, options: { preserveModules?: boolean; createOnly?: boolean } = {}): void {
+  const { preserveModules, createOnly } = options
   assertDshPath(dirname(target), target)
   mkdirSync(dirname(target), { recursive: true, mode: 0o700 })
   const stage = join(dirname(target), `.enest-stage-${randomUUID()}`)
@@ -241,7 +245,11 @@ function replaceTree(target: string, fill: (staging: string) => void, preserveMo
     if (preserveModules && existsSync(target)) {
       for (const name of ['node_modules', '.pnpm']) assertDshPath(target, join(target, name))
     }
-    if (existsSync(target)) { renameSync(target, previous); retired = true }
+    if (existsSync(target)) {
+      if (createOnly) throw new Error('同名方案已存在，请更换名称')
+      renameSync(target, previous)
+      retired = true
+    }
     try {
       // 配置更新不卸载用户已安装依赖，也不遍历 node_modules 中合法的包管理器链接。
       if (retired && preserveModules) for (const name of ['node_modules', '.pnpm']) {
@@ -276,13 +284,17 @@ export async function createProfile(name: string, template: string): Promise<voi
   if (DSH_BUILTIN_PROFILES.some(value => value === name.toLowerCase())) throw new Error('新 profile 不可占用内置模板名')
   if (!builtin(template)) throw new Error('未知 profile 模板')
   const target = profileDir(name)
-  if (existsSync(target)) throw new Error(`profile 已存在: ${name}`)
-  replaceTree(target, stage => initializeProfile(stage, name, template))
+  const profiles = profilesDir()
+  if (existsSync(profiles) && readdirSync(profiles).some(current => current.toLowerCase() === name.toLowerCase())) {
+    throw new Error('同名方案已存在，请更换名称')
+  }
+  replaceTree(target, stage => initializeProfile(stage, name, template), { createOnly: true })
 }
 function keepSelectionsCompatible(name: string, bundles: string[]): void {
   const settings = getDshSettings()
   const info = roles(bundles)
-  if (settings.webProfile === name && !info.webCompatible || settings.sdkProfile === name && !info.sdkCompatible) {
+  if (settings.webProfile.toLowerCase() === name.toLowerCase() && !info.webCompatible ||
+    settings.sdkProfile.toLowerCase() === name.toLowerCase() && !info.sdkCompatible) {
     throw new Error('不能移除当前已选启动入口的应用 bundle；请先选择其他兼容 profile')
   }
 }
@@ -306,11 +318,11 @@ export function updateProfile(raw: DshProfileUpdateInput): { profile: DshProfile
     writeDshFileAtomic(join(stage, 'package.json'), `${JSON.stringify(next, null, 2)}\n`)
     writeDshFileAtomic(join(stage, 'cordis.patch.yml'), input.patch)
     writeDshFileAtomic(join(stage, ENVIRONMENT_FILENAME), `${JSON.stringify(input.environment, null, 2)}\n`)
-  }, true)
+  }, { preserveModules: true })
   return { profile: readProfile(input.name), backupId }
 }
 export function syncProfiles(source: string, target: string, scope: 'environment' | 'configuration' = 'environment'): { profile: DshProfileConfig; backupId: string } {
-  if (source === target) throw new Error('同步源和目标 profile 不能相同')
+  if (validateDshProfileName(source).toLowerCase() === validateDshProfileName(target).toLowerCase()) throw new Error('请选择不同的源方案和目标方案')
   if (scope !== 'environment' && scope !== 'configuration') throw new Error('无效同步范围')
   const from = readProfile(source)
   const to = readProfile(target)
@@ -328,56 +340,76 @@ export function syncProfiles(source: string, target: string, scope: 'environment
     if (Object.hasOwn(targetManifest, key)) manifest[key] = targetManifest[key]
   }
   replaceTree(targetDir, stage => {
-    if (from.exists) copyTree(profileDir(source), stage)
-    else initializeProfile(stage, target, source as DshProfileTemplate)
+    // 只同步配置，目标方案自己的会话、扩展和工作文件不能被源目录覆盖。
+    if (to.exists) copyTree(targetDir, stage)
+    else initializeProfile(stage, target, target as DshProfileTemplate)
     writeDshFileAtomic(join(stage, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+    writeDshFileAtomic(join(stage, 'cordis.patch.yml'), from.patch)
     writeDshFileAtomic(join(stage, ENVIRONMENT_FILENAME), `${JSON.stringify(from.environment, null, 2)}\n`)
-  })
+  }, { preserveModules: true })
   return { profile: readProfile(target), backupId }
 }
-export function deleteProfile(name: string, backupFirst = true): string | null {
+/** 删除范围由真实目录名和备份元数据共同确定，避免大小写别名绕过启动方案检查。 */
+function profileForDeletion(name: string): string {
   const target = profileDir(name)
   const settings = getDshSettings()
-  if (settings.webProfile === name || settings.sdkProfile === name) throw new Error('不能删除已选 profile；请先切换启动选择')
-  if (!existsSync(target)) throw new Error(`profile 不存在: ${name}`)
+  if ([settings.webProfile, settings.sdkProfile].some(current => current.toLowerCase() === name.toLowerCase())) {
+    throw new Error('请先在运行状态里切换启动方案，再删除该方案')
+  }
+  if (!existsSync(target) || !lstatSync(target).isDirectory() || !readdirSync(profilesDir()).includes(name)) {
+    throw new Error('方案不存在或名称大小写不一致，请刷新列表')
+  }
+  return target
+}
+export function deleteProfile(name: string, backupFirst = false): string | null {
+  const target = profileForDeletion(name)
+  const automatic = listBackups().filter(entry => entry.scope === 'profile' && entry.target === name && entry.automatic)
   const backupId = backupFirst ? createBackup('profile', undefined, name) : null
-  rmSync(target, { recursive: true, force: true })
+  removeDshEntries(backendContext().pluginDataPath, [target, ...automatic.map(entry => backupPath(entry.backupId))])
   return backupId
 }
 
 // —— 快照备份/恢复（0600 文件 + 0700 目录）——
 function backupsRoot(): string { return assertDshPath(dshDataDirs().backupDir) }
-function backupPath(backupId: string): string {
+function backupPath(backupId: string, root = backupsRoot()): string {
   if (typeof backupId !== 'string' || backupId.length > 120 || !/^(profile|home)-[a-z0-9-]+$/i.test(backupId)) throw new Error('非法 backupId')
-  return assertDshPath(backupsRoot(), join(backupsRoot(), backupId))
+  return assertDshPath(root, join(root, backupId))
 }
-function readBackupMeta(backupId: string): DshBackupEntry | null {
-  const root = backupPath(backupId)
+function automaticProfileBackup(label: unknown, target: string): boolean {
+  return ['before-update-', 'before-sync-', 'before-restore-'].some(prefix => label === prefix + target)
+}
+function readBackupMeta(backupId: string, parent = backupsRoot()): DshBackupEntry | null {
   try {
+    const root = backupPath(backupId, parent)
     const raw = object(JSON.parse(readText(join(root, 'meta.json'))), '无效备份元数据')
     if (raw.backupId !== backupId || raw.scope !== 'profile' && raw.scope !== 'home' ||
       !backupId.startsWith(`${raw.scope}-`) || typeof raw.sizeBytes !== 'number' || !Number.isFinite(raw.sizeBytes) || raw.sizeBytes < 0 ||
       typeof raw.createdAt !== 'number' || !Number.isFinite(raw.createdAt)) return null
-    if (raw.scope === 'profile') validateDshProfileName(raw.target)
+    const target = raw.scope === 'profile' ? validateDshProfileName(raw.target) : undefined
     return { backupId, scope: raw.scope, sizeBytes: raw.sizeBytes, createdAt: raw.createdAt,
       ...(typeof raw.name === 'string' ? { name: raw.name.slice(0, 120) } : {}),
-      ...(raw.scope === 'profile' ? { target: raw.target as string } : {}) }
+      ...(target ? { target, automatic: raw.automatic !== false && automaticProfileBackup(raw.name, target) } : {}) }
   } catch { return null }
 }
-export function listBackups(): DshBackupEntry[] {
-  const root = backupsRoot()
+function backupsAt(root: string): DshBackupEntry[] {
   if (!existsSync(root)) return []
   return readdirSync(root, { withFileTypes: true }).flatMap(entry => {
     if (!entry.isDirectory() || !/^(profile|home)-[a-z0-9-]+$/i.test(entry.name)) return []
-    const meta = readBackupMeta(entry.name)
+    const meta = readBackupMeta(entry.name, root)
     return meta ? [meta] : []
   }).sort((a, b) => b.createdAt - a.createdAt)
+}
+export function listBackups(): DshBackupEntry[] {
+  return backupsAt(backupsRoot())
 }
 export function createBackup(scope: 'profile' | 'home', label?: string, targetProfile?: string): string {
   if (scope !== 'profile' && scope !== 'home') throw new Error('无效备份范围')
   if (label !== undefined && (typeof label !== 'string' || label.length > 120 || /[\0\r\n]/.test(label))) throw new Error('无效备份名称')
   const profileName = scope === 'profile' ? validateDshProfileName(targetProfile) : undefined
   if (profileName && !existsSync(profileDir(profileName)) && !builtin(profileName)) throw new Error(`profile 不存在: ${profileName}`)
+  return saveBackup(scope, label, profileName)
+}
+function saveBackup(scope: 'profile' | 'home', label?: string, profileName?: string, importedSource?: string): string {
   const backupId = `${scope}-${Date.now().toString(36)}-${randomUUID()}`
   const dest = backupPath(backupId)
   const stage = assertDshPath(backupsRoot(), join(backupsRoot(), `.enest-backup-${randomUUID()}`))
@@ -385,7 +417,9 @@ export function createBackup(scope: 'profile' | 'home', label?: string, targetPr
   try {
     const { dshHome } = dshDataDirs()
     const payload = join(stage, scope)
-    if (profileName) {
+    if (importedSource) {
+      copyTree(importedSource, profileName ? join(payload, profileName) : payload)
+    } else if (profileName) {
       const dst = join(payload, profileName)
       // 备份必须能保护损坏配置，不能先要求旧 package/env 可解析。
       if (existsSync(profileDir(profileName))) copyTree(profileDir(profileName), dst)
@@ -393,12 +427,62 @@ export function createBackup(scope: 'profile' | 'home', label?: string, targetPr
     } else if (existsSync(assertDshPath(dshHome))) copyTree(dshHome, payload)
     else mkdirSync(payload, { mode: 0o700 })
     const entry: DshBackupEntry = { backupId, scope, name: label,
-      ...(profileName ? { target: profileName } : {}), sizeBytes: treeSize(payload), createdAt: Date.now() }
+      ...(profileName ? { target: profileName, automatic: !importedSource && automaticProfileBackup(label, profileName) } : {}),
+      sizeBytes: treeSize(payload), createdAt: Date.now() }
     writeDshFileAtomic(join(stage, 'meta.json'), `${JSON.stringify(entry, null, 2)}\n`)
     renameSync(stage, dest)
     return backupId
   } finally { rmSync(stage, { recursive: true, force: true }) }
 }
+
+interface LegacySource {
+  id: string
+  path: string
+  scope: 'profile' | 'home'
+  target?: string
+  createdAt?: number
+}
+
+/** 仅在用户打开维护页时检查固定位置。名称相同不足以认定旧版配置。 */
+function isLegacyHome(home: string): boolean {
+  try {
+    const value = validateDshSettingsPatch(JSON.parse(readText(join(home, DSH_SETTINGS_FILENAME))))
+    if (value.webProfile && value.sdkProfile) return true
+  } catch { /* 尚未改过启动设置的用户仍可能有已初始化的方案。 */ }
+  const profiles = assertDshPath(home, join(home, 'profiles'))
+  return existsSync(profiles) && readdirSync(profiles, { withFileTypes: true }).some(entry => {
+    if (!entry.isDirectory()) return false
+    try {
+      const name = validateDshProfileName(entry.name)
+      const manifest = manifestAt(join(profiles, name))
+      return manifestBundles(manifest).some(bundle => bundle.startsWith('@deepseek-ai/dsh-'))
+    } catch { return false }
+  })
+}
+export function listLegacySources(): LegacySource[] {
+  const { appDataPath, pluginDataPath, allowLegacyHomeMigration } = backendContext()
+  if (!allowLegacyHomeMigration || pluginDataPath === appDataPath) return []
+  const sources: LegacySource[] = []
+  const home = assertDshPath(appDataPath, join(appDataPath, 'dsh-home'))
+  if (existsSync(home) && isLegacyHome(home)) sources.push({ id: 'home', path: home, scope: 'home' })
+  const backups = assertDshPath(appDataPath, join(appDataPath, 'backups', 'dsh'))
+  for (const entry of backupsAt(backups)) {
+    const root = backupPath(entry.backupId, backups)
+    const path = assertDshPath(root, join(root, entry.scope, entry.target ?? ''))
+    if (!existsSync(path) || !lstatSync(path).isDirectory()) continue
+    sources.push({ id: entry.backupId, path, scope: entry.scope, target: entry.target, createdAt: entry.createdAt })
+  }
+  return sources
+}
+
+/** 只接收候选编号，现场重查来源。导入为独立备份，恢复必须另行选择。 */
+export function importLegacyBackup(id: string): string {
+  const source = listLegacySources().find(item => item.id === id)
+  if (!source) throw new Error('旧版来源不可用，请刷新列表后重新选择')
+  const label = source.target ? '旧版方案 ' + source.target : source.id === 'home' ? '旧版配置与会话' : '旧版全量备份'
+  return saveBackup(source.scope, label, source.target, source.path)
+}
+
 export function restoreBackup(backupId: string, expectedScope?: 'profile' | 'home'): void {
   const meta = readBackupMeta(backupId)
   if (!meta || expectedScope && meta.scope !== expectedScope) throw new Error('备份不存在或范围不匹配')
@@ -493,7 +577,7 @@ function findSessionFiles(root: string, depth: number, out: SessionFile[]): void
   }
   const byDir = new Map<string, SessionFile>()
   for (const entry of entries) {
-    if (entry.isSymbolicLink()) continue
+    if (entry.isSymbolicLink() || BACKUP_EXCLUDE.has(entry.name) || entry.name.startsWith('.enest-')) continue
     const full = join(root, entry.name)
     if (entry.isDirectory()) {
       // 会话目录：目录名即 sessionId 候选（包含 session*.jsonl）

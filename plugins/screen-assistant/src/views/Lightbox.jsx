@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { TaskProgress } from '../components/TaskProgress.jsx'
 import { Icon } from '../components/Icon.jsx'
 import { objectUrlFor } from '../lib/blobs.js'
 import { getThumb } from '../lib/assets.js'
@@ -51,7 +52,7 @@ function GifSheet({ item, defaults, busy, progress, onCancel, onStart, onClose }
         </div>
         {busy ? (
           <div style={{ marginTop: 12 }}>
-            <div className="sa-progress"><i style={{ width: `${Math.round((progress?.ratio || 0) * 100)}%` }} /></div>
+            <TaskProgress ratio={progress?.ratio} label="动图转换进度" />
             <div className="sa-muted" style={{ fontSize: 10, marginTop: 5 }}>
               {progress?.phase === 'encoding' ? `正在编码 · ${progress.frames || 0} 帧` : '正在解码视频…'}
             </div>
@@ -297,7 +298,7 @@ export function Lightbox({
       <div className={`sa-lb-stage${long ? ' long' : ''}`} onWheel={onWheel}>
         <button type="button" className="sa-lb-arrow left" disabled={!canPrev} aria-label="上一项" onClick={() => onNavigate(-1)}><Icon name="left" /></button>
         {loading ? (
-          <div className="sa-lb-note"><span className="sa-spinner" /> 正在读取…</div>
+          <div className="pk-loading-state is-overlay" role="status">正在读取…</div>
         ) : error ? (
           <div className="sa-lb-note">
             <Icon name="image" size={28} />

@@ -1,16 +1,16 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon.jsx'
 import { LazyThumb } from '../components/Thumb.jsx'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MoreMenu } from '../ui/index.jsx'
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/index.jsx'
 import { formatBytes, formatClock, formatTime } from '../lib/format.js'
 
-/** 五种拍摄方式共用一颗按钮：主按钮直接区域截图，其余从这个下拉选。 */
+/** 桌面和平铺菜单复用相同的拍摄命令。 */
 export const CAPTURE_ACTIONS = [
-  { id: 'image', icon: 'frame', label: '区域截图' },
-  { id: 'full', icon: 'fullscreen', label: '全屏截图' },
-  { id: 'longshot', icon: 'longshot', label: '长截图' },
-  { id: 'record', icon: 'record', label: '区域录屏' },
-  { id: 'record-full', icon: 'recordFull', label: '全屏录屏' }
+  { id: 'image', label: '区域截图' },
+  { id: 'full', label: '全屏截图' },
+  { id: 'longshot', label: '长截图' },
+  { id: 'record', label: '区域录屏' },
+  { id: 'record-full', label: '全屏录屏' }
 ]
 
 export function SessionPill({ active, onAction }) {
@@ -30,65 +30,40 @@ export function SessionPill({ active, onAction }) {
   const clock = formatClock(startedAt == null ? active.elapsedMs : now - startedAt)
   return (
     <div className="sa-session-pill" data-idle={pending || paused || saving}>
-      <i />
+      {saving ? <span className="enest-runner" aria-hidden="true" /> : <i />}
       <span>{pending ? `待开始${label}` : saving ? `正在保存${label}…` : `${paused ? '已暂停' : `${label}中`} · ${clock}`}</span>
       {!pending && !saving && active.session.setPaused && (
         <button type="button" onClick={() => onAction(paused ? 'resume' : 'pause')}>{paused ? '继续' : '暂停'}</button>
       )}
-      {!pending && !saving && <button type="button" className="sa-session-stop" onClick={() => onAction('stop')}>停止</button>}
-      {!saving && <button type="button" title={pending ? undefined : `放弃本次${label}`} onClick={() => onAction('cancel')}>取消</button>}
+      {!pending && !saving && <button type="button" className="sa-session-stop" onClick={() => onAction('stop')}>停止并保存</button>}
+      {!saving && <button type="button" title={pending ? undefined : `放弃本次${label}`} onClick={() => onAction('cancel')}>{pending ? '取消' : '丢弃' + label}</button>}
     </div>
   )
 }
 
-/** 主操作与它的下拉拼成一颗按钮：主体直接拍摄，右侧 caret 展开全部五种方式。
- *  拍摄目标屏由宿主按插件窗口所在屏自动选定，所以这里不再提供显示器或声音选项。 */
-export function CaptureCommand({ busy, disabled, onAction, className = '' }) {
-  const primary = CAPTURE_ACTIONS[0]
-  return (
-    <div className={`sa-quick-merge${className ? ` ${className}` : ''}`} role="group" aria-label="开始拍摄">
-      <button type="button" className="sa-quick-merge-main" disabled={busy || disabled} onClick={() => { void onAction(primary.id) }}>
-        <Icon name={primary.icon} />{primary.label}
-      </button>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button type="button" className="sa-quick-merge-caret" disabled={busy || disabled}
-            aria-label="选择其它拍摄方式" title="选择其它拍摄方式">
-            <Icon name="chevronDown" size={14} />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" aria-label="拍摄方式">
-          {CAPTURE_ACTIONS.map(action => (
-            <Fragment key={action.id}>
-              {action.id === 'record' && <DropdownMenuSeparator />}
-              <DropdownMenuItem onSelect={() => { void onAction(action.id) }}>
-                <span className="pk-menu-icon"><Icon name={action.icon} /></span>
-                <span className="pk-menu-label">{action.label}</span>
-              </DropdownMenuItem>
-            </Fragment>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  )
-}
-
-/**
- * 小窗顶部只留一颗按钮和「更多」：拍摄方式全部收进下拉，
- * 显示器由宿主自动选，声音选项不再提供。
- */
+/** 显式点击才启动拍摄，菜单只收纳低频选项。 */
 export function QuickCaptureToolbar({ busy, active, onAction, onSessionAction, onNavigate, onSettings }) {
   return (
     <div className="sa-quick-command">
       {active ? <SessionPill active={active} onAction={onSessionAction} /> : (
-        <CaptureCommand busy={busy} onAction={onAction} />
+        <>
+          <Button variant="primary" disabled={busy} onClick={() => onAction('image')}>区域截图</Button>
+          <Button disabled={busy} onClick={() => onAction('record')}>区域录屏</Button>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="pk-btn" disabled={busy}>其他方式</button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent aria-label="其他拍摄方式">
+              {CAPTURE_ACTIONS.filter(action => action.id !== 'image' && action.id !== 'record').map(action => (
+                <DropdownMenuItem key={action.id} onSelect={() => onAction(action.id)}>{action.label}</DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
       )}
-      <MoreMenu label="更多" ariaLabel="更多屏幕助手操作" items={[
-        { key: 'tools', label: '工具箱', onSelect: () => onNavigate('tools') },
-        { sep: true },
-        { key: 'settings', label: '屏幕助手设置', onSelect: onSettings }
-      ]} />
-      {busy && !active && <span className="sa-quick-preparing" role="status"><span className="sa-spinner" /> 正在准备…</span>}
+      {busy && !active && <span className="sa-quick-preparing" role="status">正在准备…</span>}
+      <Button className="sa-open-tools" onClick={() => onNavigate('tools')}>工具箱</Button>
+      <Button onClick={onSettings}>设置</Button>
     </div>
   )
 }
@@ -152,7 +127,7 @@ export function CaptureView({
       <div className="sa-capture">
         {!quick && (
           <section className="sa-stage" aria-label="屏幕拍摄">
-            {busy && !active ? <div className="sa-stage-busy" role="status"><span className="sa-spinner" /> 正在准备…</div> : null}
+            {busy && !active ? <div className="pk-loading-state sa-stage-busy" role="status">正在准备…</div> : null}
             <StageArt />
             <div className="sa-stage-controls">
               {active
@@ -161,7 +136,7 @@ export function CaptureView({
                     {CAPTURE_ACTIONS.map(action => (
                       <button key={action.id} type="button" className="sa-dock-btn" data-action={action.id}
                         disabled={busy} onClick={() => void onAction(action.id)}>
-                        <Icon name={action.icon} />{action.label}
+                        {action.label}
                       </button>
                     ))}
                   </div>}
@@ -175,11 +150,11 @@ export function CaptureView({
               <span>{quick ? '最近项目' : '最近'}</span>
               {quick && recent.length > 0 ? <small>{mediaSummary}</small> : null}
               {quick || recent.length > 0 ? (
-                <button type="button" onClick={onOpenLibrary}>{quick ? <>媒体库<Icon name="right" /></> : '全部'}</button>
+                <button type="button" onClick={onOpenLibrary}>媒体库</button>
               ) : null}
             </div>
             {loading ? (
-              <div className="pk-empty-state" role="status">正在读取最近项目…</div>
+              <div className="pk-loading-state" role="status">正在读取最近项目…</div>
             ) : recent.length ? (
               <div className="sa-recent-strip">
                 {recent.slice(0, 8).map(item => (
@@ -187,7 +162,7 @@ export function CaptureView({
                 ))}
               </div>
             ) : (
-              <div className="pk-empty-state">
+              <div className="pk-empty-state is-compact">
                 <Icon name="image" />
                 <strong className="pk-empty-title">暂无截图或录屏</strong>
               </div>

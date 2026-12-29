@@ -628,7 +628,7 @@ html[data-pk-glass] #root .todo-composer-list .pk-select-trigger {
   min-height: 38px;
 }
 
-/* Quick 小窗：筛选条、加号、更多挤在一行，不占两行。窗口本来就矮。 */
+/* 小窗固定右侧新增与更多，筛选只在自己的区域内横向滚动。 */
 html[data-pk-glass][data-mode="quick"] .list-filters {
   display: flex;
   flex-wrap: nowrap;
@@ -637,7 +637,8 @@ html[data-pk-glass][data-mode="quick"] .list-filters {
 }
 
 html[data-pk-glass][data-mode="quick"] .filters {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -737,7 +738,7 @@ html[data-anim="low"] #root * {
   }
 }
 
-/* 清单放到横向切换栏，待办正文始终占首列。点到任务后才让出详情宽度。 */
+/* 清单常驻左侧，打开任务后才让出详情宽度。 */
 #root .todo-head { display: flex; flex-wrap: nowrap; gap: 8px; padding-inline: clamp(12px, 2vw, 22px); }
 #root .todo-date { display: flex; align-items: baseline; flex: 1; gap: 12px; min-width: 0; }
 .todo-date strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 17px; }
@@ -745,40 +746,41 @@ html[data-anim="low"] #root * {
 .todo-date time:only-child { color: var(--text); font-size: 14px; font-weight: 550; }
 #root .todo-head .search { min-width: 0; flex-basis: clamp(124px, 26vw, 310px); }
 .todo-overview { display: none; }
-@media (min-width: 541px) {
-  html[data-mode=shell] #root .workspace[data-nav-compact=false] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    padding: 8px clamp(12px, 2vw, 22px) 14px;
-    max-width: 1420px;
-    width: 100%;
-    margin-inline: auto;
-  }
-  html[data-mode=shell] #root .workspace[data-nav-compact=false].sidebar-collapsed { grid-template-rows: minmax(0, 1fr); }
-  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #todo-navigation {
-    grid-column: 1 / -1;
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    border: none;
-    padding: 0;
-    background: transparent;
-    box-shadow: none;
-    overflow: auto hidden;
-    scrollbar-width: thin;
-  }
-  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #todo-navigation :is(hr, .eyebrow) { display: none; }
-  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #todo-navigation button { width: auto; flex: none; white-space: nowrap; max-width: 210px; }
-  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #lists { display: flex; align-items: center; gap: 5px; }
-  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #list-form:not([hidden]) { display: flex; align-items: center; gap: 6px; }
-  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #list-name { width: 142px; }
-  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #import { margin-left: auto; }
-  #root .workspace[data-nav-compact=false] .list-pane { grid-column: 1; }
+.todo-head .task-add { flex: none; white-space: nowrap; }
+#root .list-filters-tail { gap: 4px; }
+#root .batch { align-items: center; gap: 8px; font-size: 12px; }
+#root #clear-done { margin-inline-start: auto; }
+#root .todo-head .nav-toggle { flex: none; width: 32px; padding: 0; }
+html[data-mode=shell] #todo-navigation { padding: 10px; }
+html[data-mode=shell] #todo-navigation .eyebrow { padding-block: 5px 12px; font-size: 14px; color: var(--text); }
+html[data-mode=shell] #todo-navigation .nav-item { gap: 9px; min-height: 37px; }
+html[data-mode=shell] #root .workspace[data-nav-compact=false] {
+  --list-column: clamp(160px, 18vw, 220px);
+  --detail-column: clamp(312px, 30vw, 390px);
+  grid-template-columns: var(--list-column) minmax(0, 1fr);
+  padding: 8px clamp(12px, 2vw, 22px) 14px;
+  max-width: 1500px;
+  width: 100%;
+  margin-inline: auto;
 }
+html[data-mode=shell] #root .workspace[data-nav-compact=false].sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+.workspace[data-nav-compact=false]:not(.sidebar-collapsed) #todo-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+#todo-navigation > * { flex: none; }
+#todo-navigation hr { margin-top: auto; }
 @media (min-width: 901px) {
-  html[data-mode=shell] #root .workspace[data-nav-compact=false][data-detail=true] { grid-template-columns: minmax(0, 1fr) clamp(312px, 30vw, 390px); }
+  html[data-mode=shell] #root .workspace[data-nav-compact=false][data-detail=true] {
+    grid-template-columns: var(--list-column) minmax(0, 1fr) var(--detail-column);
+  }
+  html[data-mode=shell] #root .workspace[data-nav-compact=false][data-detail=true].sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr) var(--detail-column);
+  }
   html[data-mode=shell] #root .workspace[data-detail=false] > .detail { display: none; }
-  html[data-mode=shell] #root .workspace[data-detail=true] > .detail { grid-column: 2; }
 }
 @media (min-height: 485px) and (min-width: 541px) {
   #root .todo-overview {
@@ -795,19 +797,17 @@ html[data-anim="low"] #root * {
   .today-progress strong { font-size: 16px; }
   .today-progress small { color: var(--text-2); font-size: 12px; margin-top: 4px; }
   .today-ring { width: 46px; height: 46px; border-radius: 50%; background: conic-gradient(var(--mark) var(--done-angle), var(--glass-line) 0); mask: radial-gradient(transparent 51%, black 53%); }
-  .task-add svg { width: 16px; height: 16px; }
-  html[data-mode=shell] #root :is(#composer-open, footer .progress-wrap) { display: none; }
+  #root .todo-overview[data-empty=true] { padding: 6px 0; background: transparent; }
+  .todo-overview[data-empty=true] .today-ring { display: none; }
+  .todo-overview[data-empty=true] :is(strong, small) { display: inline; font-size: 13px; margin-inline-end: 10px; }
+  html[data-mode=shell] #root footer .progress-wrap { display: none; }
   html[data-mode=shell] #root .list-pane footer:has(#undo[hidden]) { display: none; }
   #root .list-pane .list-filters { padding: 12px 0 8px; }
   #root .list-pane #tasks { padding-inline: 0; }
   #root .list-pane .task { min-height: 54px; padding-inline: 12px; }
 }
 @media (max-width: 710px) { .todo-date strong + time { display: none; } }
-@media (max-width: 420px) {
-  #root .todo-date:has(time:only-child) { display: none; }
+@media (max-width: 550px) {
+  #root .todo-date { display: none; }
   #root .todo-head .search { flex-grow: 1; }
-}
-@media (max-height: 440px) {
-  #root .workspace:not(.sidebar-collapsed) #todo-navigation { max-height: 45px; }
-  #root .workspace[data-nav-compact=true]:not(.sidebar-collapsed) #todo-navigation { max-height: 100%; }
 }

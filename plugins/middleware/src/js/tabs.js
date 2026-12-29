@@ -4,7 +4,7 @@ import { kindList, descriptorOf, driverCatalogIssue } from './kinds.js'
 import { el, emptyState, escapeHtml, closeContextMenu } from './components.js'
 import { svgFilled } from './icons.js'
 import api from './api.js'
-import { showDriverMarket, showDriverSettings, refreshDrivers } from './extensions.js'
+import { showDriverMarket, showDriverSettings, refreshDrivers, installedDrivers, importDriverPackage } from './extensions.js'
 import store from './store.js'
 import { bindTaskApi, visiblePages } from './workspace.js'
 import { SessionCoordinator } from './sessionCoordinator.js'
@@ -12,6 +12,8 @@ import { forgetLatency, setLatency } from './connectionLatency.js'
 import { renderContext } from './subnav.js'
 import { renderStatusbar } from './statusbar.js'
 import { createTaskPanes } from './taskPanes.js'
+import { createHome } from '@mw/home/controller.js'
+import { failure } from '@mw/home/metrics.js'
 
 let appMode = 'shell'
 const modules = new Map()
@@ -19,7 +21,7 @@ const surfacePanels = { shell: new Map(), quick: new Map() }
 const sharedPanels = new Map()
 const allPanels = () => [...Object.values(surfacePanels), sharedPanels]
 const settingsDrivers = {
-  list: kindList, find: descriptorOf, issue: driverCatalogIssue, refresh: refreshDrivers, openMarket: showDriverMarket,
+  list: kindList, installed: installedDrivers, importLocal: importDriverPackage, find: descriptorOf, issue: driverCatalogIssue, refresh: refreshDrivers, openMarket: showDriverMarket,
   openSettings: (driver, viewId) => showDriverSettings(driver, () => applyDriverSettings(driver.kind), viewId)
 }
 let panels = surfacePanels.shell
@@ -29,7 +31,8 @@ const activatedConnections = { shell: new Set(), quick: new Set() }
 let taskPanes
 const sessions = new SessionCoordinator({
   open: (key, configuration) => api.openConnection(configuration.connection, { sessionKey: key, readOnly: configuration.readOnly }),
-  close: key => api.closeConnection(key)
+  close: key => api.closeConnection(key),
+  observe: (key, status, config, result) => home?.observe(key, status, config?.connection, result)
 })
 export const sessionKeyFor = connectionId => appMode === 'quick' ? `mw:quick:${connectionId}` : api.sessionKeyOf(connectionId)
 /** 当前模式：主窗口 'shell' 或 Quick 小窗 'quick'。AI 助手在 tabs.js 之外，要靠它决定会话键和只读判定 */
@@ -61,6 +64,8 @@ function disposePanel(id, collection = panels) {
   collection.delete(id)
 }
 export function disposePanels() {
+  home?.destroy()
+  home = null
   taskPanes?.destroy()
   taskPanes = null
   for (const collection of allPanels()) for (const id of collection.keys()) disposePanel(id, collection)
@@ -69,7 +74,14 @@ export function disposePanels() {
 export async function ensureSession(connectionId) {
   const connection = store.getConnection(connectionId ?? store.activeTab)
   if (!connection) return null
-  const info = await sessions.ensure(sessionKeyFor(connection.id), { connection, readOnly: appMode === 'quick' || !!connection.readOnly })
+  const mode = appMode
+  const info = await sessions.ensure(sessionKeyFor(connection.id), { connection, readOnly: mode === 'quick' || !!connection.readOnly })
+  if (store.getConnection(connection.id) !== connection) throw new Error('连接配置已变化，请重新连接')
+  for (const record of surfacePanels[mode].values()) {
+    if (record.connectionId !== connection.id || !record.suspended) continue
+    record.node.replaceChildren(...record.suspended.childNodes)
+    record.suspended = null
+  }
   return { caps: info?.capabilities || {}, queryModes: info?.messageQueryModes || null }
 }
 
@@ -101,6 +113,25 @@ function tabsScroll(root) {
   let box = root.querySelector(':scope > .conn-tabs-scroll')
   if (!box) {
     box = el('div', { class: 'conn-tabs-scroll', role: 'tablist', 'aria-label': '工作标签' })
+    box.append(el('button', {
+      class: 'mw-home-tab', type: 'button', role: 'tab', 'aria-label': '首页', title: '首页',
+      'aria-controls': 'mw-home', html: svgFilled('home'),
+      onclick: () => { store.activateTask(null); renderAll() }
+    }))
+    box.addEventListener('keydown', event => {
+      if (!event.target.matches('[role=tab]') || event.isComposing || event.defaultPrevented) return
+      const tabs = [...box.querySelectorAll(':scope > [role=tab]')]
+      const index = tabs.indexOf(event.target)
+      const target = {
+        ArrowRight: tabs[(index + 1) % tabs.length], ArrowLeft: tabs.at(index - 1),
+        Home: tabs[0], End: tabs.at(-1)
+      }[event.key]
+      if (target) {
+        event.preventDefault()
+        target.focus()
+        target.click()
+      }
+    })
     root.insertBefore(box, root.firstChild)
   }
   return box
@@ -117,7 +148,9 @@ function syncTabsOverflow(root) {
   if (overflow && active) {
     const b = box.getBoundingClientRect(), a = active.getBoundingClientRect()
     let left = null
-    if (a.left < b.left + 14) left = box.scrollLeft - (b.left - a.left) - 14
+    const start = b.left + 14 + box.firstElementChild.offsetWidth + 4
+    if (active === box.firstElementChild) left = 0
+    else if (a.left < start) left = box.scrollLeft - (start - a.left)
     else if (a.right > b.right - 14) left = box.scrollLeft + (a.right - b.right) + 14
     if (left !== null) box.scrollTo({ left, behavior: 'instant' })
   }
@@ -129,9 +162,10 @@ function renderTabs(tasks) {
   const box = tabsScroll(root)
   // 标签沿用原节点，保留键盘焦点和切换时的局部过渡。
   const previous = new Map([...box.querySelectorAll('[data-task]')].map(tab => [tab.dataset.task, tab]))
-  box.querySelector('.tabs-placeholder')?.remove()
-  const focusable = tasks.find(task => task.id === store.activeTask) ?? tasks[0]
-  let count = 0
+  const focusable = tasks.find(task => task.id === store.activeTask)
+  box.firstElementChild.setAttribute('aria-selected', String(!focusable))
+  box.firstElementChild.tabIndex = focusable ? -1 : 0
+  let count = 1
   for (const task of tasks) {
     const connection = store.getConnection(task.connectionId)
     const page = task.pageId === 'settings' ? { id: 'settings', title: '设置' } : PAGES.find(page => page.id === task.pageId)
@@ -167,24 +201,13 @@ function renderTabs(tasks) {
     tab.addEventListener('keydown', event => {
       if (event.target !== tab || event.isComposing) return
       if (event.key === 'Delete') { event.preventDefault(); closeTaskTab(task.id); return }
-      // 只在标签容器直接子级的工作标签之间轮转，不把子导航里的分段按钮算进来
-      const tabs = [...box.querySelectorAll(':scope > [role=tab]')]
-      let index = tabs.indexOf(tab)
-      if (event.key === 'ArrowRight') index = (index + 1) % tabs.length
-      else if (event.key === 'ArrowLeft') index = (index - 1 + tabs.length) % tabs.length
-      else if (event.key === 'Home') index = 0
-      else if (event.key === 'End') index = tabs.length - 1
-      else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); tab.click(); return }
-      else return
-      event.preventDefault(); tabs[index].focus(); tabs[index].click()
-      root.querySelector(`[data-task="${CSS.escape(store.activeTask)}"]`)?.focus()
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); tab.click() }
     })
     if (existing) existing.replaceWith(tab)
     else box.insertBefore(tab, box.children[count] || null)
     count += 1
   }
   for (const tab of previous.values()) tab.remove()
-  if (!count) box.append(el('span', { class: 'tabs-placeholder' }, '工作区'))
   // 等这一轮布局结束再判断是否溢出（标签刚插进去时 clientWidth 还是 0）。
   // 用 setTimeout 而不是 requestAnimationFrame：页面没焦点时 rAF 几乎不触发。
   setTimeout(() => {
@@ -300,6 +323,10 @@ async function mountTask(task, connection) {
   const key = `${appMode}:${JSON.stringify(connection)}`
   const existing = panels.get(task.id)
   const mayConnect = passiveConnectionTask !== task.id && activatedConnections[appMode].has(connection.id)
+  if (existing?.key === key && existing.suspended) {
+    if (mayConnect) existing.node.querySelector('[data-resume-task]')?.click()
+    return
+  }
   if (existing?.key === key && (!existing.placeholder || !mayConnect)) return
   if (existing) disposePanel(task.id)
   const node = pageNode({ id: `panel-${appMode}-${task.id}`, role: 'tabpanel', 'data-page-panel': task.pageId, 'aria-label': `${connection.name} · ${task.pageId}` })
@@ -321,7 +348,7 @@ async function mountTask(task, connection) {
     }))
     return
   }
-  node.innerHTML = '<div class="empty-cap" role="status">正在连接并读取工作区…</div>'
+  node.innerHTML = '<div class="pk-loading-state" role="status">正在连接并读取工作区…</div>'
   const mode = appMode
   const sessionKey = sessionKeyFor(connection.id)
   try {
@@ -333,12 +360,13 @@ async function mountTask(task, connection) {
     const instance = Object.create(mod.default || mod)
     record.instance = instance
     node.replaceChildren()
-    const scopedApi = bindTaskApi(api, sessionKey, { isAlive: () => record.alive, mode, readOnly: connection.readOnly, kind: connection.kind })
+    const scopedApi = bindTaskApi(api, sessionKey, { isAlive: () => record.alive && !record.suspended, mode, readOnly: connection.readOnly, kind: connection.kind })
     await instance.render(node, {
       api: scopedApi, store, conn: { ...connection }, sessionKey, ...capabilities, mode,
-      isActive: () => record.alive && store.activeTask === task.id && appMode === mode,
-      isVisible: () => record.alive && !node.hidden && appMode === mode,
+      isActive: () => record.alive && !record.suspended && store.activeTask === task.id && appMode === mode,
+      isVisible: () => record.alive && !record.suspended && !node.hidden && appMode === mode && home?.isForeground(),
       switchPage: pageId => activateWithPage(connection.id, pageId),
+      readOverview: async () => record.alive && !node.hidden ? home.read(sessionKey, mode) : null,
       reportLatency: latency => { if (record.alive) setLatency(sessionKey, latency) }
     })
   } catch (error) {
@@ -382,61 +410,78 @@ function arrangePanels(tasks, active) {
       const selected = id === active?.id && (collection === panels || collection === sharedPanels)
       panel.node.hidden = !selected && shown.get(id) !== panel.node
       panel.node.classList.toggle('mw-active-pane', selected)
+      if (!panel.node.hidden) panel.instance?.resume?.()
     }
   }
   if (reveal && shown.size > 1) current.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   return shown
 }
 
-function connectionHome(tree) {
-  const issue = driverCatalogIssue()
-  const drivers = kindList()
-  const connections = store.connections.filter(item => descriptorOf(item.kind))
-  const report = error => api.toast(error.message, 'error')
-  const create = kind => import('./connections.js').then(module => module.openConnectionDrawer(null, kind)).catch(report)
-  const market = el('button', {
-    type: 'button', class: drivers.length || issue ? 'btn' : 'btn primary',
-    onclick: () => void showDriverMarket().catch(report)
-  }, '驱动市场')
-  const home = el('section', { id: 'workspace-empty', class: 'mw-connection-home' })
-  const legacy = store.connections.some(item => item.kind === 'redis')
-    ? el('button', { type: 'button', class: 'btn', onclick: () => openSettings('legacy') }, '迁移旧 Redis 连接')
-    : null
-
-  // 首次使用和驱动读取失败时，把说明和可用操作放在同一处。已有连接仍按原协议提示。
-  if (issue || !drivers.length) {
-    const missing = [...new Set(store.connections.filter(item => item.kind !== 'redis').map(item => item.kind))]
-    const title = issue?.title ?? (missing.length ? '已有连接需要启用驱动' : '连接消息服务')
-    const hint = issue?.hint ?? (missing.length ? missing.join(' · ') : '在驱动市场选择消息协议，或导入本地 ZIP 驱动包。')
-    const actions = issue ? [
-      el('button', { type: 'button', class: 'btn primary', onclick: event => {
-        event.currentTarget.disabled = true
-        void refreshDrivers().catch(report)
-      } }, '重试读取'),
-      market
-    ] : [market, el('button', { type: 'button', class: 'btn', onclick: () => openSettings('drivers') }, '管理已安装驱动'), legacy]
-    home.append(el('div', { class: 'mw-start-guide' }, [
-      el('h1', {}, title),
-      el('p', {}, hint),
-      el('div', { class: 'mw-start-actions' }, actions)
-    ]))
-    return home
-  }
-  const heading = el('div', { class: 'mw-start-heading' }, [
-    connections.length ? null : el('h1', {}, '连接消息服务'),
-    market,
-    el('button', { type: 'button', class: 'btn primary', onclick: () => create() }, '新建连接'),
-  ])
-  home.append(connections.length ? el('div', { class: 'mw-start-connections' }, [heading, tree]) : heading)
-  const choices = drivers.map(driver => el('button', { type: 'button', onclick: () => create(driver.kind) }, [
-    el('strong', {}, driver.label || driver.kind),
-    el('small', {}, driver.defaultPort ? '端口 ' + driver.defaultPort : '新建连接'),
-    el('span', { 'aria-hidden': 'true' }, '＋'),
-  ]))
-  home.append(el('h2', {}, '按协议新建连接'), el('div', { class: 'mw-start-options' }, choices))
-  if (legacy) home.append(legacy)
-  return home
+// 已开的工作页优先，其次恢复记住的有效页面。
+function homePage(connection) {
+  const opened = store.tasks.filter(task => task.connectionId === connection.id && taskAvailable(task))
+  const saved = store.ui.lastPage[connection.id]
+  if (opened.length) return opened.find(task => task.pageId === saved)?.pageId || opened.at(-1).pageId
+  return visiblePages(connection.kind).some(page => page.id === saved) ? saved : 'overview'
 }
+
+function connectFromHome(connection) {
+  const mode = appMode
+  activatedConnections[mode].add(connection.id)
+  const id = store.openTask(connection.id, homePage(connection), { activate: false })
+  if (panels.get(id)?.failed) disposePanel(id)
+  renderTabs(store.tasks.filter(taskAvailable))
+  // 成功和失败由会话协调器通知首页。用户等待期间可能已切换到其他服务。
+  void ensureSession(connection.id).catch(() => {})
+}
+
+// 非主动断线时发布和查询界面只暂时隐藏，主题、正文、消息头和筛选条件始终留在原控件中。
+function expireSession(id, key, mode) {
+  activatedConnections[mode].delete(id)
+  void sessions.invalidate(key)
+  const collection = surfacePanels[mode]
+  for (const [taskId, record] of collection) {
+    if (record.connectionId !== id) continue
+    if (!record.instance || ['monitor', 'overview'].includes(record.node.dataset.pagePanel)) {
+      disposePanel(taskId, collection)
+      continue
+    }
+    record.instance.onDisconnect?.()
+    record.suspended = el('div', { hidden: true, inert: true })
+    record.suspended.append(...record.node.childNodes)
+    const retry = el('button', { class: 'btn primary', 'data-resume-task': taskId }, '重新连接')
+    retry.addEventListener('click', async () => {
+      if (!record.alive || mode !== appMode || retry.disabled) return
+      retry.disabled = true
+      passiveConnectionTask = null
+      activatedConnections[mode].add(id)
+      try { await ensureSession(id) }
+      catch (error) {
+        if (!record.alive) return
+        activatedConnections[mode].delete(id)
+        retry.disabled = false
+        void api.toast(failure(error), 'error')
+      }
+    })
+    record.node.append(record.suspended, emptyState('会话已断开', { action: retry }))
+  }
+}
+
+let home
+export async function initializeHome() {
+  home = createHome({
+    sessionKeyFor, currentMode, connect: connectFromHome,
+    resumeVisible: () => {
+      for (const panel of panels.values()) if (!panel.node.hidden) panel.instance?.resume?.()
+    },
+    open: connection => activateWithPage(connection.id, homePage(connection)),
+    expire: expireSession,
+    create: () => import('./connections.js').then(module => module.openConnectionDrawer()),
+    market: showDriverMarket, importLocal: importDriverPackage, settings: openSettings, refresh: refreshDrivers
+  })
+  await home.load()
+}
+export const flushHome = () => home?.pause()
 
 export function renderAll() {
   closeContextMenu(false)
@@ -449,18 +494,11 @@ export function renderAll() {
   renderTabs(availableTasks)
   const connection = store.getConnection(task?.connectionId)
   renderContext(connection, task, subnavDeps)
-  // 没有工作标签时，标签条只有空壳：收起它，把整块画布留给空态。
-  document.querySelector('.content')?.classList.toggle('is-idle', !availableTasks.length)
-  // 首页复用同一棵连接树，进入任务时交还可调宽的侧栏。搜索、菜单和选中状态均随节点保留。
-  const tree = document.getElementById('tree')
-  if (tree.closest('#workspace-empty')) document.getElementById('mw-nav-panel').prepend(tree)
-  document.getElementById('workspace-empty')?.remove()
+  home?.render(!task, connection)
   if (task?.pageId === 'settings') {
     void mountSettings(task)
   } else if (task && connection) {
     void mountTask(task, connection)
-  } else {
-    document.getElementById('page-host').append(connectionHome(tree))
   }
   const shown = arrangePanels(availableTasks, task)
   notifyNavigation()

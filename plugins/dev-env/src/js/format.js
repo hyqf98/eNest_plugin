@@ -14,8 +14,34 @@ export function formatCount(n) {
   return Number.isFinite(value) ? value.toLocaleString() : '—'
 }
 
+/** 版本命令可能附带日期、目标平台或虚拟机说明。概览只显示版本，原文留在悬停提示。 */
+export function compactVersion({ family, version }) {
+  if (!version) return ''
+  if (family === 'go') return version.match(/\bgo(\d[\w.]+)/)?.[1] ?? version
+  if (family === 'java') {
+    const release = version.match(/(?:version\s+"|openjdk\s+"?|build\s+)(\d[\d._-]*\w*)/i)
+    return release?.[1] ?? version
+  }
+  if (family === 'rust') return version.replace(/^(cargo|rustup)\s+/i, '').split(/\s|-(?=aarch64|x86_64|i686|arm)/)[0]
+  return version.replace(/^(Python|uv)\s+/i, '').split(/\s+\(/)[0]
+}
+
 export function totalBytes(items = []) {
-  return items.reduce((sum, item) => sum + (Number(item?.bytes) || 0), 0)
+  // 每个目录的大小已包含子目录。以完整路径段比较，避免把 Cellar 再加到 Homebrew 安装目录上。
+  const directories = new Map()
+  for (const item of items) {
+    if (!item.path || !(item.bytes > 0)) continue
+    const windows = /^(?:[a-z]:|\\)/i.test(item.path)
+    const path = windows ? item.path.replaceAll('\\', '/').toLowerCase() : item.path
+    const key = path.replace(/\/+$/, '') + '/'
+    directories.set(key, Math.max(directories.get(key) ?? 0, item.bytes))
+  }
+  let total = 0
+  const paths = [...directories.keys()]
+  for (const path of paths) {
+    if (!paths.some(parent => parent !== path && path.startsWith(parent))) total += directories.get(path)
+  }
+  return total
 }
 
 export function platformLabel(platform) {

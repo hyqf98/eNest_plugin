@@ -39,39 +39,6 @@ html, body {
 .cp-foot > #foot-status { justify-self: start; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cp-foot > .cp-pager { justify-self: center; }
 
-/* ---------- 工具栏 ---------- */
-.cp-toolbar {
-  flex: none; display: flex; flex-direction: column; gap: 8px;
-  margin-bottom: 10px;
-}
-/* 搜索框独占一行并限制最大宽度：原来与 7 个排序按钮同行，被压到只剩六成宽。
-   720px 上限在宽窗口下够长，又不会横跨整个可视区。 */
-.cp-search { display: flex; gap: 6px; width: 100%; max-width: 720px; min-width: 0; }
-.cp-search input {
-  flex: 1; min-width: 0; border: 1px solid var(--border); color: var(--text);
-  border-radius: 8px; padding: 6px 10px; font-size: 13px; outline: none;
-}
-.cp-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
-/* 排序 + 筛选在搜索框下方一行：排序靠左，「筛选」推到右端。 */
-.cp-filters-row {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-}
-.cp-sorts { display: flex; flex-wrap: wrap; min-width: 0; max-width: 100%; gap: 2px; background: var(--surface-2); border-radius: 8px; padding: 2px; }
-.cp-filters-row .cp-btn { flex: none; }
-.cp-filters-row #g-filters { margin-inline-start: auto; }
-.cp-sort {
-  border: 0; background: transparent; color: var(--text-2);
-  padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 13px;
-}
-.cp-sort:hover { color: var(--text); }
-.cp-sort.is-active { color: var(--accent); font-weight: 600; }
-
-.cp-meta {
-  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums;
-}
-.cp-meta:empty { display: none; }
-
 /* ---------- 通用按钮 / 标签 ---------- */
 /* 参数对齐共享 pk-btn：28px 高 / 24px sm，6px 圆角 */
 .cp-btn {
@@ -108,7 +75,7 @@ html, body {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 196px), 1fr));
   gap: 12px;
 }
-.cp-grid:has(> .pk-empty-state) { display: flex; flex: 1 0 auto; }
+.cp-grid:has(> .pk-empty-state, > .pk-loading-state) { display: flex; flex: 1 0 auto; }
 .cp-card {
   display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius-lg);
   padding: 10px; min-width: 0;
@@ -326,8 +293,6 @@ html, body {
   .cp-stage-frame { width: 100%; max-width: 288px; }
   .cp-detail { padding: 0; }
 }
-/* quick 模式的紧凑布局由 css/glass/pages.css 接管。 */
-:root[data-mode="quick"] .cp-filters-row { flex-wrap: nowrap; }
 
 /* 动画档位：低档关闭装饰性动画（sprite 帧动画保留——它是内容本身） */
 :root[data-anim="low"] .cp-card { transition: none; }

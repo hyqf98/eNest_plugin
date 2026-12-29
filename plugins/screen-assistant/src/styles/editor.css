@@ -72,5 +72,4 @@
   border: 1px dashed var(--sa-accent); background: rgba(10, 12, 16, .55);
   color: #fff; font-size: 14px; outline: none; line-height: 1.3;
 }
-.sa-ed-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--sa-text-3); font-size: 12px; }
-.sa-ed-empty { flex: 1; display: grid; place-items: center; color: var(--sa-text-3); font-size: 12px; }
+.sa-ed-stage:has(> .pk-empty-state) { background: transparent; }

@@ -31,7 +31,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
       <SettingsGroup title="复制与浏览">
         <div className="pk-set-row">
           <div className="pk-set-text">
-            <span className="pk-set-label">复制格式</span>
+            <span className="pk-set-label">剪贴板格式</span>
           </div>
           <div className="pk-set-control">
             <Select
@@ -69,7 +69,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
                 value={[Number(settings.cardHeight) || 152]}
                 onValueChange={([value]) => set('cardHeight', value)}
               />
-              <span className="pk-set-value">{Number(settings.cardHeight) || 152}</span>
+              <span className="pk-set-value">{Number(settings.cardHeight) || 152} 像素</span>
             </div>
           </div>
         </div>

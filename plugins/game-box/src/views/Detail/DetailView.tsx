@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowSquareOut, Clock, Heart } from '@phosphor-icons/react'
 import type { DetailData, ResourcePackage } from '../../shared/contracts'
 import { useApp } from '../../js/state'
-import { Cover, Empty, ErrorBar, SkeletonGrid, Spinner, StatusBadge } from '../../components/base'
+import { Cover, Empty, ErrorBar, Spinner, StatusBadge } from '../../components/base'
 import { SanitizedHtml } from '../../components/ext'
 import { Glyph } from '../../components/Glyph'
 import * as api from '../../js/api'
@@ -93,7 +93,7 @@ export function DetailView({ itemId }: { itemId: string }) {
         <button type="button" className="gh-detail-back" onClick={app.closeDetail} aria-label="返回" title="返回">
           <Glyph icon={ArrowLeft} size={16} />
         </button>
-        <h2 className="gh-detail-head-title">{detail?.item.title || (loading ? '加载中…' : '详情')}</h2>
+        <h2 className="gh-detail-head-title">{detail?.item.title || '详情'}</h2>
         {detail ? (
           <span className="gh-detail-head-meta">
             {[detail.item.category, detail.datetime].filter(Boolean).join(' · ')}
@@ -102,10 +102,7 @@ export function DetailView({ itemId }: { itemId: string }) {
       </header>
 
       {loading && !detail ? (
-        <div className="gh-detail-loading">
-          <Spinner label="正在加载详情…" />
-          <SkeletonGrid count={4} />
-        </div>
+        <Spinner label="正在加载详情…" />
       ) : error && !detail ? (
         <ErrorBar message={error} onRetry={() => load()} />
       ) : detail ? (
@@ -211,7 +208,7 @@ export function DetailView({ itemId }: { itemId: string }) {
                 // 有资源就逐行列出：打包中 / 文件夹 / 可下载都由列表表达，每个可下载的行尾带下载按钮
                 <PackageList detail={detail} onDownload={openDialog} downloadBusy="" />
               ) : (
-                <Empty title="暂无可下载的资源" className="gh-pkg-empty-state" />
+                <Empty title="暂无可下载的资源" className="gh-pkg-empty-state is-compact" />
               )}
             </section>
           </aside>

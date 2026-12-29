@@ -33,12 +33,12 @@ export function connectionFormTemplate(kinds, fields, c, editing) {
     </details>`
 }
 
-export function connectionActionsTemplate() {
+export function connectionActionsTemplate(fromHome = false) {
   return `<div class="connection-status" role="status" data-el="testTip" hidden></div>
     <div class="mw-dialog-actions">
       <button type="button" class="btn" data-act="test">测试连接</button>
       <button type="button" class="btn" data-act="cancel">取消</button>
-      <button type="button" class="btn primary" data-act="save">保存并连接</button>
+      <button type="button" class="btn primary" data-act="save">${fromHome ? '保存' : '保存并连接'}</button>
     </div>`
 }
 

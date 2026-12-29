@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import {
   ArrowClockwise, DownloadSimple, FolderOpen, Pause, Play, SignIn, SignOut,
-  SpinnerGap, Stop, Trash, Warning,
+  Warning,
 } from '@phosphor-icons/react'
 import type { Task } from '../../shared/contracts'
 import { Cover, Progress, StatusBadge } from '../../components/base'
@@ -15,7 +15,7 @@ import { Glyph } from '../../components/Glyph'
 import { useApp } from '../../js/state'
 import * as api from '../../js/api'
 import { formatBytes, formatEta, formatSpeed } from '../../js/format'
-import { taskLabel, taskPercent, taskProgressTone, taskTone } from '../../js/taskLabels'
+import { taskLabel, taskPercent, taskTone } from '../../js/taskLabels'
 
 export interface RemoveRequest {
   task: Task
@@ -56,13 +56,12 @@ export function TaskCard({ task, onRemove, onRelogin }: {
     }
     throw new Error('任务没有停下来，请稍后再试')
   }, '重试失败')
-  // 删除：完成态的「删除记录」与其余状态的「删除」都连本地文件一起删
+  // 单条移除同时删除下载文件。
   const remove = () => onRemove({ task, deleteFiles: true })
   const launch = () => run('launch', () => api.library.launch(task.itemId), '启动失败')
   const uninstall = () => run('uninstall', async () => { await api.library.uninstall(task.itemId) }, '卸载失败')
   const reveal = () => run('reveal', () => api.library.reveal(task.itemId, 'install'), '打开目录失败')
 
-  const removing = busy.startsWith('remove')
 
   return (
     <article className="gh-dl-card" data-state={task.state} aria-label={`下载任务：${task.title}`}>
@@ -71,10 +70,7 @@ export function TaskCard({ task, onRemove, onRelogin }: {
           <Glyph icon={Warning} size={14} />
           <span>{task.state === 'installing' ? '解压长时间无响应，可能已卡死' : '长时间无响应，可能已断开'}</span>
           <span className="gh-dl-stalled-actions">
-            {task.state === 'installing'
-              ? <Button size="sm" onClick={pause} disabled={busy !== ''}>重试</Button>
-              : <Button size="sm" onClick={restart} disabled={busy !== ''}>{busy === 'restart' ? '正在重试…' : '重试'}</Button>}
-            <Button size="sm" variant="ghost" onClick={pause} disabled={busy !== ''}><span>暂停</span></Button>
+            {task.state === 'downloading' && <Button size="sm" onClick={restart} disabled={busy !== ''}>{busy === 'restart' ? '正在重试…' : '重试'}</Button>}
           </span>
         </div>
       ) : null}
@@ -92,9 +88,9 @@ export function TaskCard({ task, onRemove, onRelogin }: {
 
           {task.state !== 'complete' && task.state !== 'cancelled' ? (
             <div className="gh-dl-progress-row">
-              <Progress value={percentValue} tone={taskProgressTone(task.state)} />
-              {/* 总量未知（直链包站点不给大小，探测前为 0）时不显示误导性的 0.0% */}
-              <span className="gh-dl-percent">{task.totalBytes > 0 ? `${percentValue.toFixed(1)}%` : task.completedBytes > 0 ? formatBytes(task.completedBytes, '') : '—'}</span>
+              <Progress task={task} />
+              {/* 下载字节数只反映传输进度，解压阶段没有总量。 */}
+              {task.state !== 'installing' && <span className="gh-dl-percent">{task.totalBytes > 0 ? `${percentValue.toFixed(1)}%` : task.completedBytes > 0 ? formatBytes(task.completedBytes, '') : '—'}</span>}
             </div>
           ) : null}
         </div>
@@ -137,48 +133,48 @@ export function TaskCard({ task, onRemove, onRelogin }: {
         return (
           <>
             <Button size="sm" disabled aria-label={task.state === 'queued' ? '正在排队' : '正在解析下载地址'}>
-              <Glyph icon={SpinnerGap} size={13} /><span>{task.state === 'queued' ? '排队中' : '启动中'}</span>
+              <span>{task.state === 'queued' ? '排队中' : '启动中'}</span>
             </Button>
             {/* 排队 / 解析中也能暂停：任务和已选的目录都保留，想下的时候再继续 */}
             <Button size="sm" onClick={pause} disabled={disabledAll}><Glyph icon={Pause} size={13} /><span>暂停</span></Button>
-            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}><Glyph icon={Trash} size={13} /><span>删除</span></Button>
+            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
           </>
         )
       case 'downloading':
         return (
           <>
             <Button size="sm" onClick={pause} disabled={disabledAll}><Glyph icon={Pause} size={13} /><span>暂停</span></Button>
-            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}><Glyph icon={Trash} size={13} /><span>删除</span></Button>
+            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
           </>
         )
       case 'paused':
         return (
           <>
             <Button size="sm" onClick={resume} disabled={disabledAll}><Glyph icon={Play} size={13} /><span>继续</span></Button>
-            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}><Glyph icon={Trash} size={13} /><span>删除</span></Button>
+            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
           </>
         )
       case 'failed':
         return (
           <>
             <Button size="sm" onClick={resume} disabled={disabledAll}><Glyph icon={ArrowClockwise} size={13} /><span>重试</span></Button>
-            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}><Glyph icon={Trash} size={13} /><span>删除</span></Button>
+            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
           </>
         )
       case 'login_expired':
         return (
           <>
             <Button size="sm" onClick={onRelogin}><Glyph icon={SignIn} size={13} /><span>重新登录</span></Button>
-            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}><Glyph icon={Trash} size={13} /><span>删除</span></Button>
+            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
           </>
         )
       case 'installing':
         return (
           <>
-            <Button size="sm" disabled aria-label="正在解压"><Glyph icon={SpinnerGap} size={13} /><span>解压中</span></Button>
+            <Button size="sm" disabled aria-label="正在解压"><span>解压中</span></Button>
             {/* 暂停会中止解压，安装包保留；继续时只重新解压，不会重新下载 */}
             <Button size="sm" onClick={pause} disabled={disabledAll}><Glyph icon={Pause} size={13} /><span>暂停</span></Button>
-            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}><Glyph icon={Trash} size={13} /><span>删除</span></Button>
+            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
           </>
         )
       case 'install_failed':
@@ -187,7 +183,7 @@ export function TaskCard({ task, onRemove, onRelogin }: {
             {app.canInstall
               ? <Button size="sm" onClick={retry} disabled={disabledAll}><Glyph icon={ArrowClockwise} size={13} /><span>重试</span></Button>
               : <Button size="sm" onClick={reveal} disabled={disabledAll}><Glyph icon={FolderOpen} size={13} /><span>打开目录</span></Button>}
-            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}><Glyph icon={Trash} size={13} /><span>删除</span></Button>
+            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
           </>
         )
       case 'complete':
@@ -196,7 +192,7 @@ export function TaskCard({ task, onRemove, onRelogin }: {
           return (
             <>
               <Button size="sm" variant="ghost" onClick={reveal} disabled={disabledAll} aria-label="打开目录"><Glyph icon={FolderOpen} size={13} /><span>打开目录</span></Button>
-              <Button size="sm" variant="ghost" onClick={remove} disabled={disabledAll || removing} aria-label="删除记录"><Glyph icon={Stop} size={13} /><span>删除记录</span></Button>
+              <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
             </>
           )
         }
@@ -206,14 +202,14 @@ export function TaskCard({ task, onRemove, onRelogin }: {
               <Glyph icon={task.kind === 'software' || task.kind === 'trainer' ? DownloadSimple : Play} size={13} />
               <span>{task.kind === 'software' || task.kind === 'trainer' ? '打开' : '启动'}</span>
             </Button>
-            <Button size="sm" onClick={uninstall} disabled={disabledAll}><Glyph icon={SignOut} size={13} /><span>卸载</span></Button>
+            <Button size="sm" onClick={uninstall} disabled={disabledAll}><Glyph icon={SignOut} size={13} /><span>卸载并清理</span></Button>
             <Button size="sm" variant="ghost" onClick={reveal} disabled={disabledAll} aria-label="打开目录"><Glyph icon={FolderOpen} size={13} /></Button>
-            <Button size="sm" variant="ghost" onClick={remove} disabled={disabledAll || removing} aria-label="删除记录"><Glyph icon={Stop} size={13} /></Button>
+            <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
           </>
         )
       case 'cancelled':
         return (
-          <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}><Glyph icon={Trash} size={13} /><span>删除</span></Button>
+          <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}>删除任务及下载文件</Button>
         )
       default:
         return <span />

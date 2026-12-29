@@ -3,12 +3,14 @@ import { host } from './env.js'
 import { dataUrlToBlob, mimeForExtension, readFileBytes } from './files.js'
 
 const entries = new Map()
+const loading = new Map()
 const MAX_TOTAL = 192 * 1024 * 1024
 const MAX_ENTRIES = 12
 let total = 0
 
 function evict() {
-  while (entries.size > MAX_ENTRIES || total > MAX_TOTAL) {
+  // 允许单个不超过读取上限的大视频播放，不能刚创建地址就因超过缓存预算而撤销。
+  while (entries.size > 1 && (entries.size > MAX_ENTRIES || total > MAX_TOTAL)) {
     const first = entries.keys().next().value
     const entry = entries.get(first)
     entries.delete(first)
@@ -37,15 +39,24 @@ export async function objectUrlFor(item) {
     entries.set(item.id, existing)
     return existing
   }
-  const { blob, bytes } = await bytesFor(item)
-  const entry = { url: URL.createObjectURL(blob), blob, bytes }
-  entries.set(item.id, entry)
-  total += entry.bytes
-  evict()
-  return entry
+  if (loading.has(item.id)) return loading.get(item.id)
+  // 缩略图和预览可同时请求原图。删除条目或销毁窗口后，旧读取不能重新占用缓存。
+  const pending = bytesFor(item).then(({ blob, bytes }) => {
+    if (loading.get(item.id) !== pending) throw new DOMException('媒体已释放', 'AbortError')
+    const entry = { url: URL.createObjectURL(blob), blob, bytes }
+    entries.set(item.id, entry)
+    total += bytes
+    evict()
+    return entry
+  }).finally(() => {
+    if (loading.get(item.id) === pending) loading.delete(item.id)
+  })
+  loading.set(item.id, pending)
+  return pending
 }
 
 export function releaseObjectUrl(itemId) {
+  loading.delete(itemId)
   const entry = entries.get(itemId)
   if (!entry) return
   entries.delete(itemId)
@@ -54,6 +65,7 @@ export function releaseObjectUrl(itemId) {
 }
 
 export function releaseAll() {
+  loading.clear()
   for (const entry of entries.values()) URL.revokeObjectURL(entry.url)
   entries.clear()
   total = 0

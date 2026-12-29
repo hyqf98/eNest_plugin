@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 /**
  * settings.js — 设置页：页面骨架与分区、驱动设置列表、分区高亮/跳转/滚动同步、SQL 补全设置挂载、AI 供应商设置。
  * 所有函数接收 DatabaseWorkbench 实例 wb（原类方法体原样搬出，this → wb）。
@@ -30,17 +31,36 @@ export function renderSettings(wb) {
   wb.bindShortcutSettings()
   void wb.bindAiSettings().catch(error => wb.ctx.message(error.message, 'error'))
   void wb.bindCompletionSettings().catch(error => wb.ctx.message(error.message, 'error'))
-  wb.pageRoot.querySelector('[data-reset-layout]').onclick = () => {
-    const defaults = { leftWidth: 236, rightWidth: 280, bottomHeight: 300, bottomRatio: null, bottomHidden: false, rightOpen: false, sidebarCollapsed: false, statusBarVisible: true }
-    for (const [key, value] of Object.entries(defaults)) setUiPref(key, value)
-    wb.pageRoot.querySelector('[data-pref="statusBarVisible"]').checked = true
+  const defaults = { leftWidth: 236, rightWidth: 280, bottomHeight: 300, bottomRatio: null, bottomHidden: false, rightOpen: false, sidebarCollapsed: false, statusBarVisible: true }
+  const undo = wb.pageRoot.querySelector('[data-undo-layout]')
+  const applyLayout = layout => {
+    for (const [key, value] of Object.entries(layout)) setUiPref(key, value)
+    wb.pageRoot.querySelector('[data-pref="statusBarVisible"]').checked = state.ui.statusBarVisible !== false
     wb.ctx.resetLayout()
     rt.ui.renderToolbar()
+  }
+  wb.pageRoot.querySelector('[data-reset-layout]').onclick = () => {
+    const previous = Object.fromEntries(Object.keys(defaults).map(key => [key, state.ui[key] ?? defaults[key]]))
+    applyLayout(defaults)
+    undo.disabled = false
+    undo.onclick = () => { applyLayout(previous); undo.disabled = true }
     wb.ctx.message('默认布局已恢复', 'success')
   }
-  wb.pageRoot.querySelector('[data-clear-history]').onclick = async () => {
-    if (!await rt.ui.requestDialog({ title: '清空查询历史', message: `将永久删除本插件保存的 ${state.queryHistory.length} 条查询历史，数据库和其他插件不受影响。`, confirm: '清空历史' })) return
-    try { await storageSet(StorageKeys.queryHistory, []); state.queryHistory = []; wb.ctx.message('查询历史已清空', 'success') } catch (error) { wb.ctx.message(error.message, 'error') }
+  const clear = wb.pageRoot.querySelector('[data-clear-history]')
+  const updateCount = () => {
+    clear.disabled = !state.queryHistory.length
+    wb.pageRoot.querySelector('[data-history-count]').textContent = '查询历史 · ' + state.queryHistory.length + ' 条'
+  }
+  updateCount()
+  clear.onclick = async () => {
+    const count = state.queryHistory.length
+    if (!await rt.ui.requestDialog({ title: '清空查询历史', message: '将永久删除本插件保存的 ' + count + ' 条查询历史。', confirm: '清空历史' })) {
+      clear.focus({ preventScroll: true })
+      return
+    }
+    if (count !== state.queryHistory.length) { updateCount(); wb.ctx.message('查询历史已变化，请重新核对', 'warn'); return }
+    try { await storageSet(StorageKeys.queryHistory, []); state.queryHistory = []; updateCount(); wb.ctx.message('查询历史已清空', 'success') }
+    catch (error) { wb.ctx.message(error.message, 'error') }
   }
   wb.pageRoot.querySelector('[data-driver-market]').onclick = () => wb.ctx.openDriverMarket?.()
   wb.renderDriverSettings()
@@ -58,12 +78,13 @@ export function renderDriverSettings(wb) {
   retry.type = 'button'
   retry.className = 'btn'
   retry.dataset.retryDriverDirectory = ''
-  retry.textContent = wb.retryingDriverDirectory ? '正在重试…' : '重试'
+  if (wb.retryingDriverDirectory) showLoading(retry, '正在重试…')
+  else retry.textContent = '重试'
   retry.setAttribute('aria-disabled', String(!!wb.retryingDriverDirectory))
   retry.onclick = async () => {
     if (wb.retryingDriverDirectory) return
     wb.retryingDriverDirectory = true
-    retry.textContent = '正在重试…'
+    showLoading(retry, '正在重试…')
     retry.setAttribute('aria-disabled', 'true')
     try { await wb.ctx.refreshDriverDirectory() }
     catch (error) { wb.ctx.message(error.message, 'error') }
@@ -277,7 +298,7 @@ export async function bindAiSettings(wb) {
       body.querySelector('[data-act=cancel]').onclick = modal.close
       body.querySelector('[data-act=fetch-models]').onclick = async (event) => {
         const button = event.target
-        button.disabled = true; hint.textContent = '正在拉取模型…'
+        button.disabled = true; showLoading(hint, '正在拉取模型…')
         try {
           const models = await fetchModels(draft())
           const model = get('model')

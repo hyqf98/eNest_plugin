@@ -2,16 +2,7 @@
 html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
 [hidden] { display: none !important; }
 
-.skq-startup {
-  margin: 0;
-  display: grid;
-  height: 100%;
-  place-items: center;
-  padding: 12px 16px;
-  color: var(--sk-ink-soft);
-  font-family: var(--font-heading);
-}
-
+#quick-root > .pk-loading-state { height: 100%; }
 .sk-quick {
   --skq-columns: 4;
   --skq-selected: color-mix(in srgb, var(--sk-marker) 15%, var(--sk-paper));
@@ -252,7 +243,7 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
   grid-template-columns: repeat(min(var(--skq-columns), var(--skq-count, 8)), minmax(0, 1fr));
   gap: 8px;
 }
-.sk-quick .skq-card, .skq-skeleton {
+.sk-quick .skq-card {
   position: relative;
   display: flex;
   align-items: center;
@@ -268,6 +259,8 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
   scroll-margin-block: 5px;
 }
 .skq-card:enabled:hover { background-color: var(--sk-card-stock); }
+.sk-quick .skq-card[aria-busy='true'] { opacity: 1; }
+.skq-card[aria-busy='true']::after { display: none; }
 .sk-quick .skq-card[aria-selected='true'] {
   background-color: var(--skq-selected);
 }
@@ -295,7 +288,8 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
 .skq-card[data-kind='plugin'] .skq-glyph { --glyph-ink: var(--sk-marker); }
 .skq-card[data-kind='action'] .skq-glyph { --glyph-ink: var(--sk-clay); }
 .skq-glyph:has(img) { background: transparent; }
-.skq-glyph img { width: 32px; height: 32px; object-fit: contain; }
+.skq-glyph img { width: 32px; height: 32px; object-fit: contain; border-radius: inherit; }
+.skq-glyph.enest-launching { overflow: visible; --launch-ring-inset: -5px; }
 .skq-label { display: grid; min-width: 0; gap: 3px; line-height: 1.28; }
 .skq-label strong { font-size: 1rem; font-weight: 600; }
 .skq-subtitle { font-size: .82rem; color: var(--sk-ink-soft); }
@@ -307,8 +301,8 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
 }
 
 /* 窗口根据内容高度自动收缩，不能把结果内层拉伸到当前窗口高度。 */
-.skq-results:has(.skq-empty) { display: flex; flex-direction: column; }
-.skq-result-content:has(> .skq-empty) { flex: none; margin-block: auto; padding-block: 6px; }
+.skq-results:has(.skq-empty, .pk-loading-state) { display: flex; flex-direction: column; }
+.skq-result-content:has(> .skq-empty, > .pk-loading-state) { flex: none; margin-block: auto; padding-block: 6px; }
 .skq-empty {
   display: grid;
   place-items: center;
@@ -319,13 +313,6 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
 .skq-empty strong { font-family: var(--font-heading); font-size: 1.08rem; font-weight: 600; }
 .skq-empty span { font-size: .9rem; color: var(--sk-ink-soft); }
 .skq-empty svg { color: var(--sk-marker); }
-.skq-skeleton { opacity: .72; }
-.skq-skeleton i, .skq-skeleton span {
-  background-color: var(--sk-edge-faint);
-  border-radius: var(--appearance-control-radius);
-}
-.skq-skeleton i { width: 32px; height: 32px; }
-.skq-skeleton span { width: 54%; height: 8px; }
 
 .skq-footer {
   min-height: 40px;

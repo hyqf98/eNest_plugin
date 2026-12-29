@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 import { esc, options, scopeLabel } from './formMarkup.js'
 import { resolveConfig, validateConfig } from '@db/sql-intelligence/configuration/index.js'
 import { dialectOptions } from './scopeEditor.js'
@@ -43,7 +44,7 @@ export function mountCompletionPlayground(root, context) {
     root.querySelector('[data-preview-scope]').textContent = `预览作用域：${source.value === 'sample' ? '内置样例' : scopeLabel(scope)} · ${dialect.value}`
     const effective = resolveConfig(config, scope)
     root.querySelector('[data-config-sources]').innerHTML = Object.entries(effective._sources).filter(([key]) => key.startsWith('behavior.') || key.startsWith('diagnostics.')).map(([key, name]) => `<dt>${esc(key)}</dt><dd>${esc(name)}</dd>`).join('')
-    results.textContent = read ? '正在读取元数据…' : '正在生成建议…'
+    showLoading(results, read ? '正在读取元数据…' : '正在生成建议…')
     try {
       const catalog = source.value === 'sample' ? SAMPLE_CATALOG : (read && context.ensureCatalog ? await context.ensureCatalog(scope, {}) : await context.getCatalog?.(scope))
       if (destroyed || request !== generation) return
@@ -54,7 +55,7 @@ export function mountCompletionPlayground(root, context) {
       if (destroyed || request !== generation) return
       lastText = text
       lastItems = Array.isArray(response) ? response : response?.items || response?.suggestions || response?.candidates || []
-      results.innerHTML = lastItems.length ? `<div class="sql-preview-candidates">${lastItems.slice(0, 20).map((item, index) => `<button data-preview-item="${index}"><strong>${esc(typeof item.label === 'object' ? item.label.label : item.label)}</strong><span>${esc(item.detail || item.reason || item.kind || '')}</span></button>`).join('')}</div>` : '<p class="muted">当前没有匹配的建议。可尝试 SELECT c.| FROM customers c。</p>'
+      results.innerHTML = lastItems.length ? `<div class="sql-preview-candidates">${lastItems.slice(0, 20).map((item, index) => `<button data-preview-item="${index}"><strong>${esc(typeof item.label === 'object' ? item.label.label : item.label)}</strong><span>${esc(item.detail || item.reason || item.kind || '')}</span></button>`).join('')}</div>` : '<p class="pk-empty-state is-compact"><span>当前没有匹配的建议。可尝试 SELECT c.| FROM customers c。</span></p>'
       const diagnostics = response?.diagnostics || []
       if (diagnostics.length) results.insertAdjacentHTML('beforeend', `<ul class="sql-preview-diagnostics">${diagnostics.map(item => `<li>${esc(item.message || item.label || '')}</li>`).join('')}</ul>`)
       root.querySelector('[data-edit-preview]').hidden = true

@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 /**
  * documentInspector.js — 单元格值查看器：把 JSON / 结构化字符串解析成可展开的树。
  * 完整窗口使用非阻断侧滑面，Quick 继续使用紧凑模态框；支持按路径复制和发送当前节点到助手。
@@ -199,7 +200,7 @@ export function openValueInspector(value, title = '单元格详情', options = {
       status.textContent = '当前内容没有来源连接'
       return
     }
-    status.textContent = mode === 'send' ? '正在发送…' : '正在加入草稿…'
+    showLoading(status, mode === 'send' ? '正在发送…' : '正在加入草稿…')
     try {
       const result = await openAssistantWithContext({
         kind: 'cell',

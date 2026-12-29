@@ -4,13 +4,13 @@ import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 
-const { Switch } = UI
-const { SettingsFrame, SettingsGroup, SettingsNumber } = createToolSettings(React, UI)
+const { Button, Switch } = UI
+const { SettingsFrame, SettingsGroup, SettingsNumber, SettingsRow } = createToolSettings(React, UI)
 
-export function SettingsDialog({ open, onClose, settings, onChange }) {
+export function SettingsDialog({ open, onClose, settings, onChange, history, onKeepHistory, onClearHistory }) {
   const set = (key, value) => onChange(key, value)
   return (
-    <SettingsFrame open={open} onClose={onClose} title="密码工具箱设置">
+    <SettingsFrame open={open} onClose={onClose} title="密码工具箱设置" closeLabel="关闭">
         <SettingsGroup title="密码生成">
           <SettingsNumber label="默认密码长度" min={6} max={128} value={settings.defaultLength ?? 16} onChange={(value) => set('defaultLength', value)} />
           <div className="pk-set-row">
@@ -66,18 +66,14 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
           </div>
         </SettingsGroup>
         <SettingsGroup title="本地记录">
-          <div className="pk-set-row">
-            <div className="pk-set-text">
-              <span className="pk-set-label">保留生成历史</span>
-            </div>
-            <div className="pk-set-control">
-              <Switch
-                aria-label="保留生成历史（仅本地存储）"
-                checked={settings.keepHistory ?? true}
-                onCheckedChange={(v) => set('keepHistory', v)}
-              />
-            </div>
-          </div>
+          <SettingsRow label="保留生成历史" note={history.issue || (history.ready ? '本机已有 ' + history.count + ' 条生成记录' : '正在读取…')}>
+            <Switch aria-label="保留生成历史" checked={history.enabled === true} disabled={!history.ready || history.saving}
+              onCheckedChange={onKeepHistory} />
+          </SettingsRow>
+          {(history.count > 0 || history.issue) && <SettingsRow label="本地历史">
+            <Button size="sm" disabled={!history.ready || history.saving} onClick={onClearHistory}>清空历史</Button>
+          </SettingsRow>}
+          {history.error && <p className="history-setting-error" role="alert">{history.error}</p>}
         </SettingsGroup>
     </SettingsFrame>
   )

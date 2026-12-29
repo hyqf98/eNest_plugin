@@ -74,7 +74,6 @@
 }
 .gh-view > * { flex: 1 0 auto; min-width: 0; }
 .gh-lib { display: flex; flex-direction: column; gap: var(--gh-gap); }
-.gh-lib > .gh-skeleton-hint { margin: 0; padding: 0; background: transparent; }
 .gh-lib-source-hint {
   display: flex;
   align-items: flex-start;
@@ -165,6 +164,7 @@
 .gh-lib-card:has(.gh-open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 .gh-card-body { display: flex; flex-direction: column; gap: 3px; padding: 9px 2px 0; }
 .gh-card-title {
+  min-height: 2.84em;
   font: 600 1.06em/1.42 var(--font, system-ui);
   letter-spacing: -.012em;
   margin: 0;
@@ -195,7 +195,7 @@
   text-overflow: ellipsis;
 }
 .gh-feature-action { display: none; }
-.gh-card-fav, .gh-lib-installed {
+.gh-lib-installed {
   display: grid;
   place-items: center;
   position: absolute;
@@ -204,20 +204,16 @@
   background: rgb(15 16 25 / 54%);
 }
 #root .gh-card-fav {
+  position: relative;
   z-index: 2;
-  top: 8px;
-  right: 8px;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 50%;
+  margin-top: 7px;
+  padding-inline: 10px;
+  border-radius: var(--gh-ctl-radius);
 }
-.gh-card-fav:hover { background: rgb(15 16 25 / 78%); }
-.gh-card-fav:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 .gh-card-fav[aria-pressed='true'] { background: #ffe0e6; color: #aa1c43; }
 .gh-lib-installed { inset: auto 8px 8px auto; padding: 3px; border-radius: 50%; }
-.gh-lib-card-progress { position: absolute; inset: auto 0 0; height: 4px; background: #0004; }
-.gh-lib-card-progress > i { display: block; height: 100%; background: var(--accent); }
+.gh-lib-card-progress { position: absolute; inset: auto 0 0; padding: 0 6px 4px; background: linear-gradient(transparent, #0009); }
+.gh-lib-installed ~ .gh-lib-card-progress { right: 36px; }
 
 /* 首屏第一项用横幅展示，筛选、分页与小窗直接展示等宽列表。 */
 @media (min-height: 500px) {
@@ -255,12 +251,20 @@
       gap: 8px;
     }
     .gh-grid[data-showcase='true'] > :first-child .gh-card-title {
+      min-height: 0;
       font-size: clamp(25px, 3.6cqw, 40px);
       line-height: 1.18;
       letter-spacing: -.035em;
     }
     .gh-grid[data-showcase='true'] > :first-child .gh-card-meta { order: -1; color: #dcdcef; font-size: 1em; }
-    #root .gh-grid[data-showcase='true'] > :first-child .gh-card-fav { top: 16px; right: 16px; width: 36px; height: 36px; }
+    #root .gh-grid[data-showcase='true'] > :first-child .gh-card-fav {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      margin: 0;
+      color: white;
+      background: rgb(15 16 25 / 80%);
+    }
     .gh-grid[data-showcase='true'] > :first-child .gh-feature-action {
       display: inline-flex;
       align-items: center;
@@ -279,7 +283,7 @@
 @container (max-width: 640px) {
   .gh-heading { font-size: 1.32em; }
   .gh-search { max-width: none; }
-  .gh-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 142px), 1fr)); gap: 12px; }
+  .gh-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 12px; }
   .gh-filters:has(> :nth-child(3)) { flex-basis: 100%; }
   .gh-filters .pk-select-trigger { flex: 1 1 auto; padding-inline: 8px; }
 }

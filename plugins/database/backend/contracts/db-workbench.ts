@@ -41,6 +41,8 @@ export interface DbInspection {
   reason?: string
   columns: Array<{ name: string; unit?: string }>
   rows: unknown[][]
+  /** 驱动确认仍有未返回的行，不能将当前样本作为全量统计。 */
+  truncated?: boolean
   /** No host CPU/memory inference is made from database statistics. */
   note?: string
 }

@@ -225,7 +225,7 @@ export function TaskDialog({ open, onOpenChange, plan, editing, api }) {
         {error && <div role="alert" className="gt-form-error">{error}</div>}
         <div className="gt-form-actions">
           {isEdit && (
-            <button type="button" className="pk-btn pk-btn-danger" onClick={() => { api.deleteTask(plan.id, task.id); onOpenChange(false) }}>
+            <button type="button" className="pk-btn pk-btn-danger" onClick={() => { if (api.confirmDeleteTask(plan.id, task.id)) onOpenChange(false) }}>
               删除
             </button>
           )}

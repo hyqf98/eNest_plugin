@@ -1,3 +1,4 @@
+/** 桌面区域保存已选文件的身份。旧书签和超出宿主名额的目录由后台按需监听。 */
 import { createHash, randomUUID } from 'node:crypto'
 import { watch } from 'node:fs'
 import { lstat, realpath, opendir, link, unlink, mkdtemp, rename, rmdir } from 'node:fs/promises'
@@ -39,15 +40,43 @@ function open(entry){
 }
 export function createFiles(host,assertLive,emit){
   const storageKey='freeDesktop.bookmarks.v1', listings=new Map(), watchers=new Map();let refsPromise,serial=Promise.resolve(),sharded=false
-  function stopWatch(id){const entry=watchers.get(id);if(!entry)return;clearTimeout(entry.timer);entry.watcher.close();watchers.delete(id)}
+  let watchEpoch = 0
+  function stopWatch(id) {
+    const entry = watchers.get(id)
+    if (!entry) return
+    watchers.delete(id)
+    clearTimeout(entry.timer)
+    entry.watcher.close()
+  }
+  function stopWatching() {
+    // 目录扫描可能仍在等待磁盘响应，结束后不能重新注册本次会话的监听。
+    watchEpoch++
+    for (const id of watchers.keys()) stopWatch(id)
+  }
   function observe(ref){
-    if(watchers.has(ref.id)||watchers.size>=48)return
-    try{
-      const entry={watcher:watch(ref.path,{persistent:false,recursive:false},()=>{clearTimeout(entry.timer);entry.timer=setTimeout(()=>emit('files.changed',{id:ref.id}),420)})}
-      watchers.set(ref.id,entry);entry.watcher.once('error',()=>stopWatch(ref.id))
-    }catch(error){
-      // 建立监视失败后这个文件夹不再自动刷新，用户只觉得"内容不更新"。
-      console.warn(`[free-desktop] 无法监视文件夹 ${ref.id}：${error instanceof Error ? error.message : String(error)}`)
+    if (watchers.has(ref.id)) return
+    const unavailable = () => emit('files.watchFailed', { id: ref.id })
+    if (watchers.size >= 48) return unavailable()
+    try {
+      const entry = { watcher: watch(ref.path, { persistent: false, recursive: false }), timer: null }
+      watchers.set(ref.id, entry)
+      const current = () => watchers.get(ref.id) === entry
+      entry.watcher.on('change', () => {
+        if (!current()) return
+        clearTimeout(entry.timer)
+        entry.timer = setTimeout(() => {
+          if (current()) emit('files.changed', { id: ref.id })
+        }, 420)
+      })
+      const failed = () => {
+        if (!current()) return
+        stopWatch(ref.id)
+        unavailable()
+      }
+      entry.watcher.once('error', failed)
+      entry.watcher.once('close', failed)
+    } catch {
+      unavailable()
     }
   }
   const bucket=id=>createHash('sha256').update(id).digest('hex').slice(0,2)
@@ -64,31 +93,135 @@ export function createFiles(host,assertLive,emit){
     if(!Array.isArray(rows)||rows.length>4800||rows.some(ref=>!ref||!safeId(ref.id)||typeof ref.path!=='string'||!isAbsolute(ref.path)||!safeName(ref.name)||!['directory','file'].includes(ref.kind)||typeof ref.identity!=='string'))reject('文件授权记录损坏，未覆盖原数据')
     return new Map(rows.map(ref=>[ref.id,ref]))
   }
-  function references(){return refsPromise??=loadReferences()}
+  function references() {
+    if (!refsPromise) {
+      const pending = loadReferences()
+      refsPromise = pending
+      pending.catch(() => { if (refsPromise === pending) refsPromise = undefined })
+    }
+    return refsPromise
+  }
   async function writeReferences(old,next){
     const buckets=new Map(),changed=new Set()
     for(const [id,ref] of next){const shard=bucket(id);if(!buckets.has(shard))buckets.set(shard,[]);buckets.get(shard).push(ref);if(!sharded||!old.has(id))changed.add(shard)}
     for(const id of old.keys())if(!next.has(id))changed.add(bucket(id))
-    for(const shard of changed){assertLive();await host('storage.set',{key:`${storageKey}.${shard}`,value:buckets.get(shard)||[]})}
-    assertLive();await host('storage.set',{key:storageKey,value:{version:1,format:'buckets',buckets:[...buckets.keys()]}});sharded=true;refsPromise=Promise.resolve(next)
+    if (sharded && !changed.size) return
+    // 每批最多 100 项，分区与索引同时提交。旧版单条记录在所有分区就绪后才替换。
+    const active = new Set([...old.keys()].map(bucket))
+    const shards = [...changed]
+    try {
+      do {
+        const operations = shards.splice(0, 99).map(shard => {
+          const key = `${storageKey}.${shard}`
+          const value = buckets.get(shard)
+          if (value) {
+            active.add(shard)
+            return { op: 'set', key, value }
+          }
+          active.delete(shard)
+          return { op: 'remove', key }
+        })
+        if (sharded || !shards.length) {
+          operations.push({ op: 'set', key: storageKey, value: { version: 1, format: 'buckets', buckets: [...active] } })
+        }
+        assertLive()
+        await host('storage.commit', { operations })
+      } while (shards.length)
+      sharded = true
+      refsPromise = Promise.resolve(next)
+    } catch (error) {
+      refsPromise = undefined
+      throw error
+    }
   }
   const transact=operation=>{const result=serial.then(operation);serial=result.catch(()=>{});return result}
   async function selected(id,access){if(!hostId(id))reject('无效的文件句柄');const path=await host('files.resolve',{handleId:id,access});assertLive();return identify(path)}
   async function list(id,subscribe){
-    const parent=(await references()).get(id);await verify(parent);if(parent.kind!=='directory'||sensitiveBundle(parent.name))reject('请选择普通文件夹');const entries=[],children=new Map();let inspected=0,truncated=false
-    for await(const entry of await opendir(parent.path)){assertLive();if(entries.length>=150||++inspected>450){truncated=true;break}if(entry.name.startsWith('.')||!safeName(entry.name)||entry.isSymbolicLink()||!(entry.isFile()||entry.isDirectory()))continue;try{const child=await identify(join(parent.path,entry.name));if(dirname(child.path)!==parent.path)continue;child.id=keyFor(parent,child);children.set(child.id,child);entries.push(projection(child))}catch{}}
-    await verify(parent);assertLive();if(listings.size>=48&&!listings.has(id))listings.delete(listings.keys().next().value);listings.set(id,children);if(subscribe)observe(parent);entries.sort((first,second)=>Number(second.kind==='directory')-Number(first.kind==='directory')||first.name.localeCompare(second.name));return {entries,truncated}
+    const epoch = watchEpoch
+    const parent = (await references()).get(id)
+    await verify(parent)
+    if (parent.kind !== 'directory' || sensitiveBundle(parent.name)) reject('请选择普通文件夹')
+    const entries = [], children = new Map(), names = []
+    let inspected = 0, truncated = false
+    // 只并发核实一小批条目，既保留原来的显示顺序，也避免为大目录签发整棵树的句柄。
+    async function inspectBatch() {
+      const batch = names.splice(0).map(name => identify(join(parent.path, name)))
+      for (const result of await Promise.allSettled(batch)) {
+        if (result.status === 'rejected' || dirname(result.value.path) !== parent.path) continue
+        const child = result.value
+        child.id = keyFor(parent, child)
+        children.set(child.id, child)
+        entries.push(projection(child))
+      }
+    }
+    for await (const entry of await opendir(parent.path)) {
+      assertLive()
+      if (entries.length >= 150 || ++inspected > 450) { truncated = true; break }
+      if (entry.name.startsWith('.') || !safeName(entry.name) || entry.isSymbolicLink() || !(entry.isFile() || entry.isDirectory())) continue
+      names.push(entry.name)
+      if (names.length >= 6 || entries.length + names.length >= 150) await inspectBatch()
+    }
+    if (names.length) await inspectBatch()
+    await verify(parent)
+    assertLive()
+    if (epoch === watchEpoch) {
+      if (listings.size >= 48 && !listings.has(id)) listings.delete(listings.keys().next().value)
+      listings.set(id, children)
+      if (subscribe) observe(parent)
+      else stopWatch(id)
+    }
+    entries.sort((first,second)=>Number(second.kind==='directory')-Number(first.kind==='directory')||first.name.localeCompare(second.name))
+    return {entries,truncated}
   }
   async function run(method,args){
-    if(method==='files.stopWatching'){for(const id of watchers.keys())stopWatch(id);return true}
+    if(method==='files.stopWatching'){stopWatching();return true}
     if(method==='files.remember')return transact(async()=>{
       const ids=args[0];if(!Array.isArray(ids)||ids.length<1||ids.length>100)reject('每次最多授权 100 项');const old=await references(),next=new Map(old),added=[]
-      for(const id of ids){const picked=await selected(id,'read');let ref=Array.from(next.values()).find(entry=>entry.path===picked.path&&entry.identity===picked.identity);if(!ref){ref={...picked,id:randomUUID()};next.set(ref.id,ref)}added.push(projection(ref))}
+      const key = entry => `${entry.identity}:${entry.path}`
+      const indexed = new Map([...old.values()].map(entry => [key(entry), entry]))
+      for (let index = 0; index < ids.length; index += 6) {
+        const batch = await Promise.all(ids.slice(index, index + 6).map(id => selected(id, 'read')))
+        for (const picked of batch) {
+          const identity = key(picked)
+          let ref = indexed.get(identity)
+          if (!ref) {
+            ref = { ...picked, id: randomUUID() }
+            next.set(ref.id, ref)
+            indexed.set(identity, ref)
+          }
+          added.push(projection(ref))
+        }
+      }
       if(next.size>4800)reject('文件引用已达上限，请移除不需要的收纳区');await writeReferences(old,next);return added
     })
-    if(method==='files.retain')return transact(async()=>{const ids=args[0];if(!Array.isArray(ids)||ids.length>4800||!ids.every(safeId))reject('文件引用无效');const keep=new Set(ids),old=await references(),next=new Map([...old].filter(([id])=>keep.has(id)));if(next.size!==old.size){await writeReferences(old,next);for(const id of listings.keys())if(!keep.has(id))listings.delete(id);for(const id of watchers.keys())if(!keep.has(id))stopWatch(id)}return true})
+    if (method === 'files.retain') return transact(async () => {
+      const [ids, bound] = args
+      if (!Array.isArray(ids) || ids.length > 4800 || !ids.every(safeId)) reject('文件引用无效')
+      const keep = new Set(ids)
+      if (bound !== undefined && (!Array.isArray(bound) || bound.length > 48 || !bound.every(id => keep.has(id)))) reject('目录绑定无效')
+      // 同一个目录可能还在收纳区中，只有文件夹区域需要持续刷新。
+      const folders = bound ? new Set(bound) : keep
+      watchEpoch++
+      for (const id of listings.keys()) if (!folders.has(id)) listings.delete(id)
+      for (const id of watchers.keys()) if (!folders.has(id)) stopWatch(id)
+      const old = await references()
+      const next = new Map([...old].filter(([id]) => keep.has(id)))
+      if (next.size !== old.size) await writeReferences(old, next)
+      return true
+    })
     if(!safeId(args[0]))reject('无效的文件引用')
-    if(method==='files.list')return list(args[0],args[1]===true);const ref=(await references()).get(args[0]);await verify(ref);assertLive()
+    if (method === 'files.list') {
+      const id = args[0], epoch = watchEpoch
+      try { return await list(id, args[1] === true) }
+      catch (error) {
+        if (epoch === watchEpoch) {
+          stopWatch(id)
+          listings.delete(id)
+        }
+        throw error
+      }
+    }
+    const ref=(await references()).get(args[0]);await verify(ref);assertLive()
     if(method==='files.open')return open(ref)
     if(method==='files.openChild'){const child=listings.get(ref.id)?.get(args[1]);if(!child||dirname(child.path)!==ref.path)reject('请先刷新目录');await verify(child);assertLive();return open(child)}
     if(method==='files.move')return transact(async()=>{
@@ -99,5 +232,5 @@ export function createFiles(host,assertLive,emit){
     });reject('未知的文件操作')
   }
   const dispatch=async(method,args)=>{try{return await run(method,args)}catch(error){if(typeof error.code==='string')reject(({ENOENT:'文件已不存在或已移动',EACCES:'系统拒绝访问此文件',EPERM:'系统不允许此文件操作',EEXIST:'目标已有同名文件，未移动或覆盖',EXDEV:'不支持跨磁盘移动，原文件未改变'})[error.code]||'系统文件操作失败，请检查文件并重试');throw error}}
-  dispatch.dispose=()=>{for(const id of watchers.keys())stopWatch(id);listings.clear()};return dispatch
+  dispatch.dispose=()=>{stopWatching();listings.clear()};return dispatch
 }

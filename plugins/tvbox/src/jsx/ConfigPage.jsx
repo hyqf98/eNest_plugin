@@ -8,7 +8,8 @@ import { Switch } from '../ui/index.jsx'
 /** 配置/设置页：数据源直接展开（当前配置的全部站点，可启停）+ 配置地址管理 + 多仓线路 */
 export function ConfigPage({ onConfigChanged }) {
   const [list, setList] = useState([])
-  const [sites, setSites] = useState([])
+  const [siteList, setSites] = useState(null)
+  const sites = siteList ?? []
   const [error, setError] = useState('')
   const [adding, setAdding] = useState(false)
   const [url, setUrl] = useState('')
@@ -87,7 +88,7 @@ export function ConfigPage({ onConfigChanged }) {
         <div className="tb-config-import">
           <input className="pk-input tb-flat-input" aria-label="数据源配置地址" placeholder="配置地址 https://…/tvbox.json" value={url} onChange={e => setUrl(e.target.value)} />
           <input className="pk-input tb-flat-input" aria-label="数据源名称" placeholder="名称（可选）" value={name} onChange={e => setName(e.target.value)} />
-          <button className="pk-btn pk-btn-primary" disabled={busy || !url.trim()} onClick={addConfig}>{busy ? '导入中…' : '导入'}</button>
+          <button className="pk-btn pk-btn-primary" disabled={busy || !url.trim()} onClick={addConfig}>{busy ? <><span className="enest-runner" aria-hidden="true" />导入中…</> : '导入'}</button>
         </div>
       ) : null}
 
@@ -125,6 +126,7 @@ export function ConfigPage({ onConfigChanged }) {
           </div>
         ))}
       </div>
+      {!siteList && !error && <div className="pk-loading-state" role="status">正在读取站点…</div>}
       <div className="tb-config-list">
         {sites.length > 0 ? <h3>站点</h3> : null}
         {sites.map(s => (
@@ -150,14 +152,14 @@ export function ConfigPage({ onConfigChanged }) {
             ) : null}
           </div>
         ))}
-        {!sites.length && !error ? <Empty title="暂无数据源" hint="点击「添加数据源」导入配置地址。" /> : null}
+        {siteList && !sites.length && !error ? <Empty title="暂无数据源" hint="点击「添加数据源」导入配置地址。" /> : null}
       </div>
     </div>
   )
 }
 
 /** 收藏 / 历史：卡片墙（封面 + 副行；历史按时间倒序，点卡片续播/进详情） */
-export function ListPage({ mode, onOpenVod, onPlayResume }) {
+export function ListPage({ mode, onModeChange, onOpenVod, onPlayResume }) {
   const [list, setList] = useState(null)
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
@@ -175,13 +177,17 @@ export function ListPage({ mode, onOpenVod, onPlayResume }) {
 
   return (
     <div className="tb-body tb-empty-page tb-library-page" data-library={mode}>
-      {list?.length ? (
-        <div className="tb-library-meta">
-          <span className="tb-page-title">{mode === 'history' ? '观看历史' : '我的收藏'}</span>
-          <span className="tb-muted">{list.length} 部</span>
-          {mode === 'history' && <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="清空历史" aria-label="清空历史" onClick={async () => { await clearHistory(); await refresh() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />}
-        </div>
-      ) : null}
+      <div className="tb-library-meta">
+        <select className="tb-content-picker" aria-label="我的影视" value={mode} onChange={event => onModeChange(event.target.value)}>
+          <option value="keep">我的收藏</option>
+          <option value="history">观看历史</option>
+        </select>
+        {list && <span className="tb-muted">{list.length} 部</span>}
+        {mode === 'history' && list?.length > 0 && (
+          <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="清空历史" aria-label="清空历史"
+            onClick={async () => { await clearHistory(); await refresh() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+        )}
+      </div>
       <ErrorBox error={error} onRetry={refresh} />
       {list ? (
         <>
@@ -199,7 +205,7 @@ export function ListPage({ mode, onOpenVod, onPlayResume }) {
           {!list.length ? <Empty title={mode === 'history' ? '暂无观看记录' : '暂无收藏'}
             hint={mode === 'history' ? '开始播放后，观看进度会自动保存。' : '在影片详情页点击收藏，即可添加。'} /> : null}
         </>
-      ) : <div className="tb-page-loading pk-empty-state" role="status"><span className="tb-loading-ring" aria-hidden="true" />加载中…</div>}
+      ) : !error && <div className="pk-loading-state" role="status">正在加载列表…</div>}
     </div>
   )
 }

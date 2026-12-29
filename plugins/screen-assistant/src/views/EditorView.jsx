@@ -73,6 +73,13 @@ export function EditorView({ item, library, onClose, onSaved, onPinImage, toast 
     syncControls()
   }, [syncControls])
 
+  const flushDraft = useCallback(async () => {
+    if (!draftTimer.current) return
+    clearTimeout(draftTimer.current)
+    draftTimer.current = 0
+    await saveDraft(item.id, { operations: history.current.operations, cursor: history.current.cursor })
+  }, [item.id])
+
   useEffect(() => {
     let alive = true
     setReady(false)
@@ -82,7 +89,8 @@ export function EditorView({ item, library, onClose, onSaved, onPinImage, toast 
     syncControls()
     void (async () => {
       try {
-        await loadDrafts().catch(() => {})
+        await loadDrafts()
+        if (!alive) return
         const draft = draftFor(item.id)
         if (draft) history.current.restore(draft.operations, draft.cursor)
         const entry = await objectUrlFor(item)
@@ -95,9 +103,14 @@ export function EditorView({ item, library, onClose, onSaved, onPinImage, toast 
         if (alive) { setError(String(reason?.message || reason)); setReady(true) }
       }
     })()
+    const offClose = host.onBeforeClose?.(flushDraft)
+    const offSuspend = host.onBeforeSuspend?.(flushDraft)
     return () => {
       alive = false
-      clearTimeout(draftTimer.current)
+      offClose?.()
+      offSuspend?.()
+      // 仅补交用户尚未写入的编辑，读取中切换图片时不能用空历史覆盖旧草稿。
+      void flushDraft().catch(() => {})
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id])
@@ -108,20 +121,12 @@ export function EditorView({ item, library, onClose, onSaved, onPinImage, toast 
     return () => clearTimeout(timer)
   }, [textBox])
 
-  useEffect(() => () => {
-    clearTimeout(draftTimer.current)
-    void saveDraft(item.id, {
-      operations: history.current.operations,
-      cursor: history.current.cursor
-    }).catch(() => {})
-  }, [item.id])
-
   const scheduleDraft = useCallback(() => {
     clearTimeout(draftTimer.current)
     draftTimer.current = setTimeout(() => {
-      void saveDraft(item.id, { operations: history.current.operations, cursor: history.current.cursor }).catch(() => {})
+      void flushDraft().catch(reason => toast(String(reason?.message || reason), 'error'))
     }, 450)
-  }, [item.id])
+  }, [flushDraft, toast])
 
   const commit = useCallback(operation => {
     if (!history.current.push(operation)) {
@@ -292,15 +297,13 @@ export function EditorView({ item, library, onClose, onSaved, onPinImage, toast 
   }
 
   const close = async () => {
-    clearTimeout(draftTimer.current)
-    await saveDraft(item.id, {
-      operations: history.current.operations,
-      cursor: history.current.cursor
-    }).catch(() => {})
+    await flushDraft().catch(reason => toast(String(reason?.message || reason), 'error'))
     onClose()
   }
 
   const reset = () => {
+    clearTimeout(draftTimer.current)
+    draftTimer.current = 0
     history.current.clear()
     renderCanvas()
     void saveDraft(item.id, null).catch(() => {})
@@ -318,8 +321,8 @@ export function EditorView({ item, library, onClose, onSaved, onPinImage, toast 
       </div>
 
       <div className="sa-ed-stage">
-        {!ready ? <div className="sa-ed-loading"><span className="sa-spinner" /> 正在打开图片…</div> : null}
-        {error ? <div className="sa-ed-empty">{error}</div> : null}
+        {!ready && !error ? <div className="pk-loading-state is-overlay" role="status">正在打开图片…</div> : null}
+        {error ? <div className="pk-empty-state" role="alert"><span>{error}</span></div> : null}
         <div className={`sa-canvas-wrap${long ? ' long' : ''}`} ref={wrapRef} style={ready && !error ? undefined : { display: 'none' }}>
           <canvas ref={imageCanvasRef} className="sa-canvas-image" aria-label="截图预览" />
           <canvas

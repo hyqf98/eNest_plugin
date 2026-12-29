@@ -222,18 +222,11 @@ button:disabled { cursor: default; }
   justify-content: center;
   padding: 24px;
 }
-.guide-card {
-  flex: none;
-  min-width: 0;
-  max-width: 420px;
-  width: 100%;
-  overflow-wrap: anywhere;
-}
-.guide-title { font-size: 16px; font-weight: 650; margin: 0 0 6px; letter-spacing: -0.01em; }
-.guide-text { font-size: 13px; color: var(--text-2); margin: 0 0 14px; }
 .guide-log {
-  margin-top: 14px;
+  max-width: 100%;
+  margin: 0;
   max-height: 120px;
+  text-align: left;
   overflow: auto;
   font-family: var(--font-mono);
   font-size: 11px;
@@ -242,3 +235,8 @@ button:disabled { cursor: default; }
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+/* 保留历史位置时，回到当前和回到最新紧邻输入区。 */
+.composer-context { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px 0; }
+#root .cockpit-head { flex-wrap: wrap; gap: 4px 8px; }
+#root .cockpit-head .pk-btn, #root .composer .pk-btn { min-height: 30px; white-space: nowrap; }

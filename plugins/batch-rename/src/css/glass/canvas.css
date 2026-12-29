@@ -17,8 +17,8 @@ html[data-pk-glass] #root {
   justify-content: center;
   align-items: center;
   gap: 12px;
-  min-height: clamp(226px, 39vh, 370px);
-  padding: 26px;
+  min-height: clamp(200px, 33vh, 280px);
+  padding: 18px;
   border-radius: 22px;
   text-align: center;
 }
@@ -27,41 +27,21 @@ html[data-pk-glass] #root {
 .rn-app .drop-zone #pick-btn { margin-top: 6px; padding: 0 22px; min-height: 38px; border-radius: 12px; }
 .rn-app #pick-btn span { display: flex; }
 .rn-drop-icon {
-  position: relative;
   display: grid;
   place-items: center;
-  isolation: isolate;
-  width: 58px;
-  height: 66px;
-  margin-block: 4px;
-  color: var(--accent);
+  color: var(--text-2);
 }
-.rn-drop-icon::before, .rn-drop-icon::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
-  box-shadow: var(--glass-shadow-soft);
-  background: var(--surface);
-}
-.rn-drop-icon::before { transform: translate(-9px, -4px) rotate(-14deg); background: var(--glass-row-selected); }
-.rn-drop-icon::after { transform: rotate(7deg); }
+.rn-drop-icon svg { width: 38px; height: 38px; }
 .rn-app.is-dragging .drop-zone { background: var(--glass-row-selected); }
 .rn-app[data-stage="editing"] .drop-zone { min-height: 76px; padding: 10px; flex-direction: row; }
 .rn-app[data-stage="editing"] .drop-zone h2 { margin: 0; font-size: 15px; }
-.rn-app[data-stage="editing"] .rn-drop-icon { width: 24px; height: 24px; }
-.rn-app[data-stage="editing"] .rn-drop-icon::before, .rn-app[data-stage="editing"] .rn-drop-icon::after { display: none; }
 .rn-app[data-stage="editing"] .rn-drop-icon svg { width: 22px; height: 22px; }
 @media (max-height: 480px) {
   .rn-app[data-stage="start"] .drop-zone { min-height: 136px; gap: 6px; padding: 12px; }
   .rn-app[data-stage="start"] .drop-zone h2 { margin: 0; font-size: 19px; }
   .rn-app[data-stage="start"] .drop-zone p { font-size: 12px; }
   .rn-app[data-stage="start"] .drop-zone #pick-btn { min-height: 31px; margin: 0; }
-  .rn-app[data-stage="start"] .rn-drop-icon { width: 29px; height: 32px; margin: 0; }
-  .rn-app[data-stage="start"] .rn-drop-icon svg { width: 17px; height: 17px; }
-  .rn-app[data-stage="start"] .rn-drop-icon::before, .rn-app[data-stage="start"] .rn-drop-icon::after { border-radius: 6px; }
+  .rn-app[data-stage="start"] .rn-drop-icon svg { width: 24px; height: 24px; }
   .rn-app[data-stage="editing"] .drop-zone { min-height: 38px; padding: 2px 8px; }
 }
 

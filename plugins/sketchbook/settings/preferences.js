@@ -24,6 +24,8 @@ function label(zh, en) {
 function feedback(message = '', kind = '') {
   status.textContent = message
   status.dataset.kind = kind
+  status.classList.toggle('pk-loading-state', kind === 'saving')
+  status.classList.toggle('is-compact', kind === 'saving')
 }
 
 /** 原生确认期间宿主只受理一笔操作。按宿主回执恢复失败字段，成功值等下一帧快照核准。 */
@@ -36,7 +38,7 @@ async function commit(field, value) {
   }
   saving = true
   fields.setAttribute('aria-busy', 'true')
-  feedback(label('正在保存…', 'Saving…'))
+  feedback(label('正在保存…', 'Saving…'), 'saving')
   const before = snapshot.revision
   try {
     const result = await bridge.action({ type: 'set', fieldId: field.id, value })
@@ -397,10 +399,15 @@ async function previewBridge() {
   }
 }
 
+function showStartupError(message) {
+  startup.classList.remove('pk-loading-state')
+  startup.textContent = message
+}
+
 async function boot() {
   if (!bridge && import.meta.env?.DEV) bridge = await previewBridge()
   if (!bridge) {
-    startup.textContent = '请从 eNest 中打开素描本设置。'
+    showStartupError('请从 eNest 中打开素描本设置。')
     return
   }
   // 宿主按时限等待 ready，握手优先于首帧读取和渲染。
@@ -411,5 +418,5 @@ async function boot() {
 }
 
 boot().catch(() => {
-  if (root.hidden) startup.textContent = '暂时读不到设置，请重新打开设置页。'
+  if (root.hidden) showStartupError('暂时读不到设置，请重新打开设置页。')
 })

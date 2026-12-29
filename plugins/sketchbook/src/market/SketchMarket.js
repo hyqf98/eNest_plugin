@@ -87,12 +87,28 @@ function createSearch(controller, signal) {
     searchInput.select()
   }, { signal })
 
+  function updateLaunch(state) {
+    // 同一个插件可以有多条命令。优先命中实际执行的那一行。
+    const targets = new Map()
+    for (const entry of entries) {
+      const id = entry.pluginId
+      if (entry.kind !== 'plugin' || entry.disabled || !state.launching.has(id)) continue
+      if (!targets.has(id) || state.launching.get(id)?.handle === entry.handle) targets.set(id, entry.handle)
+    }
+    entries.forEach((entry, index) => {
+      const row = searchResults.children[index]
+      const launching = targets.get(entry.pluginId) === entry.handle
+      row.firstElementChild.classList.toggle('enest-launching', launching)
+      setAttribute(row, 'aria-busy', launching)
+    })
+  }
+
   function update(state) {
     filesButton.hidden = state.config?.fileSearchEnabled !== true
     if (!composing && searchInput.value !== state.query) searchInput.value = state.query
     searchClear.hidden = !state.query
     searchHint.hidden = Boolean(state.query)
-    if (previousResults === state.quickResults) return
+    if (previousResults === state.quickResults) return updateLaunch(state)
     previousResults = state.quickResults
     entries = state.quickResults?.items ?? []
     select(-1)
@@ -107,6 +123,7 @@ function createSearch(controller, signal) {
       row.addEventListener('click', () => void controller.activateSearchHandle(entry.handle))
       return row
     }))
+    updateLaunch(state)
     showResults(document.activeElement === searchInput)
   }
   return { node: searchWrap, update }
@@ -131,30 +148,36 @@ function createCard(controller, item, featured) {
   const showDetail = () => controller.navigate({ page: 'detail', pluginId: current.pluginId })
   title.addEventListener('click', showDetail, { signal: events.signal })
   primary.addEventListener('click', () => {
-    if (current.installed && current.enabled !== false) void controller.openPlugin(current.pluginId)
+    if (current.installed && current.enabled !== false) void controller.openPlugin(current.pluginId, featured)
     else void showDetail()
   }, { signal: events.signal })
 
-  function update(next, index, busy) {
+  function update(next, index, state, hasFeatured = false) {
     current = next
     const lead = featured && index === 0
     const disabled = next.installed && next.enabled === false
     const update = next.installed && next.latestVersion && next.latestVersion !== next.version
     const summary = disabled ? '已停用' : update ? '可更新' : next.installed ? '已安装' : formatBytes(next.packageSize)
     const action = disabled ? '管理' : next.installed ? '打开' : '查看详情'
-    const pending = busy.has(next.pluginId)
+    const pending = state.busy.has(next.pluginId)
+    const launching = Boolean(next.installed) && !disabled && !pending && state.launching.has(next.pluginId)
+    // 同一插件同时出现在精选和分类时，只在触发的那张卡片画环。
+    const useFeatured = (featured || hasFeatured) && state.launching.get(next.pluginId)?.featured !== false
+    portrait.node.classList.toggle('enest-launching', launching && featured === useFeatured)
     node.classList.toggle('is-lead', lead)
     node.classList.toggle('is-index', featured && !lead)
-    setAttribute(node, 'aria-busy', pending)
+    setAttribute(node, 'aria-busy', pending || launching)
     portrait.update(next)
     setText(title, next.name)
     setAttribute(title, 'title', next.name)
     setAttribute(title, 'aria-label', '查看 ' + next.name + ' 详情')
     setText(category, [featured ? next.category : next.author, next.version && 'v' + next.version].filter(Boolean).join(' · '))
     setText(description, next.description || (next.tags ?? []).join(' · '))
-    setText(status, pending ? '处理中…' : summary)
-    setAttribute(status, 'data-kind', disabled ? 'off' : update ? 'update' : next.installed ? 'installed' : 'size')
-    setProperty(primary, 'disabled', pending)
+    status.classList.toggle('pk-loading-state', pending)
+    status.classList.toggle('is-compact', pending)
+    setText(status, pending ? '处理中…' : launching ? '启动中…' : summary)
+    setAttribute(status, 'data-kind', pending || launching ? 'busy' : disabled ? 'off' : update ? 'update' : next.installed ? 'installed' : 'size')
+    setProperty(primary, 'disabled', pending || launching)
     setProperty(primary, 'hidden', !next.installed && !lead)
     primary.classList.toggle('sk-btn--primary', lead)
     setText(primary, action)
@@ -208,7 +231,9 @@ export function createMarketView(controller) {
   const content = h('main', { class: 'sk-scroll', id: 'sk-catalog', tabIndex: -1 })
   const heading = h('h1', { class: 'sk-underline' })
   const search = createSearch(controller, signal)
-  const refresh = h('button', { type: 'button', class: 'sk-round', 'aria-label': '刷新市场目录' }, icon('refresh', 19))
+  const refreshIcon = icon('refresh', 19)
+  const refreshRunner = h('span', { class: 'enest-runner', 'aria-hidden': 'true' })
+  const refresh = h('button', { type: 'button', class: 'sk-round', 'aria-label': '刷新市场目录' }, refreshIcon)
   refresh.addEventListener('click', () => void controller.refreshCatalog(), { signal })
   const top = h('header', { class: 'sk-head' }, heading, search.node, refresh)
   const noticeText = h('span')
@@ -253,7 +278,8 @@ export function createMarketView(controller) {
     controller.setBasePage('catalog')
   } }, '查看全部插件')
   const empty = h('div', { class: 'sk-empty' }, doodle('star', 26), emptyTitle, reset)
-  content.append(notice, featured, groups, empty)
+  const loading = h('div', { class: 'pk-loading-state', role: 'status' }, '正在加载插件…')
+  content.append(notice, featured, groups, loading, empty)
   page.append(rail, top, content)
   root.append(createSketchPaper(), page)
 
@@ -307,19 +333,19 @@ export function createMarketView(controller) {
     const picks = catalog && state.category === '全部' && !query ? items.filter(item => item.featured).slice(0, 3) : []
     featured.hidden = !picks.length
     syncEntries(featuredCards, featuredGrid, picks, itemKey, item => createCard(controller, item, true),
-      (card, item, index) => card.update(item, index, state.busy))
+      (card, item, index) => card.update(item, index, state))
     const sections = (state.category === '全部' ? names : [state.category])
       .map(name => ({ name, items: matches.filter(item => categoryOf(item) === name) }))
       .filter(section => section.items.length)
     syncEntries(categoryGroups, groups, sections, section => section.name, section => createGroup(section.name), (group, section) => {
       setText(group.count, section.items.length)
       syncEntries(group.cards, group.grid, section.items, itemKey, item => createCard(controller, item, false),
-        (card, item, index) => card.update(item, index, state.busy))
+        (card, item, index) => card.update(item, index, state, featuredCards.has(item.pluginId)))
     })
-    empty.hidden = sections.length > 0
-    reset.hidden = state.loading || (catalog && !query && state.category === '全部')
-    if (state.loading) setText(emptyTitle, '正在加载插件…')
-    else if (query || state.category !== '全部') setText(emptyTitle, '没有匹配的插件')
+    loading.hidden = !state.loading || sections.length > 0
+    empty.hidden = state.loading || sections.length > 0
+    reset.hidden = catalog && !query && state.category === '全部'
+    if (query || state.category !== '全部') setText(emptyTitle, '没有匹配的插件')
     else setText(emptyTitle, catalog ? '暂无插件' : '暂无已安装插件')
   }
 
@@ -329,7 +355,7 @@ export function createMarketView(controller) {
     setAttribute(root, 'data-visible', state.visible)
     search.update(state)
     const filter = JSON.stringify([state.basePage, state.category, state.query.trim()])
-    const key = JSON.stringify([filter, state.loading, state.catalog?.revision, state.notice, [...state.busy].sort()])
+    const key = JSON.stringify([filter, state.loading, state.catalog?.revision, state.notice, [...state.busy].sort(), [...state.launching].sort()])
     if ((!detail.open || state.route.page !== 'detail') && key !== lastCatalogKey) {
       lastCatalogKey = key
       const top = lastFilter === filter ? content.scrollTop : 0
@@ -340,6 +366,7 @@ export function createMarketView(controller) {
       if (content.scrollTop !== top) content.scrollTop = top
       if (active && document.activeElement !== active) restoreFocus(active, focusKey)
     }
+    if (refresh.disabled !== state.refreshing) refresh.replaceChildren(state.refreshing ? refreshRunner : refreshIcon)
     setProperty(refresh, 'disabled', state.refreshing)
     setAttribute(refresh, 'aria-busy', state.refreshing)
     setAttribute(refresh, 'title', state.refreshing ? '正在刷新…' : '刷新市场目录')

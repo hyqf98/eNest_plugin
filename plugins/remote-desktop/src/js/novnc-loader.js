@@ -36,6 +36,12 @@
     'vendor/pako/lib/zlib/deflate.js',
     'vendor/pako/lib/zlib/inflate.js',
     'vendor/pako/lib/zlib/zstream.js',
+    'vendor/pako/lib/zlib/adler32.js',
+    'vendor/pako/lib/zlib/crc32.js',
+    'vendor/pako/lib/zlib/messages.js',
+    'vendor/pako/lib/zlib/trees.js',
+    'vendor/pako/lib/zlib/inffast.js',
+    'vendor/pako/lib/zlib/inftrees.js',
     'base64.js',
     'encodings.js',
     'deflator.js',
@@ -62,6 +68,13 @@
   ]
 
   const cache = new Map()
+  // 随插件提供的 pako 解码器依赖这四项数组操作，浏览器直接使用类型化数组。
+  cache.set('vendor/pako/lib/utils/common.js', { exports: {
+    Buf8: Uint8Array, Buf16: Uint16Array, Buf32: Int32Array,
+    arraySet(target, source, from, length, offset) {
+      target.set(source.subarray(from, from + length), offset)
+    }
+  } })
   const factories = new Map()
 
   // 模块注册协议：包装脚本调用 __novncRegister(path, module, exports, require) 后
@@ -77,7 +90,7 @@
       if (part === '..') stack.pop()
       else stack.push(part)
     }
-    return stack.join('/')
+    return stack.join('/').replace(/^lib\//, '')
   }
 
   function loadModule(path) {
@@ -137,5 +150,16 @@
     return mod && mod.default ? mod.default : mod
   }
 
-  global.NovncLoader = { preload, rfb, factories }
+  // 两种协议复用同一份键盘扫描码映射，单独加载不启动 VNC 客户端。
+  async function scanCodes() {
+    const path = 'input/xtscancodes.js'
+    if (!factories.has(path)) {
+      const response = await fetch(BASE + path)
+      if (!response.ok) throw new Error('键盘映射读取失败')
+      await runScript(wrapSource(path, await response.text()))
+    }
+    return loadModule(path).default
+  }
+
+  global.NovncLoader = { preload, rfb, factories, scanCodes }
 })(window)

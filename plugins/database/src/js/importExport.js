@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 /**
  * importExport.js — 结果导出 CSV/JSON/SQL/Markdown + CSV 导入向导（DB-G）
  */
@@ -93,7 +94,7 @@ export function parseCsv(text, { delimiter = ',', hasHeader = true } = {}) {
 /** CSV 导入：来源 → 字段映射 → 写入 → 回执；预览令牌由后端绑定来源和映射。 */
 export function mountImportWizard(host, ctx = {}) {
   if (!ctx.sessionKey) {
-    host.innerHTML = '<div class="db-task-page"><div class="db-task-empty"><strong>先连接数据库</strong><p>导入需要已连接的控制台。连接不会自动建立，请选择目标连接后再开始。</p><div class="db-task-empty-actions"><button type="button" class="btn primary" data-import-connect>打开连接</button><button type="button" class="btn" data-close-task>关闭</button></div></div></div>'
+    host.innerHTML = '<div class="db-task-page"><div class="db-task-empty pk-empty-state"><strong>先连接数据库</strong><p>导入需要已连接的控制台。连接不会自动建立，请选择目标连接后再开始。</p><div class="db-task-empty-actions"><button type="button" class="btn primary" data-import-connect>打开连接</button><button type="button" class="btn" data-close-task>关闭</button></div></div></div>'
     host.querySelector('[data-import-connect]').onclick = () => {
       if (ctx.onNavigate) return ctx.onNavigate('connections')
       ctx.onClose?.()
@@ -142,8 +143,8 @@ export function mountImportWizard(host, ctx = {}) {
       </section>
       <section class="db-import-panel" data-panel="importing" hidden>
         <div class="db-import-progress-card">
-          <div class="db-import-progress-head"><div><span class="db-task-eyebrow">导入进行中</span><h2 data-el="import-title">正在写入目标表</h2><p data-el="import-detail">当前驱动不提供实时批次百分比；结果返回后显示完整回执。</p></div><span class="db-import-indeterminate" aria-hidden="true"></span></div>
-          <div class="db-import-progress-track"><span></span></div>
+          <div class="db-import-progress-head"><div><span class="db-task-eyebrow">导入进行中</span><h2 data-el="import-title">正在写入目标表</h2><p data-el="import-detail">当前驱动不提供实时批次百分比；结果返回后显示完整回执。</p></div></div>
+          <div class="enest-progress" role="progressbar" aria-label="导入数据" data-indeterminate="true"></div>
           <div class="db-import-scope"><strong>取消范围</strong><span>只停止尚未写入的后续批次。当前批次会等待驱动返回，已经写入的行不会自动回滚。</span></div>
         </div>
         <p class="db-import-status" data-el="import-status" role="status"><strong>正在导入</strong><span>等待当前批次返回</span></p>
@@ -172,7 +173,13 @@ export function mountImportWizard(host, ctx = {}) {
     root.querySelectorAll('.db-task-steps li').forEach((item) => { item.classList.toggle('active', item.dataset.step === next); item.classList.toggle('done', order.indexOf(item.dataset.step) < order.indexOf(next)) })
     for (const [name, panel] of Object.entries({ source: sourcePanel, mapping: mappingPanel, importing: importingPanel, result: resultPanel })) panel.hidden = name !== next
   }
-  const setStatus = (name, kind, title, detail) => { const target = $(name); if (!target) return; target.dataset.state = kind; target.innerHTML = `<strong>${escape(title)}</strong><span>${escape(detail || '')}</span>` }
+  const setStatus = (name, kind, title, detail) => {
+    const target = $(name)
+    if (!target) return
+    target.dataset.state = kind
+    target.innerHTML = `<strong>${escape(title)}</strong><span>${escape(detail || '')}</span>`
+    if (kind === 'testing' && name !== 'import-status') showLoading(target.querySelector('strong'), title)
+  }
   const read = () => ({ table: $('table').value.trim(), csvText: $('csv').value, fileHandleId: $('fileHandleId').value.trim(), delimiter: $('delim').value === 'tab' ? '\t' : $('delim').value, hasHeader: $('hasHeader').checked, conflict: 'insert' })
   const available = () => { if (!ctx.sessionKey || ctx.isCurrent?.() === false) throw new Error('连接已断开，请重新连接后打开导入') }
   const payloadFor = (input, columns) => ({

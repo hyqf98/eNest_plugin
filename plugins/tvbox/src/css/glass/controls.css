@@ -151,15 +151,24 @@ html[data-anim="low"] .tb-app * {
 /* 搜索建议允许跨出侧栏，键盘焦点沿页面顺序移动。 */
 #root .tb-rail { position: relative; z-index: 2; }
 #root .tb-rail-search { min-width: 0; }
+#root .tb-rail .tb-rail-more { display: none; }
 #root .tb-rail:has(.tb-searchbox-drop) { overflow: visible; }
 #root .tb-searchbox input { padding: 0; min-height: 26px; }
 #root .tb-searchbox-drop { max-height: min(400px, 55dvh); overflow-y: auto; }
 #root .tb-main { min-height: 0; }
-#root .tb-library-tabs .tb-rail-btn.pk-active { background: var(--accent); color: var(--accent-contrast); box-shadow: none; }
 @media (max-width: 780px), (max-height: 490px) {
   #root .tb-app:not(.tb-app-floating) { gap: 6px; padding: 6px; }
   #root .tb-rail { padding: 6px 8px; gap: 6px; }
-  #root .tb-rail .tb-rail-btn { width: 30px; padding: 0; justify-content: center; }
+  #root .tb-rail .tb-rail-btn, #root .tb-rail .tb-rail-more {
+    display: inline-flex;
+    width: auto;
+    min-height: 32px;
+    padding: 0 10px;
+    justify-content: center;
+  }
+  #root .tb-rail .tb-rail-label { display: inline; white-space: nowrap; }
+  #root .tb-rail .tb-rail-glyph, #root .tb-rail .tb-rail-actions,
+  #root .tb-rail .tb-rail-btn:is([data-page="live"], [data-page="cloud"]) { display: none; }
   #root .tb-rail-inner { flex: none; }
   #root .tb-rail-search { flex: 1; }
   #root .tb-searchbox-hint { display: none; }
@@ -193,7 +202,6 @@ html[data-anim="low"] .tb-app * {
   #root .tb-library-page[data-library="history"] .tb-card:first-child .tb-card-info { padding: 34px 14px 14px; }
   #root .tb-library-page[data-library="history"] .tb-resume { width: 28px; height: 28px; }
   #root .tb-library-page .tb-library-meta { margin-block: 6px; }
-  #root .tb-app .tb-library-tabs { margin-bottom: 0; }
 }
 
 #root .tb-library-page[data-library="history"] .tb-card-poster { margin: 0; }

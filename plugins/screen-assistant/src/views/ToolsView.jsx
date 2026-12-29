@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { TaskProgress } from '../components/TaskProgress.jsx'
 import { Icon } from '../components/Icon.jsx'
 import { Empty } from '../components/Empty.jsx'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/index.jsx'
+import { Button, Dialog, DialogContent, DialogTitle, DialogOverlay, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/index.jsx'
 import { host } from '../lib/env.js'
 import { base64ToBytes, blobToDataUrl, canvasToBlob, copyImage, fileToDataUrl, mimeForExtension, readFileBlob, readFileBytes, writeBlob } from '../lib/files.js'
 import { getThumb } from '../lib/assets.js'
@@ -114,7 +115,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
   const [activeId, setActiveId] = useState('')
   const [tool, setTool] = useState('compress')
   const [busy, setBusy] = useState(false)
-  const [progress, setProgress] = useState('')
+  const [progress, setProgress] = useState(null)
   const [result, setResult] = useState(null)
   const [dragging, setDragging] = useState(false)
   const [dropActive, setDropActive] = useState(false)
@@ -233,6 +234,8 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
         }
       } catch (error) {
         toast(`${handle.name}：${error.message}`, 'error')
+      } finally {
+        await host.localFiles.release?.([handle.id]).catch(() => {})
       }
     }
     await addEntries(rows)
@@ -244,17 +247,24 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     await addItems([{ dataUrl: image.dataUrl, name: `剪贴板图片 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}` }])
   })
 
-  /** 从媒体库取历史文件直接进工作台，不必先导出再导入；图片、GIF 和录屏都可作为来源。 */
+  // 先选择条目，再读取选中的原图或视频，避免打开选择器就批量加载大文件。
+  const [picking, setPicking] = useState(false)
+  const [picked, setPicked] = useState([])
+  const libraryEntries = picking ? library.items.filter(item =>
+    (item.kind === 'video' && item.fileId) ||
+    ((item.kind === 'image' || item.kind === 'gif') && (item.fileId || item.thumbId || item.legacyBlobId))
+  ) : []
   const pickFromLibrary = () => {
-    if (!library?.items?.length) { toast('媒体库暂无内容', 'info'); return }
-    const entries = library.items.filter(item =>
-      (item.kind === 'video' && item.fileId) ||
-      ((item.kind === 'image' || item.kind === 'gif') && (item.fileId || item.thumbId || item.legacyBlobId))
-    )
-    if (!entries.length) { toast('媒体库里没有可导入的文件', 'info'); return }
+    setPicked([])
+    setPicking(true)
+  }
+  const addSelected = () => {
+    const entries = libraryEntries.filter(item => picked.includes(item.id))
+    if (!entries.length) return
+    setPicking(false)
     void run(async () => {
       const rows = []
-      for (const item of entries.slice(0, 24)) {
+      for (const item of entries) {
         try {
           if (item.kind === 'video') {
             const blob = await readFileBlob(item, { maxBytes: MAX_VIDEO_BYTES })
@@ -423,7 +433,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     if (!active) return
     try {
       const size = scaleSize(active.width, active.height, resizeMode, resizeValue)
-      setProgress(`${active.width}×${active.height} → ${size.width}×${size.height}`)
+      setProgress({ text: `${active.width}×${active.height} → ${size.width}×${size.height}` })
     } catch (error) { toast(error.message, 'error') }
   }
 
@@ -642,7 +652,8 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     let done = 0
     const outputs = []
     for (const [index, item] of rows.entries()) {
-      setProgress(`批量压缩 ${batchProgress(index, total).text}`)
+      const { ratio, text } = batchProgress(index, total)
+      setProgress({ ratio, text: `批量压缩 ${text}` })
       try {
         const canvas = drawScaled(item.image, item.width, item.height)
         const mime = item.mime === 'image/png' ? 'image/jpeg' : item.mime
@@ -662,7 +673,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
       }
       await yieldFrame()
     }
-    setProgress('')
+    setProgress(null)
     await addItems(outputs)
     toast(`批量压缩完成 ${done}/${total} 张`, done ? 'success' : 'info')
   })
@@ -674,7 +685,8 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     let done = 0
     const outputs = []
     for (const [index, item] of rows.entries()) {
-      setProgress(`批量转换 ${batchProgress(index, total).text}`)
+      const { ratio, text } = batchProgress(index, total)
+      setProgress({ ratio, text: `批量转换 ${text}` })
       try {
         const canvas = drawScaled(item.image, item.width, item.height)
         const blob = await canvasToBlob(canvas, 'image/webp', 0.9)
@@ -685,7 +697,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
       }
       await yieldFrame()
     }
-    setProgress('')
+    setProgress(null)
     await addItems(outputs)
     toast(`已批量转换 ${done} 张为 WebP`, done ? 'success' : 'info')
   })
@@ -741,6 +753,27 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
 
   return (
     <div className="sa-tools" data-empty={!hasItems}>
+      {picking && <Dialog open onOpenChange={setPicking}>
+        <DialogOverlay />
+        <DialogContent className="sa-tools-picker" aria-describedby={undefined}>
+          <DialogTitle>从媒体库选 · 已选 {picked.length} / 24</DialogTitle>
+          <div className="sa-tools-options">
+            {!libraryEntries.length && <p>暂无可用素材</p>}
+            {libraryEntries.map(item => (
+              <label key={item.id}>
+                <input type="checkbox" checked={picked.includes(item.id)} disabled={picked.length >= 24 && !picked.includes(item.id)}
+                  onChange={event => setPicked(event.target.checked ? [...picked, item.id] : picked.filter(id => id !== item.id))} />
+                {item.name}
+              </label>
+            ))}
+          </div>
+          <div className="sa-tools-pick-actions">
+            <Button onClick={() => setPicking(false)}>取消</Button>
+            {libraryEntries.length ? <Button variant="primary" disabled={!picked.length || locked} onClick={addSelected}>添加所选</Button> :
+              <Button variant="primary" onClick={() => { setPicking(false); pickFiles() }}>选择本地素材</Button>}
+          </div>
+        </DialogContent>
+      </Dialog>}
       {hasItems && <aside className="sa-tools-queue" aria-label="文件队列">
         {queue.map(item => (
           <div
@@ -773,9 +806,9 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
             <Icon name="image" />
             <span>将图片或视频拖到这里</span>
             <div className="sa-inline-actions">
-              <button type="button" className="pk-btn pk-btn-primary" disabled={locked} onClick={pickFiles}><Icon name="folder" />选择图片或视频</button>
-              <button type="button" className="pk-btn" disabled={locked} onClick={pickFromLibrary}><Icon name="library" />媒体库</button>
-              <button type="button" className="pk-btn" disabled={locked} onClick={paste}><Icon name="clipboard" />粘贴</button>
+              <button type="button" className="pk-btn pk-btn-primary" disabled={locked} onClick={pickFiles}>选择本地素材</button>
+              <button type="button" className="pk-btn" disabled={locked} onClick={pickFromLibrary}>从媒体库选</button>
+              <button type="button" className="pk-btn" disabled={locked} onClick={paste}>粘贴</button>
             </div>
           </div>
         ) : active ? (
@@ -820,6 +853,27 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
         />
       </section>
 
+      {picking && <Dialog open onOpenChange={setPicking}>
+        <DialogOverlay />
+        <DialogContent className="sa-tools-picker" aria-describedby={undefined}>
+          <DialogTitle>从媒体库选 · 已选 {picked.length} / 24</DialogTitle>
+          <div className="sa-tools-options">
+            {!libraryEntries.length && <p>暂无可用素材</p>}
+            {libraryEntries.map(item => (
+              <label key={item.id}>
+                <input type="checkbox" checked={picked.includes(item.id)} disabled={picked.length >= 24 && !picked.includes(item.id)}
+                  onChange={event => setPicked(event.target.checked ? [...picked, item.id] : picked.filter(id => id !== item.id))} />
+                {item.name}
+              </label>
+            ))}
+          </div>
+          <div className="sa-tools-pick-actions">
+            <Button onClick={() => setPicking(false)}>取消</Button>
+            {libraryEntries.length ? <Button variant="primary" disabled={!picked.length || locked} onClick={addSelected}>添加所选</Button> :
+              <Button variant="primary" onClick={() => { setPicking(false); pickFiles() }}>选择本地素材</Button>}
+          </div>
+        </DialogContent>
+      </Dialog>}
       {hasItems && <aside className="sa-tools-panel" aria-label="工具箱">
         {!active ? <div className="pk-empty-state"><strong className="pk-empty-title">请从队列选择文件</strong></div> : (
           <>
@@ -872,7 +926,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
                 </label>
                 {gifProgress ? (
                   <div className="sa-batch-progress">
-                    <div className="sa-progress"><i style={{ width: `${Math.round((gifProgress.ratio || 0) * 100)}%` }} /></div>
+                    <TaskProgress ratio={gifProgress.ratio} label="动图转换进度" />
                     <div>{gifProgress.phase === 'encoding' ? `正在编码 · ${gifProgress.frames || 0} 帧` : '正在解码视频…'}</div>
                   </div>
                 ) : null}
@@ -1002,7 +1056,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
 
             {tool === 'exif' ? (
               <>
-                {exifBusy ? <div className="sa-batch-progress"><span className="sa-spinner" /> 正在读取…</div> : null}
+                {exifBusy ? <div className="sa-batch-progress"><span className="enest-runner" aria-hidden="true" /> 正在读取…</div> : null}
                 {exifRows && exifRows.length ? (
                   <dl className="sa-exif">
                     {exifRows.map(([key, value]) => (
@@ -1012,21 +1066,21 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
                       </Fragment>
                     ))}
                   </dl>
-                ) : !exifBusy ? <div className="sa-panel-empty">没有可读的 EXIF</div> : null}
+                ) : !exifBusy ? <div className="pk-empty-state is-compact"><span>没有可读的拍摄信息</span></div> : null}
                 <button type="button" className="pk-btn" disabled={locked} onClick={stripExif}>重绘并剥离元数据</button>
               </>
             ) : null}
 
             {tool === 'palette' ? (
               <>
-                {paletteBusy ? <div className="sa-batch-progress"><span className="sa-spinner" /> 正在提取…</div> : null}
+                {paletteBusy ? <div className="sa-batch-progress"><span className="enest-runner" aria-hidden="true" /> 正在提取…</div> : null}
                 {palette && palette.length ? (
                   <div className="sa-palette">
                     {palette.map(entry => (
                       <button key={entry.hex} type="button" style={{ background: entry.hex }} onClick={() => copyHex(entry.hex)}>{entry.hex}</button>
                     ))}
                   </div>
-                ) : !paletteBusy ? <div className="sa-panel-empty">没有可提取的颜色</div> : null}
+                ) : !paletteBusy ? <div className="pk-empty-state is-compact"><span>没有可提取的颜色</span></div> : null}
               </>
             ) : null}
 
@@ -1053,8 +1107,8 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
                 <button type="button" className="pk-btn" disabled={locked} onClick={batchConvert}>批量转 WebP</button>
               </div>
             ) : null}
-            {progress ? <div className="sa-batch-progress">{progress}</div> : null}
-            {busy ? <div className="sa-progress"><i style={{ width: '40%' }} /></div> : null}
+            {progress && <div className="sa-batch-progress">{progress.text}</div>}
+            {busy && !gifProgress && <TaskProgress ratio={progress?.ratio} label="图片处理进度" />}
             <div className="sa-batch-progress">
               {active.width} × {active.height} · {coreFormatBytes(active.bytes)}{active.kind === 'video' ? ` · ${(active.durationMs / 1000).toFixed(1)}s` : ''} · {active.name}
             </div>

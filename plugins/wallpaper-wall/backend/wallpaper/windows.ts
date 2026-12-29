@@ -11,7 +11,7 @@ param([Parameter(Mandatory = $true)][string]$RequestPath)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
-$request = Get-Content -LiteralPath $RequestPath -Raw | ConvertFrom-Json
+$request = Get-Content -LiteralPath $RequestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -52,31 +52,34 @@ public static class WallpaperApi {
         return rows;
     }
 
-    public static string Set(string path, int position, int monitorIndex) {
+    public static bool Started { get; private set; }
+    public static string[] Set(string path, int position, string[] targets, string[] confirmed) {
         var dw = (IDesktopWallpaper)new DesktopWallpaperClass();
-        int hr = dw.SetPosition(position);
-        if (hr != 0) Marshal.ThrowExceptionForHR(hr);
-        uint count;
-        hr = dw.GetMonitorDevicePathCount(out count);
-        if (hr != 0) Marshal.ThrowExceptionForHR(hr);
-        if (count == 0) throw new InvalidOperationException("没有可用的显示器");
-        if (monitorIndex >= 0) {
-            if ((uint)monitorIndex >= count) throw new ArgumentOutOfRangeException("monitorIndex");
-            string id;
-            hr = dw.GetMonitorDevicePathAt((uint)monitorIndex, out id);
-            if (hr != 0) Marshal.ThrowExceptionForHR(hr);
-            hr = dw.SetWallpaper(id, path);
-            if (hr != 0) Marshal.ThrowExceptionForHR(hr);
-        } else {
-            for (uint i = 0; i < count; i++) {
-                string id;
-                hr = dw.GetMonitorDevicePathAt(i, out id);
-                if (hr != 0) Marshal.ThrowExceptionForHR(hr);
-                hr = dw.SetWallpaper(id, path);
-                if (hr != 0) Marshal.ThrowExceptionForHR(hr);
-            }
+        var rows = List();
+        if (rows.Length == 0) throw new InvalidOperationException("没有可用的显示器");
+        var ids = Array.ConvertAll(rows, row => row.Split('|')[1]);
+        if (confirmed != null && (confirmed.Length != ids.Length || Array.Exists(confirmed, id => Array.IndexOf(ids, id) < 0)))
+            throw new InvalidOperationException("显示器已变化，请重新选择");
+        if (targets == null) targets = ids;
+        if (targets.Length == 0) throw new InvalidOperationException("请先选择显示器");
+        foreach (string id in targets) {
+            RECT rect;
+            if (String.IsNullOrEmpty(id) || Array.IndexOf(ids, id) < 0 || dw.GetMonitorRECT(id, out rect) != 0)
+                throw new InvalidOperationException("显示器已变化，请重新选择");
         }
-        return "ok";
+        if (position == 5 && targets.Length != ids.Length)
+            throw new InvalidOperationException("跨屏填充需要先选择全部显示器");
+        // Windows 的填充设置影响全桌面。先核对整批设备，再用设备路径逐个提交。
+        Started = true;
+        int hr = dw.SetPosition(position);
+        if (hr != 0) throw new InvalidOperationException("设置桌面填充方式失败");
+        int applied = 0;
+        foreach (string id in targets) {
+            hr = dw.SetWallpaper(id, path);
+            if (hr != 0) throw new InvalidOperationException("已更换 " + applied + " 块屏幕，后续应用失败。桌面填充方式已更新。");
+            applied++;
+        }
+        return Array.FindAll(rows, row => Array.IndexOf(targets, row.Split('|')[1]) >= 0);
     }
 
     public static string Get(int monitorIndex) {
@@ -101,12 +104,20 @@ $position = switch ([string]$request.fit) {
   'span' { 5 }
   default { 4 }
 }
-$monitor = if ($null -eq $request.monitorIndex) { -1 } else { [int]$request.monitorIndex }
+$specific = $null -ne $request.targets
+$targets = $null
+if ($specific) { $targets = [string[]]@($request.targets) }
 try {
-  $result = [WallpaperApi]::Set($path, $position, $monitor)
-  @{ ok = $true; result = $result; monitors = @([WallpaperApi]::List()) } | ConvertTo-Json -Depth 4 -Compress
+  $confirmed = $null
+  if ($null -ne $request.confirmed) { $confirmed = [string[]]@($request.confirmed) }
+  $monitors = [WallpaperApi]::Set($path, $position, $targets, $confirmed)
+  @{ ok = $true; monitors = @($monitors) } | ConvertTo-Json -Depth 4 -Compress
 } catch {
   $comError = $_.Exception.Message
+  if ($specific -or [WallpaperApi]::Started) {
+    @{ ok = $false; error = $comError } | ConvertTo-Json -Depth 3 -Compress
+    return
+  }
   Add-Type -TypeDefinition @'
 using System.Runtime.InteropServices;
 public static class NativeWallpaper {
@@ -206,8 +217,8 @@ $value = (Get-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name Wallpaper -
 if ($value) { Write-Output ("0|" + $value) }
 `
 
-export function buildWindowsSetRequest(path: string, fit: WallpaperFit, monitorIndex: number | null): string {
-  return JSON.stringify({ path, fit, monitorIndex })
+export function buildWindowsSetRequest(path: string, fit: WallpaperFit, targets: string[] | null, confirmed?: string[]): string {
+  return JSON.stringify({ path, fit, targets, confirmed })
 }
 
 export async function runPowerShell(script: string, extraArgs: string[] = [], timeoutMs = 30_000): Promise<string> {
@@ -242,22 +253,21 @@ export async function windowsListDisplays(): Promise<DisplayInfo[]> {
   }
 }
 
-export async function windowsSetStatic(path: string, fit: WallpaperFit, monitorIndex: number | null): Promise<SetWallpaperResult> {
+export async function windowsSetStatic(path: string, fit: WallpaperFit, targets: string[] | null, confirmed?: string[]): Promise<SetWallpaperResult> {
   const paths = await ensurePluginPaths()
-  const requestFile = join(paths.cache, `wallpaper-request-${process.pid}-${Date.now()}.json`)
-  await writeFile(requestFile, buildWindowsSetRequest(path, fit, monitorIndex), 'utf8')
+  const requestFile = join(paths.cache, `wallpaper-request-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.json`)
+  await writeFile(requestFile, buildWindowsSetRequest(path, fit, targets, confirmed), 'utf8')
   try {
     const stdout = await runPowerShell(WINDOWS_SET_SCRIPT, ['-RequestPath', requestFile])
     const parsed = parseWindowsResult(stdout)
     if (!parsed.ok) fail('WALLPAPER_SET_FAILED', parsed.error || 'Windows 壁纸设置失败')
-    const displays = parsed.monitors.length ? parseWindowsMonitorLines(parsed.monitors.join('\n')) : await windowsListDisplays()
-    const selected = monitorIndex == null ? displays : displays.filter(display => display.index === monitorIndex)
+    const displays = parseWindowsMonitorLines(parsed.monitors.join('\n'))
+    if (targets && targets.some(id => !displays.some(display => display.id === 'win:' + id))) {
+      fail('WALLPAPER_SET_FAILED', '缺少指定显示器的应用回执，请核对当前桌面')
+    }
     return {
       ok: true,
-      applied: (selected.length ? selected : displays).map(display => ({
-        displayId: String(display.index),
-        path,
-      })),
+      applied: displays.map(display => ({ displayId: display.id, path })),
       message: parsed.note,
     }
   } finally {
@@ -273,7 +283,7 @@ $rows = [WallpaperApi]::List()
 foreach ($row in $rows) {
   $parts = $row -split '\|'
   $path = [WallpaperApi]::Get([int]$parts[0])
-  Write-Output ("{0}|{1}" -f $parts[0], $path)
+  Write-Output ("win:{0}|{1}" -f $parts[1], $path)
 }
 `)
   } catch {
@@ -301,11 +311,11 @@ export function parseWindowsMonitorLines(output: string): DisplayInfo[] {
       const top = Number(topText)
       const right = Number(rightText)
       const bottom = Number(bottomText)
-      if (!Number.isSafeInteger(index) || !Number.isFinite(left) || !Number.isFinite(top) || !Number.isFinite(right) || !Number.isFinite(bottom)) return null
+      if (!deviceId || !Number.isSafeInteger(index) || !Number.isFinite(left) || !Number.isFinite(top) || !Number.isFinite(right) || !Number.isFinite(bottom)) return null
       const width = Math.max(0, right - left)
       const height = Math.max(0, bottom - top)
       return {
-        id: String(index),
+        id: 'win:' + deviceId,
         index,
         name: `显示器 ${index + 1}`,
         width,

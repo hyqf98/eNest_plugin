@@ -6,7 +6,7 @@ import '@enest/plugin-kit/tool-settings.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'image-gen', family: 'editor', scope: '#root',
-  regions: { navigation: '.ig-rail', main: '.ig-stage', auxiliary: '.ig-composer' }
+  regions: { navigation: '.ig-studio-nav, .ig-rail', main: '.ig-stage, .ig-insp', auxiliary: '.ig-composer' }
 })
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'

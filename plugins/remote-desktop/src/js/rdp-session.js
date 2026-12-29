@@ -25,6 +25,7 @@
   }
 
   let wasmModule = null
+  let scanCodes = null
   async function loadWasm() {
     if (wasmModule) return wasmModule
     // 本文件位于 assets/js/ → 上两级即插件根；显式相对路径，避免 baseURI 差异
@@ -37,7 +38,9 @@
 
   function createRdpSession(profile, options = {}) {
     const host = api()
-    const { SessionBuilder, DesktopSize, Extension } = {}
+    let viewOnly = true
+    let clipboardTimer = null
+    options.canvas.dataset.viewOnly = '1'
     let session = null
     let transport = null
     let activityToken = null
@@ -48,21 +51,28 @@
     let lastStats = { fps: 0, latencyMs: 0, encoding: 'RDP', resolution: '' }
     let lastClipboard = ''
 
-    const listeners = { state: [], stats: [], disconnect: [] }
+    const listeners = { state: [], stats: [], connected: [], disconnect: [] }
     const emit = (name, payload) => { for (const fn of listeners[name]) { try { fn(payload) } catch { /* listener fault */ } } }
     let stateValue = { phase: 'idle', reason: '' }
     const setState = (phase, reason = '') => { stateValue = { phase, reason }; emit('state', { ...stateValue }) }
 
     async function connect({ reconnect = true } = {}) {
       if (disposed) return
+      cleanupLink()
       setState(reconnectAttempts > 0 ? 'reconnecting' : 'connecting')
       try {
+        options.checkProfile?.()
         if (!activityToken) {
           try { activityToken = await host?.runtime?.acquireActivity?.('rdp:rdp-session') } catch { /* 可选 */ }
         }
+        if (disposed) return disconnect()
         const wasm = await loadWasm()
+        scanCodes ??= await global.NovncLoader.scanCodes()
+        if (disposed) return
         transport = await openTransport(profile, options)
+        if (disposed) return cleanupLink()
         const builder = new wasm.SessionBuilder()
+        let linkedSession
         builder.username(options.username ?? profile.username ?? '')
         builder.password(options.password ?? '')
         builder.destination(`${profile.host}:${profile.port}`)
@@ -78,6 +88,7 @@
         } catch { /* 光标回调可选 */ }
         try {
           builder.remoteClipboardChangedCallback(async function (data) {
+            if (disposed || viewOnly || linkedSession !== session) return
             const text = data?.parseText?.() ?? ''
             if (text && text !== lastClipboard && host?.clipboard?.writeText) {
               lastClipboard = text
@@ -86,7 +97,9 @@
           })
         } catch { /* 剪贴板回调可选 */ }
 
-        session = await builder.connect()
+        const current = await builder.connect()
+        if (disposed) return current.shutdown()
+        linkedSession = session = current
         const size = session.desktopSize()
         options.canvas.width = size.width
         options.canvas.height = size.height
@@ -98,6 +111,7 @@
         hookLocalClipboard()
         runPromise = session.run()
         runPromise.then(info => {
+          if (current !== session) return
           const reason = safeReason(info)
           stopRun()
           setState('error', reason || '会话已结束')
@@ -105,6 +119,7 @@
           cleanupLink()
           if (reconnect && !disposed) scheduleReconnect()
         }).catch(err => {
+          if (current !== session) return
           stopRun()
           setState('error', friendlyError(err))
           emit('disconnect', { reason: String(err?.message || err), wasConnected: true })
@@ -113,10 +128,10 @@
         })
       } catch (err) {
         cleanupLink()
+        if (disposed) return
         setState('error', friendlyError(err))
         emit('disconnect', { reason: String(err?.message || err), wasConnected: false })
         if (reconnect && !disposed && reconnectAttempts === 0 && options.autoRetry !== false) scheduleReconnect()
-        else if (!reconnect) throw err
       }
     }
 
@@ -124,17 +139,18 @@
       try { return typeof info?.reason === 'function' ? info.reason() : String(info?.reason ?? '') } catch { return '' }
     }
 
-    let clipboardHooked = false
     async function hookLocalClipboard() {
-      if (clipboardHooked || !host?.clipboard?.readText) return
-      clipboardHooked = true
-      setInterval(async () => {
-        if (disposed || !session || document.hidden) return
+      if (clipboardTimer || !host?.clipboard?.readText) return
+      clipboardTimer = setInterval(async () => {
+        const current = session
+        if (disposed || !current || viewOnly || document.hidden) return
         try {
           const text = await host.clipboard.readText()
-          if (text && text !== lastClipboard) {
+          if (!viewOnly && current === session && text && text !== lastClipboard) {
             lastClipboard = text
-            session.onClipboardPaste(new wasmModule.ClipboardData(text))
+            const content = new wasmModule.ClipboardData()
+            content.addText('text/plain', text)
+            await current.onClipboardPaste(content)
           }
         } catch { /* 读取权限拒绝：静默 */ }
       }, 1000)
@@ -150,7 +166,23 @@
 
     function stopRun() { runPromise = null }
 
+    // 键鼠、锁定键和剪贴板共用同一只读状态。仅当前在线且资料允许的会话可恢复输入。
+    function setViewOnly(value) {
+      const wasWritable = !viewOnly
+      viewOnly = value !== false || !!profile.viewOnly || disposed || !session || stateValue.phase !== 'connected'
+      if (viewOnly) {
+        options.canvas.dataset.viewOnly = '1'
+        if (wasWritable) session?.releaseAllInputs()
+      } else {
+        delete options.canvas.dataset.viewOnly
+      }
+      return viewOnly
+    }
+
     function cleanupLink() {
+      clearInterval(clipboardTimer)
+      clipboardTimer = null
+      try { setViewOnly(true) } catch { /* 链路可能已断开，继续释放传输 */ }
       if (session) { try { session.shutdown() } catch { /* 已停 */ } ; session = null }
       if (transport) { const t = transport; transport = null; void t.close() }
     }
@@ -165,17 +197,22 @@
 
     return {
       connect: () => connect({ reconnect: false }),
-      reconnectNow: () => { if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null } void connect({ reconnect: true }) },
+      reconnectNow: () => {
+        if (stateValue.phase === 'connecting' || stateValue.phase === 'reconnecting' && !reconnectTimer) return
+        clearTimeout(reconnectTimer)
+        reconnectTimer = null
+        void connect()
+      },
       disconnect,
-      applyInputs(transaction) { try { session?.applyInputs(transaction) } catch { /* 会话未就绪 */ } },
-      synchronizeLockKeys(caps, num, scroll) { try { session?.synchronizeLockKeys(caps, num, scroll) } catch { /* 可选 */ } },
+      applyInputs(transaction) { try { if (!viewOnly) session?.applyInputs(transaction) } catch { /* 会话未就绪 */ } },
+      synchronizeLockKeys(caps, num, scroll) { try { if (!viewOnly) session?.synchronizeLockKeys(scroll, num, caps, false) } catch { /* 可选 */ } },
       resize(w, h) { try { session?.resize(w, h) } catch { /* 可选 */ } },
       screenshot() {
         try { return options.canvas.toDataURL('image/png') } catch { return null }
       },
       setQuality() { /* RDP 编码由服务端协商，画质档仅 UI 占位 */ },
       setZoom() { /* 缩放由容器 data-zoom 控制，canvas 不缩放位面 */ },
-      setViewOnly(value) { if (value) { options.canvas.dataset.viewOnly = '1' } else { delete options.canvas.dataset.viewOnly } },
+      setViewOnly,
       get stats() { return { ...lastStats } },
       get state() { return { ...stateValue } },
       get protocol() { return 'rdp' },
@@ -187,15 +224,6 @@
   function attachRdpInput(canvas, sessionApi) {
     const listeners = []
     const on = (target, type, fn, opts) => { target.addEventListener(type, fn, opts); listeners.push(() => target.removeEventListener(type, fn, opts)) }
-    let pendingInputs = null
-    const transaction = () => {
-      if (!pendingInputs) pendingInputs = []
-      return {
-        add: event => pendingInputs.push(event),
-        commit: () => { const batch = pendingInputs; pendingInputs = null; return batch }
-      }
-    }
-
     // 输入上下文：canvas 获焦即接管（overlay），Esc 等壳子键不吞（quick 模式）
     const focusIn = () => { api()?.ui?.setInputContext?.('overlay') }
     on(canvas, 'focusin', focusIn)
@@ -205,12 +233,13 @@
       try {
         const wasm = wasmModule
         const txn = new wasm.InputTransaction()
-        for (const event of events) txn.add(event)
+        for (const event of events) txn.addEvent(event)
         sessionApi.applyInputs(txn)
       } catch { /* wasm 未就绪 */ }
     }
 
     const mouseEvent = (type, event) => {
+      if (canvas.dataset.viewOnly === '1') return
       const rect = canvas.getBoundingClientRect()
       if (!rect.width || !rect.height || !canvas.width || !canvas.height) return
       // The live rect already includes local scroll offsets; do not add scrollLeft/Top again.
@@ -218,16 +247,13 @@
       const y = Math.max(0, Math.min(canvas.height - 1, Math.round((event.clientY - rect.top) * (canvas.height / rect.height))))
       const wasm = wasmModule
       if (!wasm) return
-      let deviceEvent
-      if (type === 'move') deviceEvent = new wasm.DeviceEvent.MouseMove(x, y)
-      else {
-        const button = event.button === 2 ? wasm.MouseButton.RIGHT : event.button === 1 ? wasm.MouseButton.MIDDLE : wasm.MouseButton.LEFT
-        deviceEvent = type === 'down' ? new wasm.DeviceEvent.MouseDown(button) : new wasm.DeviceEvent.MouseUp(button)
-      }
-      send([deviceEvent])
+      const events = [wasm.DeviceEvent.mouseMove(x, y)]
+      if (type === 'down') events.push(wasm.DeviceEvent.mouseButtonPressed(event.button))
+      if (type === 'up') events.push(wasm.DeviceEvent.mouseButtonReleased(event.button))
+      send(events)
     }
     on(canvas, 'mousemove', e => mouseEvent('move', e))
-    on(canvas, 'mousedown', e => { e.preventDefault(); mouseEvent('down', e) })
+    on(canvas, 'mousedown', e => { e.preventDefault(); canvas.focus({ preventScroll: true }); mouseEvent('down', e) })
     on(canvas, 'mouseup', e => mouseEvent('up', e))
     on(canvas, 'contextmenu', e => e.preventDefault())
 
@@ -235,14 +261,13 @@
       event.preventDefault()
       const wasm = wasmModule
       if (!wasm) return
-      const steps = Math.max(-127, Math.min(127, Math.round(-event.deltaY / 100)))
-      send(steps !== 0 ? [new wasm.DeviceEvent.MouseWheelVertical(steps)] : [])
+      if (event.deltaY) send([wasm.DeviceEvent.wheelRotations(true, -event.deltaY, event.deltaMode)])
     }
     on(canvas, 'wheel', wheelEvent, { passive: false })
 
     const keyEvent = (down, event) => {
       // 壳子键保留：quick 下 Esc 交给壳子；⌘Enter（展开桌面）不吞
-      const host = api()
+      if (canvas.dataset.viewOnly === '1') return
       const quick = document.documentElement.dataset.mode === 'quick' || document.querySelector('#app[data-mode="quick"]')
       if (event.key === 'Escape' && quick && !event.shiftKey) return
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') return
@@ -250,43 +275,14 @@
       event.stopPropagation()
       const wasm = wasmModule
       if (!wasm) return
-      const mods = mapModifiers(event)
-      const events = []
-      const pb = (code, pressed) => events.push(new wasm.DeviceEvent.KeyCode(code, pressed))
-      // 修饰键位同步（mac Cmd → Ctrl）
-      if (event.ctrlKey || (IS_MAC && event.metaKey)) pb('ControlLeft', down && mods.ctrl)
-      if (event.metaKey && !IS_MAC) pb('MetaLeft', down && event.metaKey)
-      if (event.altKey) pb('AltLeft', down && mods.alt)
-      if (event.shiftKey) pb('ShiftLeft', down && mods.shift)
-      // 主键：KeyX / DigitN / 系统键名（wasm KeyCode 枚举字符串）
-      const code = normalizeKeyCode(event.code)
-      if (code) pb(code, down)
-      send(events)
+      const code = IS_MAC && /^(Meta|OS)/.test(event.code) ? 'ControlLeft' : event.code
+      const scanCode = scanCodes?.[code]
+      if (scanCode) send([down ? wasm.DeviceEvent.keyPressed(scanCode) : wasm.DeviceEvent.keyReleased(scanCode)])
     }
     on(canvas, 'keydown', e => keyEvent(true, e))
     on(canvas, 'keyup', e => keyEvent(false, e))
 
     return { destroy: () => { for (const off of listeners) off() } }
-  }
-
-  /** KeyboardEvent.code → ironrdp KeyCode 名（大部分同名；个别归一） */
-  function normalizeKeyCode(code) {
-    if (!code) return ''
-    const map = {
-      OSLeft: IS_MAC ? 'ControlLeft' : 'MetaLeft',
-      OSRight: IS_MAC ? 'ControlRight' : 'MetaRight',
-      Semicolon: 'Semicolon',
-      Quote: 'Quote',
-      BracketLeft: 'BracketLeft',
-      BracketRight: 'BracketRight',
-      Backslash: 'Backslash',
-      IntlBackslash: 'Backslash',
-      Comma: 'Comma',
-      Period: 'Period',
-      Slash: 'Slash',
-      IntlRo: 'Slash'
-    }
-    return map[code] || code
   }
 
   global.RdpSession = { create: createRdpSession, attachRdpInput, loadWasm, mapModifiers }

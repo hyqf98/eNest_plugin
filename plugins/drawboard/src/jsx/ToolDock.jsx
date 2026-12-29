@@ -1,32 +1,23 @@
-/** 悬浮工具只切换已有画板操作，保持画布坐标与桌面画板一致。 */
-import { Button } from '../ui/index.jsx'
-import { TOOLS, TOOL_ICONS } from '../js/toolset.mjs'
+/** 桌面常驻工具，小窗展开后复用同一组绘制入口。 */
+import { Button, MoreMenu } from '../ui/index.jsx'
+import { TOOLS } from '../js/toolset.mjs'
 import '../css/toolDock.css'
 
-export function ToolIcon({ name, size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={TOOL_ICONS[name]} />
-    </svg>
-  )
-}
+const shapes = new Set(['rect', 'ellipse', 'line', 'arrow'])
 
-export function ToolButton({ name, label, hint, ...props }) {
+export function ToolDock({ open, tool, onSelect, onImage, viewControls }) {
+  const shapeItems = TOOLS.filter(([key]) => shapes.has(key)).map(([key, label, hint]) => ({
+    key, label, hint, as: 'check', checked: tool === key, onCheckedChange: () => onSelect(key),
+  }))
   return (
-    <Button className="db-tool-button" aria-label={label} title={hint ? `${label} (${hint})` : label} {...props}>
-      <ToolIcon name={name} />
-    </Button>
-  )
-}
-
-export function ToolDock({ tool, onSelect, onImage }) {
-  return (
-    <div className="db-tool-dock" role="group" aria-label="绘图工具">
-      {TOOLS.map(([name, label, hint]) => (
-        <ToolButton key={name} name={name} label={label} hint={name === 'eraser' ? 'E，⇧E 局部擦除' : hint}
-          aria-keyshortcuts={hint} pressed={name === 'image' ? undefined : tool === name || (tool === 'eraser-partial' && name === 'eraser')}
-          onClick={name === 'image' ? onImage : () => onSelect(name)} />
+    <div className={open ? 'db-tool-dock db-tool-dock-open' : 'db-tool-dock'} role="group" aria-label="绘图工具">
+      {TOOLS.filter(([key]) => !shapes.has(key)).map(([key, label, hint]) => (
+        <Button key={key} className="db-action" title={hint} aria-keyshortcuts={hint}
+          pressed={key === 'image' ? undefined : tool === key || (tool === 'eraser-partial' && key === 'eraser')}
+          onClick={key === 'image' ? onImage : () => onSelect(key)}>{key === 'image' ? '插图' : label}</Button>
       ))}
+      <MoreMenu label="图形" ariaLabel="选择图形" buttonClassName="db-action db-shapes" items={shapeItems} />
+      <div className="db-narrow-control db-view-controls">{viewControls}</div>
     </div>
   )
 }

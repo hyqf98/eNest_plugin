@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DSH 运行任务</title>
+  <link rel="stylesheet" href="card.css">
+</head>
+<body>
+  <button type="button" aria-label="打开 DSH 驾驶舱" aria-describedby="content error">
+    <span id="content">
+      <span class="heading">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
+        <strong>DSH</strong>
+        <span id="summary">正在读取任务…</span>
+        <svg class="arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </span>
+      <span id="tasks"></span>
+      <span id="note"></span>
+    </span>
+    <span id="error" role="status"></span>
+  </button>
+  <template id="item">
+    <span class="item"><span class="title"></span><span class="source"></span><span class="time"></span></span>
+  </template>
+  <script src="card.js"></script>
+</body>
+</html>

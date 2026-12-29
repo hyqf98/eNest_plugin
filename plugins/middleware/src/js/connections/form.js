@@ -6,13 +6,15 @@
  * - 编辑不回显密码（placeholder「留空保持不变」）；visibleWhen 控制字段联动显隐
  * - 同一时刻只允许一个抽屉（drawerState）
  */
-import { el, helpDisclosure } from '@mw/components.js'
+import { el, runner, helpDisclosure } from '@mw/components.js'
 import { createDialog } from '@enest/plugin-kit/workbench'
 import { kindList, descriptorOf, connectionFieldsOf, pathValue, driverCatalogIssue } from '@mw/kinds.js'
 import { CONNECTION_PATTERNS as PATTERNS } from '@mw/constants.js'
 import api from '@mw/api.js'
 import store from '@mw/store.js'
-import { openConnTab, forgetSessionCaps } from '@mw/tabs.js'
+import { openConnTab, forgetSessionCaps, renderAll } from '@mw/tabs.js'
+import { closeNavigation } from '@mw/tree/navigation.js'
+import { isHome } from '@mw/tree/state.js'
 
 import { getByPath, setByPath } from './fields.js'
 import { connectionActionsTemplate, connectionFormTemplate, renderFieldsHtml } from './templates.js'
@@ -39,6 +41,7 @@ export function openConnectionDrawer(existing = null, preferredKind = null) {
     return
   }
   const editing = !!existing
+  const fromHome = isHome()
   const c = existing
     ? structuredClone(existing)
     : { id: store.uid('mwc'), kind: descriptorOf(preferredKind)?.kind ?? kinds[0].kind, name: '', env: 'dev', readOnly: false, note: '' }
@@ -57,7 +60,7 @@ export function openConnectionDrawer(existing = null, preferredKind = null) {
   fieldHost.after(fieldHelp)
   const footer = document.createElement('footer')
   footer.className = 'mw-dialog-footer connection-actions'
-  footer.innerHTML = connectionActionsTemplate()
+  footer.innerHTML = connectionActionsTemplate(fromHome)
   root.append(footer)
   let backdropPointer = false
   const onBackdrop = ({ target, clientX, clientY }) => {
@@ -227,7 +230,7 @@ export function openConnectionDrawer(existing = null, preferredKind = null) {
     const btn = e.currentTarget
     btn.disabled = true
     const old = btn.textContent
-    btn.textContent = '测试中…'
+    btn.replaceChildren(runner(), '测试中…')
     setTip('正在测试连接…')
     try {
       const conn = readForm()
@@ -256,11 +259,16 @@ export function openConnectionDrawer(existing = null, preferredKind = null) {
       const conn = readForm()
       validate(conn)
       await persistSecrets(conn)
-      forgetSessionCaps(conn.id)
-      store.upsertConnection(conn)
-      store.flush().catch(() => {})
+      await store.saveConnection(conn)
+      if (existing) forgetSessionCaps(conn.id)
       close()
-      await openConnTab(conn.id)
+      if (fromHome) {
+        closeNavigation()
+        renderAll()
+        const card = document.querySelector('[data-mw-id="' + CSS.escape(conn.id) + '"]')
+        card?.scrollIntoView({ block: 'nearest' })
+        card?.querySelector('[data-dash-action]')?.focus({ preventScroll: true })
+      } else await openConnTab(conn.id)
       void api.toast(`连接「${conn.name}」已保存`, 'success')
     } catch (err) {
       setTip(err?.message || String(err), 'err')

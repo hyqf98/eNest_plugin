@@ -3,7 +3,7 @@
  * Storage keys unchanged: ssh.profiles/groups/history/snippets/ui
  * React 视图（jsx/App.jsx）提交后动态 import 本文件；boot 内再动态 import mcp.js。
  */
-import { sshIndexedView } from './launch-index.js'
+import { failSshStartup } from './launch-index.js'
 import { boot } from './app/boot.js'
 
-void boot().catch(error => sshIndexedView.fail(error))
+void boot().catch(failSshStartup)

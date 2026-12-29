@@ -69,7 +69,9 @@ export function createClipboardApi(host) {
     remove: id => call('remove', [id]),
     clear: () => call('clear'),
     preferencesChanged: () => call('preferencesChanged'),
-    setPreferences: preferences => call('setPreferences', [preferences]),
+    getPreferences: () => call('getPreferences'),
+    previewPreferences: preferences => call('previewPreferences', [preferences]),
+    setPreferences: (preferences, removed) => call('setPreferences', removed == null ? [preferences] : [preferences, removed]),
     onChange(callback) {
       if (typeof api.on !== 'function') return () => {}
       const listener = payload => { if (payload?.event === 'history.changed') callback(payload.data) }

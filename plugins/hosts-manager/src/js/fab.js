@@ -19,12 +19,12 @@ import { COMMON_ID, SYSTEM_ID } from './model.js'
  */
 export function fabAction({ selected, dirty, switchedTo }) {
   if (dirty) {
-    if (selected === SYSTEM_ID) return { action: 'saveSystem', label: '保存到系统' }
-    return { action: 'save', label: '保存' }
+    if (selected === SYSTEM_ID) return { action: 'saveSystem', label: '写入系统' }
+    return { action: 'save', label: selected === COMMON_ID ? '保存公共规则' : '保存模板' }
   }
   if (selected === SYSTEM_ID || selected === COMMON_ID) return null
   if (selected === switchedTo) return null
-  return { action: 'switch', label: '切换到此环境' }
+  return { action: 'switch', label: '应用到系统' }
 }
 
 /** 左栏某一项是不是「已写入系统」的那个环境。公共和系统当前不是环境，永远不算生效。 */

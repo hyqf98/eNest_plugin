@@ -1,25 +1,27 @@
-/**
- * TopTools —— 右上角的工具条。「下载」图标点开是菜单，收「从链接安装」「扫描本机」；旁边是「设置」。
- * 图标全部来自共享图标库，一个线宽、一个尺寸，选中只变色不加底。
- */
-import { pkIcon } from '@enest/plugin-kit/icons'
+/** 两个列表共用搜索行，切到详情前保留各自的检索词。 */
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/index.jsx'
 
-const icon = name => <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(name) }} />
-
-export function TopTools({ onInstallFromLink, onScan, onSettings }) {
+export function TopTools({ nav, onNav, query, onQuery, onInstallFromLink, onScan, hasResults, pending, onResults, onSettings }) {
+  const placeholder = nav === 'discover' ? '搜索技能' : '搜索已安装技能'
   return (
-    <div className="sm-top-tools" role="toolbar" aria-label="工具">
+    <header className="sm-top-tools">
+      <nav className="sm-seg" aria-label="技能列表">
+        <button type="button" aria-current={nav === 'discover' ? 'page' : undefined} onClick={() => onNav('discover')}>发现</button>
+        <button type="button" aria-current={nav === 'installed' ? 'page' : undefined} onClick={() => onNav('installed')}>已安装</button>
+      </nav>
+      <label className="sm-search">
+        <input type="search" value={query} onChange={e => onQuery(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+        {!query && <span className="sm-kbd">/</span>}
+      </label>
+      <button type="button" className="sm-btn" onClick={onInstallFromLink}>从链接安装</button>
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button type="button" className="sm-tt-btn" aria-label="下载" title="下载">{icon('download')}</button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent aria-label="下载">
-          <DropdownMenuItem onSelect={onInstallFromLink}>{icon('link')}<span className="pk-menu-label">从链接安装</span></DropdownMenuItem>
-          <DropdownMenuItem onSelect={onScan}>{icon('search')}<span className="pk-menu-label">扫描本机</span></DropdownMenuItem>
+        <DropdownMenuTrigger asChild><button type="button" className="sm-btn">更多{pending > 0 && ' · ' + pending}</button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" aria-label="更多">
+          <DropdownMenuItem onSelect={onScan}>重新扫描</DropdownMenuItem>
+          <DropdownMenuItem disabled={!hasResults} onSelect={onResults}>本次安装{pending > 0 && ' · ' + pending + ' 项未完成'}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onSettings}>设置</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <button type="button" className="sm-tt-btn" aria-label="设置" title="设置" onClick={onSettings}>{icon('settings')}</button>
-    </div>
+    </header>
   )
 }

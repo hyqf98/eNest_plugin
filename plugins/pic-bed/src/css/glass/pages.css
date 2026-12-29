@@ -6,14 +6,18 @@
 /* ── 上传页 ───────────────────────────────────────────────── */
 
 html[data-pk-glass] #root .pb-upload {
-  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: var(--glass-space-4);
   flex: 1 1 auto;
 }
 
-/* 拖入文件时高亮放置区域，平时与工作区共用底色。 */
+/* 淡色底和点线标出可放置的边界，拖入文件时高亮。 */
 html[data-pk-glass] #root .pb-dropzone {
   padding: var(--glass-space-5);
+  background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%), var(--pk-glass-inset);
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 25%, var(--glass-line));
+  border-radius: 22px;
   transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 200ms cubic-bezier(.18, .9, .24, 1.12);
 }
 html[data-pk-glass] #root .pb-dropzone.is-dragging {
@@ -27,10 +31,47 @@ html[data-pk-glass] #root .pb-dropzone.is-dragging {
     inset 0 1px 0 color-mix(in srgb, #ffffff 62%, transparent);
   transform: scale(1.006);
 }
-html[data-pk-glass] #root .pb-dropzone-icon { color: var(--glass-accent-ink); }
+/* 三张错开的风景拍立得，中心照片带上传图标。 */
+html[data-pk-glass] #root .pb-dropzone-icon {
+  position: relative;
+  flex: none;
+  width: 192px;
+  height: 130px;
+  margin-bottom: 24px;
+}
+#root .pb-print {
+  position: absolute;
+  width: 88px;
+  height: 103px;
+  border: 6px solid #fff;
+  border-bottom-width: 16px;
+  border-radius: 9px;
+  box-shadow: 0 8px 18px #18264424, 0 1px 3px #18264412;
+  background:
+    radial-gradient(circle at 66% 25%, #ffefb4 0 10%, transparent 11%),
+    linear-gradient(147deg, transparent 59%, #275986 60%),
+    linear-gradient(37deg, #4d8ea7 41%, transparent 42%),
+    linear-gradient(#81bdea, #efefed);
+  transform: translateY(-7px);
+}
+#root .pb-print:first-child { transform: translate(-46px, 6px) rotate(-19deg); filter: hue-rotate(305deg); }
+#root .pb-print:nth-child(2) { transform: translate(46px, 6px) rotate(19deg); filter: hue-rotate(165deg); }
+#root .pb-print-cloud {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 4px 10px #12253821;
+}
 html[data-pk-glass] #root .pb-dropzone-title {
   margin: 0 0 var(--glass-space-1);
-  font-size: var(--glass-text-lg);
+  font-family: inherit;
+  font-size: clamp(18px, 2.1vw, 25px);
   font-weight: var(--glass-weight-semibold);
   letter-spacing: -0.025em;
 }
@@ -42,6 +83,8 @@ html[data-pk-glass] #root .pb-dropzone-body {
 html[data-pk-glass] #root .pb-dropzone-body strong { font-weight: var(--glass-weight-semibold); }
 html[data-pk-glass] #root .pb-dropzone-hint { color: var(--text-3); font-size: var(--glass-text-sm); }
 html[data-pk-glass] #root .pb-dropzone-actions { gap: var(--glass-space-2); }
+.pb-upload-setup { align-items: center; justify-content: safe center; overflow: auto; }
+html[data-pk-glass] #root .pb-upload-setup .pk-btn { margin-top: 14px; min-height: 36px; padding-inline: 18px; }
 
 /* 上传记录使用行分隔。 */
 html[data-pk-glass] #root .pb-queue { padding: var(--glass-space-2) 0; }
@@ -72,68 +115,116 @@ html[data-pk-glass] #root .pb-task-name {
   font-weight: var(--glass-weight-medium);
 }
 html[data-pk-glass] #root .pb-task-url { font-size: var(--glass-text-xs); }
-html[data-pk-glass] #root .pb-task-bar { height: 3px; border-radius: var(--glass-radius-pill); background: color-mix(in srgb, var(--text) 8%, transparent); }
-html[data-pk-glass] #root .pb-task-bar > span { border-radius: var(--glass-radius-pill); }
-html[data-pk-glass] #root .pb-queue-empty { text-align: center; color: var(--text-3); font-size: var(--glass-text-sm); }
 
 /* ── 设置页 ───────────────────────────────────────────────── */
 
+/* 让设置组在大窗居中。表单变长时取消自动外边距，滚动从第一项开始。 */
 html[data-pk-glass] #root .pb-settings-body {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding-bottom: var(--glass-space-2);
+  container-type: inline-size;
+  padding: 8px 4px;
+  scrollbar-width: thin;
 }
-html[data-pk-glass] #root .pb-settings-2col {
-  /* 两栏设置按较高的一栏对齐。 */
-  flex: 0 0 auto;
-  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
-  gap: var(--glass-space-3);
-  align-items: stretch;
-}
-
-/* 图床编辑表单：占满主区宽度，字段列限宽，一行读起来不费劲 */
-html[data-pk-glass] #root .pb-bed-form {
-  width: 100%;
-  max-width: 760px;
-}
-html[data-pk-glass] #root .pb-bed-form .pb-field { max-width: 520px; }
-
-/* 设置通过标题与列间距分组。 */
+.pb-settings-body > * { flex: none; margin: auto; width: min(100%, 768px); }
+.pb-settings-overview { display: grid; gap: clamp(20px, 5vh, 42px); }
+/* 编辑页只滚动字段，标题、错误和底栏始终占用自己的高度。 */
+html[data-pk-glass] #root .pb-settings-body.is-editing { padding-block: 0; overflow: hidden; }
+html[data-pk-glass] #root .pb-bed-form { flex: 1; min-height: 0; width: min(100%, 720px); padding-block: 0; }
+#root .pb-bed-form .pb-card-head, #root .pb-bed-form .pb-form-actions { flex: none; }
+#root .pb-bed-form-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; margin: 0 -4px; }
+#root .pb-form-group { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding-bottom: 12px; }
+#root .pb-form-group h3 { grid-column: 1 / -1; margin: 0; font-size: var(--glass-text-base); }
+#root .pb-form-group > label:last-child:nth-child(even) { grid-column: 1 / -1; }
+#root .pb-form-group .pb-field-hint { overflow-wrap: anywhere; }
+#root .pb-bed-form .pb-form-actions { justify-content: space-between; border-top: 1px solid var(--glass-line); }
+#root .pb-bed-form .pb-form-error { flex: none; max-height: 17vh; overflow: auto; overflow-wrap: anywhere; margin-bottom: 8px; }
+#root .pb-dialog { display: flex; flex-direction: column; gap: 12px; background: linear-gradient(var(--surface, Canvas), var(--surface, Canvas)), Canvas; overflow: hidden; }
+#root .pb-remove-list { overflow: auto; font-size: var(--glass-text-sm); overflow-wrap: anywhere; }
+#root .pb-remove-list section + section { margin-top: 12px; }
+#root .pb-report { display: flex; align-items: center; gap: 8px; max-height: 20vh; overflow: auto; overflow-wrap: anywhere; }
+#root .pb-report span { flex: 1; }
+#root .pb-target, #root .pb-upload-actions, #root .pb-task-actions { display: flex; gap: 8px; align-items: center; }
+#root .pb-target, #root .pb-upload-actions { grid-column: 1 / -1; }
+#root .pb-target .pk-select-trigger { max-width: 65%; }
+#root .pb-upload-actions { border-top: 1px solid var(--glass-line); padding-top: 8px; }
+#root .pb-upload-actions span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#root .pb-task-bed { color: var(--text-2); font-size: var(--glass-text-xs); overflow-wrap: anywhere; }
+@container (max-width: 520px) { #root .pb-form-group { grid-template-columns: minmax(0, 1fr); } }
 html[data-pk-glass] #root .pb-card { display: flex; flex-direction: column; }
 html[data-pk-glass] #root .pb-card-head {
   gap: var(--glass-space-2);
-  margin-bottom: var(--glass-space-3);
-  min-height: var(--glass-control-md);
+  margin-bottom: 16px;
+  min-height: 32px;
 }
-
-/* 图床行：38px，与上传记录同族 */
+html[data-pk-glass] #root .pb-card-head .pb-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 620 18px/1.4 var(--font, system-ui);
+  margin: 0;
+}
+html[data-pk-glass] #root .pb-card-head h2.pb-section-title { font-size: clamp(20px, 3.5cqw, 26px); }
+.pb-providers {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+  gap: 8px;
+}
+html[data-pk-glass] #root .pb-provider {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 4px;
+  font: 550 13px/1.3 var(--font, system-ui);
+  color: var(--text);
+  cursor: pointer;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+html[data-pk-glass] #root .pb-provider:hover { background: var(--pk-glass-panel); }
+.pb-bed-icon {
+  --provider-tint: var(--accent);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  color: color-mix(in srgb, var(--provider-tint) 80%, var(--text));
+  background: color-mix(in srgb, var(--provider-tint) 13%, var(--pk-glass-panel));
+  border-radius: 32%;
+}
+.pb-bed-icon[data-kind="github"] { --provider-tint: var(--text); }
+.pb-bed-icon[data-kind="s3"] { --provider-tint: #d67519; }
+.pb-bed-icon[data-kind="smms"] { --provider-tint: #cc4f81; }
+.pb-bed-icon[data-kind="imgur"] { --provider-tint: #108968; }
+.pb-bed-icon[data-kind="custom"] { --provider-tint: #8350d7; }
+.pb-bed-icon[data-kind="piclist"] { --provider-tint: #168fa8; }
+.pb-provider .pb-bed-icon { width: 58px; height: 58px; }
+.pb-provider .pb-bed-icon svg { width: 30px; height: 30px; }
 html[data-pk-glass] #root .pb-bed-row {
-  min-height: var(--glass-row-h-roomy);
-  padding: var(--glass-space-1) var(--glass-space-2);
+  padding: 10px 0;
   border-bottom: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-xs);
-  transition: background 140ms ease;
+  border-radius: 0;
 }
 html[data-pk-glass] #root .pb-bed-row:last-child { border-bottom: 0; }
-html[data-pk-glass] #root .pb-bed-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-html[data-pk-glass] #root .pb-bed-main {
-  min-height: var(--glass-control-md);
-  padding: 0 var(--glass-space-2);
-  border-radius: var(--glass-radius-2xs);
-}
-html[data-pk-glass] #root .pb-bed-main:hover { background: transparent; }
-html[data-pk-glass] #root .pb-bed-name { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
-html[data-pk-glass] #root .pb-bed-kind { font-size: var(--glass-text-sm); }
+html[data-pk-glass] #root .pb-bed-main { padding: 0; align-items: center; gap: 14px; }
+html[data-pk-glass] #root .pb-bed-main:hover { background: transparent; color: var(--glass-accent-ink); }
+.pb-bed-info { display: grid; min-width: 0; gap: 3px; }
+html[data-pk-glass] #root .pb-bed-name { font-size: 15px; font-weight: 600; }
+html[data-pk-glass] #root .pb-bed-kind { font-size: 12px; color: var(--text-2); }
 /* 行内的「设为默认」「删除」常显但压低对比，悬停整行时才提到正常亮度 */
 html[data-pk-glass] #root .pb-bed-row .pb-icon-btn { color: var(--text-3); opacity: 0.55; }
 html[data-pk-glass] #root .pb-bed-row:hover .pb-icon-btn,
 html[data-pk-glass] #root .pb-bed-row .pb-icon-btn:focus-visible { opacity: 1; }
-
-html[data-pk-glass] #root .pb-hint { margin: 0; padding: var(--glass-space-3) var(--glass-space-2); color: var(--text-3); font-size: var(--glass-text-sm); }
 
 /* 表单：标签 13px 半粗在上，输入框 34px 在下，说明 11px 在下 */
 html[data-pk-glass] #root .pb-prefs,
@@ -169,32 +260,29 @@ html[data-pk-glass] #root .pb-back {
   font-weight: var(--glass-weight-medium);
 }
 
-/* 图床类型选择卡 */
-html[data-pk-glass] #root .pb-kind-grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: var(--glass-space-2); }
-html[data-pk-glass] #root .pb-kind {
-  gap: 3px;
-  padding: var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 40%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 40%, transparent);
-  transition: border-color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+/* 相关偏好同列对齐，自定义模板按链接格式展开。 */
+html[data-pk-glass] #root .pb-prefs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 36px;
+  row-gap: 14px;
 }
-html[data-pk-glass] #root .pb-kind:hover { border-color: var(--glass-line-strong); background: color-mix(in srgb, var(--surface) 58%, transparent); }
-html[data-pk-glass] #root .pb-kind:active:not(:disabled) { transform: scale(0.985); }
-html[data-pk-glass] #root .pb-kind.is-active {
-  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 52%),
-    color-mix(in srgb, var(--accent) 13%, transparent);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 14%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 52%, transparent);
+.pb-prefs .pb-template { grid-column: 1 / -1; grid-row: 2; }
+html[data-pk-glass] #root .pb-prefs .pb-field { min-width: 0; gap: 8px; }
+html[data-pk-glass] #root .pb-prefs .pb-field-label { font-size: 14px; }
+html[data-pk-glass] #root .pb-prefs .pb-field-hint { font-size: 12px; color: var(--text-2); }
+html[data-pk-glass] #root .pb-prefs > .pb-field-hint { grid-column: -2 / -1; margin-top: -10px; }
+html[data-pk-glass] #root .pb-prefs .pk-select-trigger { min-height: 38px; }
+html[data-pk-glass] #root .pb-service { gap: 26px; width: min(100%, 650px); }
+@container (max-width: 584px) {
+  html[data-pk-glass] #root .pb-prefs { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+  .pb-providers { grid-template-columns: repeat(auto-fit, minmax(77px, 1fr)); gap: 6px; }
+  html[data-pk-glass] #root .pb-provider { padding-block: 6px; font-size: 12px; gap: 6px; }
+  .pb-provider .pb-bed-icon { width: 42px; height: 42px; }
+  .pb-provider .pb-bed-icon svg { width: 23px; height: 23px; }
+  html[data-pk-glass] #root .pb-card-head { margin-bottom: 10px; }
+  .pb-settings-overview { gap: 14px; }
 }
-html[data-pk-glass] #root .pb-kind-label { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
-html[data-pk-glass] #root .pb-kind-summary { color: var(--text-2); font-size: var(--glass-text-xs); line-height: 1.5; }
-
-/* 上传服务页 */
-/* 两张卡内容都不长，等宽排布比一大一小更整齐 */
-html[data-pk-glass] #root .pb-service { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--glass-space-3); width: 100%; }
 html[data-pk-glass] #root .pb-service-toggle {
   margin-top: var(--glass-space-1);
   padding: var(--glass-space-2) var(--glass-space-3);
@@ -224,27 +312,6 @@ html[data-pk-glass] #root :is(.pb-endpoint, .pb-service-api) code {
   background: color-mix(in srgb, var(--text) 6%, transparent);
   font-size: var(--glass-text-xs);
 }
-html[data-pk-glass] #root .pb-steps { gap: var(--glass-space-2); }
-html[data-pk-glass] #root .pb-steps li {
-  padding: var(--glass-space-2) var(--glass-space-3) var(--glass-space-2) 40px;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 38%, transparent);
-  font-size: var(--glass-text-sm);
-}
-html[data-pk-glass] #root .pb-steps li::before {
-  top: var(--glass-space-2);
-  left: var(--glass-space-3);
-  width: 20px;
-  height: 20px;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
-    var(--accent);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 28%, transparent);
-  font-size: var(--glass-text-xs);
-}
-
 /* 加载态 */
 html[data-pk-glass] #root .pb-gallery-state { display: flex; flex: 1 1 auto; min-height: 0; }
-html[data-pk-glass] #root .pb-gallery-state > .pb-spinner { margin: auto; }
 html[data-pk-glass] #root .pb-boot { position: relative; z-index: 1; }

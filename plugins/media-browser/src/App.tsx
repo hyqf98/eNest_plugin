@@ -1,6 +1,6 @@
 /** 本地媒体管理。网格、胶片、地图和选片共享筛选顺序，批量选择与浏览焦点分开管理。 */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowClockwise, CaretLeft, CaretRight, Faders, FilmStrip, FolderOpen, GearSix, GridFour, Info, MapTrifold, MagnifyingGlass, Play, Sparkle, SquaresFour, X } from '@phosphor-icons/react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { CaretLeft, CaretRight, FolderOpen, MagnifyingGlass, Play, X } from '@phosphor-icons/react'
 import type { FolderNode, MediaItem, RootEntry } from './shared/contracts'
 import { browser, getApi, onBackendExit, toast } from './js/api'
 import { useBrowser } from './js/useBrowser'
@@ -15,7 +15,7 @@ import { Sidebar, type Removal } from './js/Sidebar'
 import { Editor } from './js/Editor'
 import { PhotoMap } from './js/PhotoMap'
 import { Duplicates } from './js/Duplicates'
-import { AlbumDialog, AnalyzeDialog, TrashDialog } from './js/LibraryDialogs'
+import { AlbumDialog, AnalyzeDialog, Panel as DialogPanel, TrashDialog } from './js/LibraryDialogs'
 import { clearFilters, filtered, groupMedia, members, shortcut, type Filters, type Album, type Mark } from './js/library'
 import { Button, Input, MoreMenu, Select } from './ui/index'
 import { MediaPreferencesDialog, useMediaPreferences } from './Preferences.jsx'
@@ -40,6 +40,7 @@ export function App() {
   const [panel, setPanel] = useState<Panel>()
   const [viewer, setViewer] = useState<MediaItem[]>()
   const [editing, setEditing] = useState<MediaItem>()
+  const [moving, setMoving] = useState<{ entries: Removal[]; groups: number; target: FolderNode; pairs: string[][] }>()
   const [removing, setRemoving] = useState<Removal[]>()
   const [busy, setBusy] = useState(false)
   const [location, setLocation] = useState<Set<string>>()
@@ -71,6 +72,7 @@ export function App() {
   useEffect(() => onBackendExit(() => {
     setViewer(undefined)
     setRemoving(undefined)
+    setMoving(undefined)
     setError('媒体服务已关闭，请刷新文件夹以重新连接。')
   }), [setError])
   useEffect(() => {
@@ -137,6 +139,7 @@ export function App() {
       const message = await work()
       if (!message) return
       setRemoving(undefined)
+      setMoving(undefined)
       setGridSelected([])
       setFocusId('')
       void toast(message, 'info')
@@ -158,17 +161,34 @@ export function App() {
     })
   }
   function move(ids: string[], target: FolderNode) {
-    const byId = new Map(items.map(item => [item.entryId, item]))
+    // 文件树和网格都可能发起拖动。只接受本视图能够列明的对象。
+    const known = new Map<string, Removal>()
+    for (const root of state.tree) {
+      for (const folder of [...root.children, ...Array.from(root.expanded.values()).flat()]) known.set(folder.entryId, folder)
+    }
+    for (const group of state.treeFiles.values()) for (const item of group) known.set(item.entryId, item)
+    for (const item of items) known.set(item.entryId, item)
+    const entries = new Map<string, Removal>()
     const pairs: string[][] = []
-    const all = new Set(ids.flatMap(id => {
-      const item = byId.get(id)
-      if (!item?.pair) return [id]
-      const pair = [id, item.pair.entryId]
-      pairs.push(pair)
-      return pair
-    }))
+    const groups = new Set(ids)
+    for (const id of groups) {
+      const item = known.get(id)
+      if (!item || item.rootId !== target.rootId || ('offline' in item && item.offline)) {
+        void toast('请在同一已关联目录中选择可用文件', 'warn')
+        return
+      }
+      entries.set(id, item)
+      if ('kind' in item && item.pair) {
+        entries.set(item.pair.entryId, item.pair)
+        pairs.push([id, item.pair.entryId])
+      }
+    }
+    setMoving({ entries: [...entries.values()], target, groups: groups.size, pairs })
+  }
+  function confirmMove() {
+    if (!moving) return
     void mutate(async () => {
-      const result = await browser.move([...all], target.entryId, pairs)
+      const result = await browser.move(moving.entries.map(item => item.entryId), moving.target.entryId, moving.pairs)
       return '已移动 ' + result.moved + ' 项' + (result.failed.length ? '，' + result.failed.length + ' 项失败。' + result.failed[0].reason : '')
     })
   }
@@ -211,7 +231,7 @@ export function App() {
   }
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || viewer || panel || editing || removing || busy) return
+      if (event.defaultPrevented || event.isComposing || viewer || panel || editing || removing || moving || busy) return
       if (event.key === 'Escape') { setFoldersOpen(false); setInfoOpen(false); return }
       if (foldersOpen || !focused || duplicates || view === 'map' || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable=true],[role=menu],[role=combobox],[role=listbox]:not(.mb-grid)')) return
@@ -242,15 +262,28 @@ export function App() {
   }
   const offline = library && state.rootList.find(r => r.rootId === library && r.missing)
   const visibleTitle = offline ? offline.name + ' · 离线' : current?.name || (library !== null ? title : '')
-  const progress = analysis.progress || (scan?.running ? (scan.hashing ? '查找重复文件' : '更新索引') + ' · ' + scan.done : '')
+  const progress = analysis.progress?.label || (scan?.running ? (scan.hashing ? '查找重复文件' : '更新索引') + ' · ' + scan.done : '')
+  const waitingForMedia = !source.length && (loading || !!progress)
+  const showInlineProgress = !error && (loading || !!progress) && !waitingForMedia && (focused || duplicates)
+  const loadedPercent = loading && state.total > 0 ? Math.min(100, source.length / state.total * 100) : undefined
+  const percent = progress ? analysis.progress?.percent : loadedPercent
   const stop = () => { if (analysis.progress) analysis.pause(); else void browser.cancel() }
   const menu = [
     { label: '新建相册', onSelect: () => setPanel('album') },
     ...albums.filter(a => !a.rules).map(album => ({ label: '加入「' + album.name + '」', onSelect: () => addToAlbum(album, selection.length ? selection : [focused]) })),
     { label: '编辑副本', disabled: focused?.kind !== 'image' || focused.offline, onSelect: () => setEditing(focused) },
-    { label: '在地图上查看', onSelect: () => setView('map') },
+
     { label: '移动到废纸篓…', danger: true, disabled: busy || focused?.offline, onSelect: () => startRemoval(selection.length ? selection : [focused]) },
   ]
+  const tools = [
+    ...(hasSource ? [
+      { label: view === 'map' ? '返回网格' : '在地图上查看', onSelect: () => setView(view === 'map' ? 'grid' : 'map') },
+      { label: '本地智能整理', disabled: !!progress || loading || !items.length, onSelect: () => setPanel('analyze') },
+      { label: infoOpen ? '收起详情' : '查看详情', disabled: !focused, onSelect: () => setInfoOpen(!infoOpen) },
+    ] : []),
+    { label: '设置', onSelect: () => setPanel('settings') },
+    ...(focused ? menu : []),
+  ].map((item, index) => ({ ...item, key: String(index) }))
   return <div className="mb-app" data-filmstrip={film && !!focused} data-tile-size={preferences.value.tileSize} data-fit={preferences.value.fit}>
     <Sidebar state={state} visible={foldersOpen} close={() => setFoldersOpen(false)} newAlbum={() => setPanel('album')}
       albums={albums} library={openLibrary} remove={startRemoval} move={move} preview={open} openFolder={openFolder}
@@ -258,45 +291,46 @@ export function App() {
     <main className="mb-main" aria-label={visibleTitle || '媒体浏览'}>
       <header className="mb-toolbar">
         <Button size="sm" variant="ghost" className="mb-folders-toggle" pressed={foldersOpen} aria-label="文件夹与媒体库" aria-expanded={foldersOpen}
-          onDragEnter={() => setFoldersOpen(true)} onClick={() => setFoldersOpen(!foldersOpen)}><FolderOpen size={17} /><span>文件夹</span></Button>
+          onDragEnter={() => setFoldersOpen(true)} onClick={() => setFoldersOpen(!foldersOpen)}>媒体库</Button>
         {visibleTitle && <strong className="mb-toolbar-title">{visibleTitle}</strong>}
         {hasSource && <span className="mb-toolbar-count">{items.length} 项{selection.length ? ' · 已选 ' + selection.length : ''}</span>}
         <span className="mb-toolbar-spacer" />
         {hasSource && <>
           <label className="mb-search"><MagnifyingGlass size={15} /><Input type="search" value={filters.query} maxLength={100} placeholder="搜索名称、标签或备注" onChange={e => updateFilters({ ...filters, query: e.target.value })} /></label>
-          <Button variant="ghost" aria-label="筛选" title="筛选" pressed={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}><Faders size={17} /></Button>
+          <Button variant="ghost" aria-label="筛选" title="筛选" pressed={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>筛选</Button>
           <Select ariaLabel="排序" value={filters.sort} options={[
             { value: 'name', label: '名称' }, { value: 'date', label: '拍摄时间' }, { value: 'added', label: '最近添加' },
             { value: 'rating', label: '星级' }, { value: 'size', label: '大小' },
           ]} onChange={sort => setFilters({ ...filters, sort })} />
           <Button className="mb-view-toggle" variant="ghost" title={film ? '网格' : '胶片'} aria-label={film ? '网格' : '胶片'} onClick={() => setView(film ? 'grid' : 'film')}>
-            {film ? <GridFour size={17} /> : <FilmStrip size={17} />}<span>{film ? '网格' : '胶片'}</span>
+            {film ? '网格' : '胶片'}
           </Button>
-          <Button className="mb-map-toggle" variant="ghost" title="地图" aria-label="地图" pressed={view === 'map'} onClick={() => setView(view === 'map' ? 'grid' : 'map')}><MapTrifold size={17} /></Button>
-          <Button variant="ghost" title="本地智能整理" aria-label="本地智能整理" disabled={!!progress || loading || !items.length} onClick={() => setPanel('analyze')}><Sparkle size={17} /></Button>
-          <Button variant="ghost" aria-label="文件信息" title="文件信息" pressed={infoOpen} onClick={() => setInfoOpen(!infoOpen)}><Info size={17} /></Button>
         </>}
-        {(hasSource || error || state.rootList.length > 0) && <Button variant="ghost" title="刷新文件夹" aria-label="刷新文件夹" disabled={busy || loading || !!progress} onClick={() => void refresh()}><ArrowClockwise size={16} /></Button>}
-        <Button variant="ghost" aria-label="媒体浏览设置" title="设置" onClick={() => setPanel('settings')}><GearSix size={17} /></Button>
-        {focused && <MoreMenu ariaLabel="更多操作" items={menu} />}
+        {(hasSource || error || state.rootList.length > 0) && <Button variant="ghost" title="刷新文件夹" aria-label="刷新文件夹" disabled={busy || loading || !!progress} onClick={() => void refresh()}>刷新</Button>}
+        <MoreMenu label="更多" ariaLabel="更多操作" items={tools} />
       </header>
       {filtersOpen && <FilterBar browse={browse} analyze={() => setPanel('analyze')} items={grouped} filters={filters} marks={marks} set={updateFilters} save={() => setPanel('smart')} />}
-      {(error || progress || loading || location || analysis.results.length > 0) && <div role="status" className="mb-notice">
+      {(error || progress || (loading && !waitingForMedia) || location || analysis.results.length > 0) && <div role="status" className="mb-notice">
+        {showInlineProgress && <div className="enest-progress" role="progressbar" aria-label={progress || '读取媒体'}
+          data-indeterminate={percent == null} aria-valuenow={percent}
+          style={percent == null ? undefined : { '--enest-progress': percent + '%' } as CSSProperties} />}
         {error || progress || (loading ? '读取中 · ' + source.length + ' / ' + state.total : location ? '在此处拍摄' : '按画面相关性排序')}
         {progress && <Button size="sm" variant="ghost" onClick={stop}>暂停</Button>}
         {(error || location || analysis.results.length > 0) && <Button aria-label="清除" size="sm" variant="ghost" onClick={() => { setError(''); resetSelection() }}><X /></Button>}
       </div>}
-      {!hasSource ? <div className="pk-empty-state">
-        <div className="mb-empty-glyph"><FolderOpen size={32} /></div>
+      {waitingForMedia ? <div className="pk-loading-state" role="status">{hasSource ? '正在读取媒体…' : '正在读取文件夹…'}</div>
+        : !hasSource ? <div className="pk-empty-state">
+        <div className="mb-empty-glyph pk-empty-icon"><FolderOpen size={32} /></div>
         <p className="pk-empty-title">关联一个文件夹开始浏览</p>
-        <p className="pk-empty-hint">支持照片、相机原片和视频</p>
+        <p className="pk-empty-hint">{typeof getApi().localFiles.directoryGrants === 'function' ? '本次关联在关闭插件后失效，长期关联会在重启后自动打开。' : '本次关联在关闭插件后失效。'}</p>
         <div className="mb-folder-actions">
-          <Button variant="primary" onClick={() => add()}>关联文件夹</Button>
-          {typeof getApi().localFiles.directoryGrants === 'function' && <Button variant="ghost" onClick={() => add(true)} title="重启后自动打开">长期关联…</Button>}
+          <Button variant="primary" onClick={() => add()}>本次关联</Button>
+          {typeof getApi().localFiles.directoryGrants === 'function' && <Button variant="ghost" onClick={() => add(true)} title="重启后自动打开">长期关联</Button>}
         </div>
         {!!state.rootList.length && <Button variant="ghost" onClick={() => setFoldersOpen(true)}>查看上次关联的文件夹</Button>}
       </div> : duplicates ? <Duplicates items={view === 'similar' ? items : source} roots={state.rootList} visual={view === 'similar'} remove={startRemoval} compare={setViewer} close={() => setView('grid')} />
-        : !focused ? <div className="pk-empty-state"><p className="pk-empty-title">{progress || loading ? '读取中…' : source.length ? '没有符合条件的媒体' : '这里还没有照片或视频'}</p>
+        : !focused ? <div className={progress || loading ? 'pk-loading-state' : 'pk-empty-state'} role="status">
+          {progress || loading ? '正在读取媒体…' : <p className="pk-empty-title">{source.length ? '没有符合条件的媒体' : '这里还没有照片或视频'}</p>}
           {!!source.length && <Button onClick={() => updateFilters(clearFilters)}>清除筛选</Button>}</div>
         : view === 'map' ? <PhotoMap items={items} show={photos => { setLocation(new Set(photos.map(i => i.libraryId))); setView('grid') }} />
         : <div className="mb-stage">
@@ -315,7 +349,11 @@ export function App() {
             {(film || !!selection.length) && <div className="mb-rate-row">
               <MarkBar mark={marks[focused.libraryId]} update={value => void change(selection.length > 1 && selected.has(focused.entryId) ? selection : [focused], value)} />
               {members(focused).length > 1 && members(focused).map(item => <Button size="sm" variant="ghost" key={item.entryId} onClick={() => open(item)}>{item.ext.toUpperCase()}</Button>)}
-              {compare && <Button size="sm" variant="primary" onClick={() => setViewer(selection)}><SquaresFour />对比 {selection.length} 张</Button>}
+              {selection.length > 0 && <>
+                <span>已选 {selection.length} 组，共 {selection.flatMap(members).length} 个文件</span>
+                <Button size="sm" disabled={!compare} title="选择 2 至 4 张图片进行对比" onClick={() => setViewer(selection)}>对比</Button>
+                <Button size="sm" onClick={() => setFoldersOpen(true)} title="在媒体库右键选择目标文件夹">移动到目录</Button>
+              </>}
             </div>}
             <MediaGrid items={items} previewId={focused.entryId} selected={selected} actions={gridActions} marks={marks} filmstrip={film}
               tileSize={preferences.value.tileSize} resetKey={workspace + JSON.stringify(filters)} />
@@ -326,6 +364,18 @@ export function App() {
     </main>
     {viewer && <Viewer items={duplicates ? source : items} initial={viewer} marks={marks} change={update} close={() => setViewer(undefined)} remove={item => startRemoval([item])} focus={item => setFocusId(item.entryId)} />}
     {editing && <Editor item={editing} close={() => setEditing(undefined)} />}
+    {moving && <DialogPanel title="移动到目录" close={() => { if (!busy) setMoving(undefined) }}>
+      <p>目标目录「{moving.target.name}」</p>
+      <p>{moving.groups} 组，共 {moving.entries.length} {moving.entries.some(item => !('kind' in item)) ? '项（文件夹含全部子项）' : '个文件'}</p>
+      <div className="mb-files-list">{moving.entries.map(item => (
+        <p key={item.entryId}>{'folder' in item && item.folder ? item.folder + '/' : ''}{item.name}</p>
+      ))}</div>
+      {moving.entries.length > 500 && <p>一次最多移动 500 项，请减少选择。</p>}
+      <div className="mb-footer">
+        <Button disabled={busy} onClick={() => setMoving(undefined)}>取消</Button>
+        <Button disabled={busy || moving.entries.length > 500} variant="primary" onClick={confirmMove}>确认移动</Button>
+      </div>
+    </DialogPanel>}
     {removing && <TrashDialog busy={busy} targets={removing} remove={remove} close={() => setRemoving(undefined)} />}
     {panel === 'analyze' && <AnalyzeDialog count={progress || loading ? 0 : items.filter(i => i.kind === 'image').length} slow={analysis.slow} setSlow={analysis.setSlow} start={startAnalysis} close={closePanel} />}
     {(panel === 'album' || panel === 'smart') && <AlbumDialog albums={albums} count={selection.length} rules={panel === 'smart' ? filters : undefined} save={album => void createAlbum(album)} close={closePanel} />}

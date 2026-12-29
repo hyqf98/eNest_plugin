@@ -1,6 +1,6 @@
 /** 消费组·订阅·客户端页：列定义从驱动 pageColumns 描述符渲染 */
 import {
-  fmt, chip, el, emptyState, gate, lagBar, escapeHtml, columnsFromSpec,
+  fmt, chip, el, loadingBar, emptyState, gate, lagBar, escapeHtml, columnsFromSpec,
   simpleGrid, confirmDanger, infoDialog, showContextMenu, fieldRow, helpDisclosure, dialogButtons, searchField
 } from '@mw/components.js'
 import { pageColumnsOf, presentationOf } from '@mw/kinds.js'
@@ -39,7 +39,7 @@ export default {
     let allRows = []
     let keyword = ''
 
-    const loading = el('div', { class: 'loading-bar' })
+    const loading = loadingBar('读取消费组')
     const searchLabel = isKafkaLike ? '筛选消费组' : isMqtt ? '筛选 clientId' : '筛选名称'
     const search = el('input', {
       type: 'search', placeholder: searchLabel, 'aria-label': searchLabel,
@@ -190,7 +190,7 @@ export default {
     /* —— 消费组详情（offsets 明细）—— */
     async function openGroupDetail(row) {
       const dlg = infoDialog({ title: `消费组 · ${row.groupId}`, width: 680 })
-      dlg.body.appendChild(el('div', { class: 'loading-bar' }))
+      dlg.body.appendChild(el('div', { class: 'pk-loading-state', role: 'status' }, '正在读取消费组详情…'))
       let offsets = []
       try {
         const res = await api.mw('group.describe', { sessionKey: ctx.sessionKey, groupId: row.groupId })

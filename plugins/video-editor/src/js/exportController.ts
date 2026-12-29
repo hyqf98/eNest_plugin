@@ -30,6 +30,7 @@ export type ExportOutcome =
 export interface ExportHooks {
   onProgress: (ratio: number) => void
   onStage: (text: string) => void
+  onCommit: () => void
 }
 
 export interface WebEncoders {
@@ -73,7 +74,14 @@ function failureOf(error: unknown, cancelRequested: boolean): ExportOutcome {
 
 function runFfmpeg(request: ExportRequest, saveHandleId: string, hooks: ExportHooks): RunningExport {
   let cancelRequested = false
-  const offProgress = onExportProgress(ratio => hooks.onProgress(ratio))
+  let committing = false
+  const offProgress = onExportProgress((ratio, stage) => {
+    if (stage === 'finalize') {
+      committing = true
+      hooks.onCommit()
+    }
+    hooks.onProgress(ratio)
+  })
   const done = (async (): Promise<ExportOutcome> => {
     try {
       hooks.onStage(request.canStreamCopy ? '正在导出…' : '正在编码…')
@@ -92,7 +100,14 @@ function runFfmpeg(request: ExportRequest, saveHandleId: string, hooks: ExportHo
       offProgress()
     }
   })()
-  return { done, cancel: () => { cancelRequested = true; void backend.exportCancel().catch(() => undefined) } }
+  return {
+    done,
+    cancel: () => {
+      if (committing || cancelRequested) return
+      cancelRequested = true
+      void backend.exportCancel().catch(() => undefined)
+    },
+  }
 }
 
 /**
@@ -149,6 +164,7 @@ function runWeb(request: ExportRequest, saveHandleId: string, hooks: ExportHooks
     if (message.type === 'done') {
       enqueue(async () => {
         committing = true
+        hooks.onCommit()
         await finish({ ok: true, bytes: await backend.exportFinish(), engine: 'web' })
       })
       return

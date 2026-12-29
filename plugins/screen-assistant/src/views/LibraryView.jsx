@@ -25,6 +25,7 @@ export function LibraryView({
   onDelete,
   ensureThumb,
   onCapture,
+  onChooseRecording,
   onBack
 }) {
   const [selecting, setSelecting] = useState(false)
@@ -51,12 +52,17 @@ export function LibraryView({
   })
   const selectAll = () => setSelected(new Set(filtered.map(item => item.id)))
 
-  // 批量操作先退出多选，再交给上层等待全部删除完成并汇总提示。
-  const removeSelected = () => {
+  // 只确认当前可见的选择，成功项从列表移除时上面的 effect 同步剔除它们。
+  const [removing, setRemoving] = useState(false)
+  const removeSelected = async () => {
     const list = filtered.filter(item => selected.has(item.id))
-    if (!list.length) return
-    exitSelecting()
-    void onDelete(list)
+    if (removing || !list.length || !window.confirm('删除选中的 ' + list.length + ' 项媒体及相关草稿？此操作无法撤销。')) return
+    setRemoving(true)
+    try {
+      if (await onDelete(list)) exitSelecting()
+    } finally {
+      setRemoving(false)
+    }
   }
 
   const groups = useMemo(() => {
@@ -75,7 +81,7 @@ export function LibraryView({
       <div className="sa-lib-bar">
         {onBack && (
           <Button variant="ghost" size="sm" className="sa-lib-back" onClick={onBack}>
-            <Icon name="left" />返回拍摄
+            返回拍摄
           </Button>
         )}
         <Segmented value={filter} options={FILTERS} onChange={onFilter} ariaLabel="媒体类型" />
@@ -86,10 +92,10 @@ export function LibraryView({
         </label>}
         {selecting ? (
           <div className="sa-lib-select" role="toolbar" aria-label="批量操作">
-            <Button variant="ghost" size="sm" onClick={selectAll} disabled={!filtered.length}>全选</Button>
-            <Button variant="ghost" size="sm" onClick={exitSelecting}>取消</Button>
-            <Button variant="danger" size="sm" onClick={removeSelected} disabled={!selected.size}>
-              <Icon name="trash" size={14} /> 删除{selected.size ? ` (${selected.size})` : ''}
+            <Button variant="ghost" size="sm" onClick={selectAll} disabled={removing || !filtered.length}>全选</Button>
+            <Button variant="ghost" size="sm" onClick={exitSelecting} disabled={removing}>取消</Button>
+            <Button variant="danger" size="sm" onClick={removeSelected} disabled={removing || !selected.size}>
+              删除{selected.size ? ` (${selected.size})` : ''}
             </Button>
           </div>
         ) : filtered.length > 0 && (
@@ -98,10 +104,10 @@ export function LibraryView({
       </div>
       <div className={`sa-lib-scroll${filtered.length ? '' : ' is-empty'}`}>
         {loading ? (
-          <div className="pk-empty-state" role="status"><span className="sa-spinner" />正在读取媒体库…</div>
+          <div className="pk-loading-state" role="status">正在读取媒体库…</div>
         ) : !filtered.length ? (
           <Empty icon="library" text={query.trim() ? '没有匹配的项目' : filter === 'record' ? '暂无录屏' : filter === 'image' ? '暂无截图' : '媒体库暂无内容'}>
-            {query.trim() ? <Button onClick={() => onQuery('')}>清空搜索</Button> : filter !== 'record' ? <button type="button" className="pk-btn pk-btn-primary" onClick={onCapture}>区域截图</button> : null}
+            {query.trim() ? <Button onClick={() => onQuery('')}>清空搜索</Button> : filter !== 'record' ? <button type="button" className="pk-btn pk-btn-primary" onClick={onCapture}>区域截图</button> : <Button onClick={onChooseRecording}>选择录屏方式</Button>}
           </Empty>
         ) : (
           <div className="sa-grid">
@@ -119,7 +125,7 @@ export function LibraryView({
                 onDelete={onDelete}
                 selectable={selecting}
                 selected={selected.has(entry.item.id)}
-                onToggleSelect={toggleSelect}
+                onToggleSelect={removing ? () => {} : toggleSelect}
               />
             ))}
           </div>

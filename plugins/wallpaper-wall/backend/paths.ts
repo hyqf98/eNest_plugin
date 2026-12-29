@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs'
-import { mkdir } from 'node:fs/promises'
+import { lstat, mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
+import type { LibraryItem } from '@backend/contracts'
 import { currentScope } from '@backend/runtime'
+import { fail } from '@backend/util'
 
 export interface PluginPaths {
   data: string
@@ -17,15 +19,14 @@ export interface PluginPaths {
 
 let cached: PluginPaths | undefined
 
-/**
- * 数据子目录沿用插件改名前的名字。目录里是用户已安装的引擎与导入的源脚本，
- * 跟着插件 id 改名会让它们在新名字下"消失"，所以这里是有意不改的。
- */
-const DATA_DIR = 'wallpaper-house'
+/** 共享数据根只供旧版宿主兼容。新宿主仅在用户确认接管旧脚本时读取这里。 */
+export function legacyDataPath(): string {
+  return join(currentScope().context.appDataPath, 'wallpaper-house')
+}
 
 export function pluginPaths(): PluginPaths {
   if (cached) return cached
-  const data = join(currentScope().context.appDataPath, DATA_DIR)
+  const data = currentScope().context.pluginDataPath || legacyDataPath()
   cached = {
     data,
     cache: join(data, 'cache'),
@@ -87,7 +88,29 @@ export function resolveExistingHelper(target: HelperTarget): string | null {
   return null
 }
 
-export function libraryRoot(configuredPath: string | null): string | null {
-  if (!configuredPath || !configuredPath.trim()) return null
-  return configuredPath
+export function comparablePath(path: string): string {
+  return process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path)
+}
+
+/** 文件名仅允许一个路径段，切换壁纸目录后禁止把新目录里的同名文件当作旧记录。 */
+export function resolveLibraryFile(root: string | null, item: LibraryItem): Promise<string>
+export function resolveLibraryFile(root: string | null, item: LibraryItem, allowMissing: true): Promise<string | null>
+export async function resolveLibraryFile(root: string | null, item: LibraryItem, allowMissing = false): Promise<string | null> {
+  if (!root || !isAbsolute(root)) fail('LIBRARY_NOT_CONFIGURED', '请先设置壁纸库目录')
+  const name = item.fileName
+  if (!name || name === '.' || name === '..' || /[\\/:\0]/.test(name)) fail('LIBRARY_PATH_INVALID', '壁纸文件名无效')
+  const path = resolve(root, name)
+  if (item.displayPath !== name && comparablePath(item.displayPath) !== comparablePath(path)) {
+    fail('LIBRARY_PATH_INVALID', '壁纸库目录已更改，请切换到原目录后重试')
+  }
+  const folder = await lstat(root)
+  if (!folder.isDirectory()) fail('LIBRARY_PATH_INVALID', '壁纸库目录已被替换，请重新选择')
+  const info = await lstat(path).catch(error => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  if (!info && allowMissing) return null
+  if (!info) fail('LIBRARY_FILE_MISSING', '壁纸文件已丢失')
+  if (!info.isFile() || info.isSymbolicLink()) fail('LIBRARY_PATH_INVALID', '壁纸路径已被替换，请重新导入')
+  return path
 }

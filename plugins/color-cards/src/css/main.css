@@ -26,7 +26,7 @@
   --pad: 14px;
   --toolbar-h: 53px;
   --gap: var(--collection-gap, 10px);
-  --nav-w: clamp(145px, 15vw, 185px);
+  --nav-w: clamp(185px, 18vw, 228px);
   /* 色块的内描边：跟随文字色而不是写死黑色，深色模式下才是浅色描边，白色块在深面板上也看得见轮廓。 */
   --swatch-edge: color-mix(in srgb, var(--text, #292c2e) 14%, transparent);
 }
@@ -41,25 +41,23 @@ body {
 }
 button, input { font: inherit; color: inherit; }
 
-/* ── 骨架：左导航 / 中列表 / 右详情 ──
-   三块都是带圆角的面板，外侧留出壳的内缩量；warm 布局变体下 --appearance-inset 变大，
-   面板随之离边，与数据库、SSH 等工作台插件的处理一致。 */
+/* 分类在左侧常驻，右侧检查器在宽窗中按需占一列。 */
 .cc-app {
   display: grid;
-  grid-template-columns: var(--nav-w) minmax(0, 1fr) var(--detail-w);
+  grid-template-columns: var(--nav-w) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: var(--gap);
   height: 100%;
   min-height: 0;
   padding: var(--appearance-inset, 0px);
 }
-/* 窄窗下详情改成覆盖式抽屉，网格占满剩余宽度，不做三栏挤压。 */
-@media (max-width: 1080px) {
-  .cc-app { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
+@media (min-width: 1081px) {
+  .cc-app[data-inspecting="true"] { grid-template-columns: var(--nav-w) minmax(0, 1fr) var(--detail-w); }
+  .cc-app .cc-detail:not(.is-open) { display: none; }
 }
 /* 更窄时分类导航折叠成图标条。 */
 @media (max-width: 860px) {
-  .cc-app { grid-template-columns: 52px minmax(0, 1fr); }
+  .cc-app { --nav-w: 58px; }
 }
 
 /* ── 左导航 ── */
@@ -107,27 +105,8 @@ button, input { font: inherit; color: inherit; }
   font-weight: 600;
 }
 
-/* 图标位：宽窗是一个圆点，折叠后换成分类短标识，两者叠在同一格子里按视口切换。 */
-.cc-nav-mark {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-}
-.cc-nav-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--line-strong);
-  transition: background-color var(--pk-speed, 120ms);
-}
-.cc-nav-item.is-active .cc-nav-dot { background: var(--accent); }
-/* 收藏与联网不是色卡分类，圆点改成空心，和上面五个分类区分开。 */
-.cc-nav-item-favorites .cc-nav-dot,
-.cc-nav-item-online .cc-nav-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-strong); border-radius: 50%; }
-.cc-nav-item-favorites.is-active .cc-nav-dot,
-.cc-nav-item-online.is-active .cc-nav-dot { box-shadow: inset 0 0 0 1.5px var(--accent); }
+/* 每种色典在宽窗显示代表色，窄窗切换成单字。 */
+.cc-nav-mark { display: grid; place-items: center; }
 .cc-nav-glyph {
   display: none;
   font-size: 11px;
@@ -170,7 +149,7 @@ button, input { font: inherit; color: inherit; }
 /* ── 中栏 ── */
 .cc-main {
   display: grid;
-  grid-template-rows: var(--toolbar-h) auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--line);
@@ -329,39 +308,7 @@ button, input { font: inherit; color: inherit; }
 .cc-card.is-solid .cc-card-fav.is-on { color: var(--danger); opacity: 1; }
 
 /* ── 状态与分页 ── */
-.cc-scroll:has(> .cc-state) { display: flex; flex-direction: column; }
-.cc-state {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: safe center;
-  gap: 8px;
-  width: min(460px, 100%);
-  margin-inline: auto;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.cc-state-title { margin: 0; font-size: 14px; font-weight: 600; }
-.cc-state-body { margin: 0; color: var(--muted); }
-.cc-loading {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 16px 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-.cc-spinner {
-  width: 13px;
-  height: 13px;
-  border: 2px solid var(--line-strong);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: cc-spin 800ms linear infinite;
-}
-@keyframes cc-spin { to { transform: rotate(360deg); } }
+.cc-scroll:has(> .pk-empty-state, > .pk-loading-state) { display: flex; flex-direction: column; }
 .cc-pager {
   margin: var(--pad) 0 0;
   padding: 8px 0;
@@ -433,16 +380,6 @@ button, input { font: inherit; color: inherit; }
   overflow: auto;
   padding: 0 var(--pad) var(--pad);
 }
-.cc-detail-empty {
-  margin: auto;
-  max-width: min(260px, 100%);
-  padding: 16px;
-  overflow: auto;
-  text-align: center;
-  color: var(--muted);
-}
-.cc-detail-empty-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
-.cc-detail-empty-body { margin: 0; font-size: 12px; line-height: 1.6; }
 
 .cc-section { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .cc-section:last-child { border-bottom: 0; }
@@ -593,7 +530,7 @@ button, input { font: inherit; color: inherit; }
 .cc-settings-note { margin: 4px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
 
 /* ── 抽屉模式（<1080px） ──
-   宽窗下详情是常驻第三栏，上面所有抽屉规则都不生效。
+   宽窗下详情在第三栏展开，上面所有抽屉规则都不生效。
    窄窗下：未点开 → 移出可视区；点开 → 盖在网格上，并铺一层遮罩提示可点外部收起。 */
 @media (max-width: 1080px) {
   .cc-detail {
@@ -644,12 +581,11 @@ button, input { font: inherit; color: inherit; }
   .cc-scrim { display: none; }
 }
 @media (min-width: 1081px) {
-  /* 宽窗兜底：详情始终是常驻第三栏，不参与抽屉的收起与位移。 */
+  /* 宽窗兜底：详情在第三栏展开，不参与抽屉的收起与位移。 */
   .cc-detail { translate: none; visibility: visible; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cc-detail, .cc-scrim { transition: none; }
-  .cc-spinner { animation-duration: 1.6s; }
 }
 :root[data-anim='low'] .cc-card,
 :root[data-anim='low'] .cc-nav-item,

@@ -3,7 +3,7 @@
  * 指标每 5 秒静默采样一次，节点状态变化时同步刷新列表，每项保留最近 60 个点；
  * 页面 destroy 时清掉定时器。quick 模式下不自动采样，只读一次。
  */
-import { chip, el, emptyState, simpleGrid, escapeHtml, overviewNotes } from '@mw/components.js'
+import { chip, el, loadingBar, emptyState, simpleGrid, escapeHtml, overviewNotes } from '@mw/components.js'
 import { brokerHealth, createMetricCharts } from '@mw/metricCharts.js'
 import { metricsSpecOf } from '@mw/kinds.js'
 import { metricCard, metricSpecs, updateMetricValue } from '@mw/components/metrics.js'
@@ -20,6 +20,7 @@ export default {
     let destroyed = false
     let timer = null
     let pending = false
+    let deferred = false
     let paused = false
     let rendered = false // 首次成功后置真：之后采样只更新指标卡，不整页重画
     let series = new Map() // 指标键 → number[]（最近 MAX_SAMPLES 个采样）
@@ -28,7 +29,7 @@ export default {
     let cards = new Map() // 指标键 → { value, spark }
 
     const charts = createMetricCharts()
-    const loading = el('div', { class: 'loading-bar' })
+    const loading = loadingBar('读取概览')
     const sampleTime = el('span', { class: 'overview-sample' })
     const refresh = el('button', { class: 'btn', onclick: () => load(true) }, '刷新')
     const pause = mode === 'quick' ? null : el('button', { class: 'btn', 'aria-pressed': 'false' }, '暂停采样')
@@ -151,6 +152,7 @@ export default {
 
     async function load(manual) {
       if (destroyed || pending) return
+      deferred = false
       pending = true
       if (manual || !rendered) refresh.disabled = true
       if (pause) pause.disabled = true
@@ -161,8 +163,9 @@ export default {
       }
       try {
         const started = performance.now()
-        const ov = await api.mw('overview', { sessionKey: ctx.sessionKey })
+        const ov = await (ctx.readOverview?.() ?? api.mw('overview', { sessionKey: ctx.sessionKey }))
         if (destroyed) return
+        if (!ov) { deferred = true; return }
         ctx.reportLatency(performance.now() - started)
         const time = new Date().toLocaleTimeString('zh-CN', { hour12: false })
         sampleTime.textContent = '最近采样 ' + time
@@ -189,6 +192,7 @@ export default {
         renderError(err?.message || String(err))
       } finally {
         pending = false
+        if (deferred && ctx.isVisible()) queueMicrotask(() => load(false))
         refresh.disabled = false
         if (pause) pause.disabled = false
         loading.remove()
@@ -204,6 +208,7 @@ export default {
       if (!ctx.isVisible()) return
       void load(false)
     }, SAMPLE_MS)
+    this.resume = () => { if (deferred && ctx.isVisible() && !paused) void load(false) }
     this.__cleanup = () => {
       destroyed = true
       if (timer) { clearInterval(timer); timer = null }

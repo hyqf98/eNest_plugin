@@ -10,7 +10,7 @@ export function mountFunctionEditor(root, context) {
   function render() {
     if (!current()) selectedId = items()[0]?.id || ''
     const item = current()
-    root.innerHTML = `<div class="sql-section-heading"><h3>自定义函数</h3><button class="btn" data-new-function>新建函数</button></div><div class="sql-item-layout"><div class="sql-item-list" data-function-list aria-label="自定义函数"></div>${item ? `<div class="sql-item-editor">${editor(item)}</div>` : '<p class="sql-empty">暂无自定义函数</p>'}</div>`
+    root.innerHTML = `<div class="sql-section-heading"><h3>自定义函数</h3><button class="btn" data-new-function>新建函数</button></div><div class="sql-item-layout"><div class="sql-item-list" data-function-list aria-label="自定义函数"></div>${item ? `<div class="sql-item-editor">${editor(item)}</div>` : '<p class="pk-empty-state is-compact"><span>暂无自定义函数</span></p>'}</div>`
     renderList()
   }
   function renderList() {

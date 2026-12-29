@@ -47,7 +47,10 @@ export function CanvasStage({ nodes, edges, paper, onNodesChange, onEdgesChange,
         const spanX = node.measured.width + 2 * Math.abs(node.position.x - centerX)
         const spanY = node.measured.height + 2 * Math.abs(node.position.y - centerY)
         if (spanX * zoom <= width && spanY * zoom <= height) {
-          scale = Math.max(0.25, Math.min(zoom, (next.width - 128) / spanX, (next.height - 20) / spanY))
+          const inset = Number.parseFloat(getComputedStyle(stage).getPropertyValue('--ac-inset'))
+          const size = Number.parseFloat(getComputedStyle(stage).getPropertyValue('--ac-tool-size'))
+          const margin = 2 * (inset + size + 14)
+          scale = Math.max(0.25, Math.min(zoom, (next.width - margin) / spanX, (next.height - margin) / spanY))
         }
       }
       void setViewport({ x: next.width / 2 - centerX * scale, y: next.height / 2 - centerY * scale, zoom: scale })
@@ -119,8 +122,8 @@ export function CanvasStage({ nodes, edges, paper, onNodesChange, onEdgesChange,
             edgeTypes={edgeTypes}
             nodeOrigin={[0.5, 0.5]}
             isValidConnection={isValidConnection}
-            onDragOver={onDragOver}
-            onDrop={onDrop}
+            onDragOver={readOnly ? undefined : onDragOver}
+            onDrop={readOnly ? undefined : onDrop}
             onNodeDrag={guides.onNodeDrag}
             onNodeDragStop={(event, node) => {
               const snapped = guides.onNodeDragStop(event, node)

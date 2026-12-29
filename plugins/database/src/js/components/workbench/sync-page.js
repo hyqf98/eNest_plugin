@@ -78,7 +78,7 @@ export function mountSyncPage(root, { onClose, seed = {} }) {
       </section>
       <section class="db-form-step">
         <header><span>2</span><div><h2>选择目标</h2><p>可以多个，按顺序依次写入。</p></div></header>
-        <div class="sync-targets">${targetsHtml || '<p class="sync-note">还没有目标，点下面「添加目标」。</p>'}</div>
+        <div class="sync-targets">${targetsHtml || '<div class="pk-empty-state is-compact"><span>还没有目标，点下面「添加目标」。</span></div>'}</div>
         <div class="sync-target-actions"><button type="button" class="btn" data-act="add-target" ${conns.length <= 1 ? 'disabled' : ''}>+ 添加目标</button></div>
       </section>
       <section class="db-form-step">
@@ -90,7 +90,10 @@ export function mountSyncPage(root, { onClose, seed = {} }) {
         ${form.mode === 'overwrite' && form.targets.length ? '<p class="sync-note warn">覆盖模式会先清空每个目标表，请确认目标连接选对了。</p>' : ''}
       </section>
       <footer class="sync-foot">
-        <div class="sync-progress" data-progress>${form.progressHtml || ''}</div>
+        <div class="sync-progress" data-progress>
+          ${running ? '<div class="enest-progress" role="progressbar" aria-label="同步数据" data-indeterminate="true"></div>' : ''}
+          ${form.progressHtml || ''}
+        </div>
         <div class="sync-foot-actions">
           <button type="button" class="btn" data-act="stop" ${running ? '' : 'disabled'}>停止</button>
           <button type="button" class="btn primary" data-act="run" ${running || !form.source || !form.sourceTable || !form.targets.length ? 'disabled' : ''}>${form.mode === 'overwrite' ? '开始覆盖同步' : '开始增量同步'}</button>

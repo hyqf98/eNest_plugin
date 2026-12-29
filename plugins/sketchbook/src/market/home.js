@@ -11,8 +11,8 @@ import { createController } from './controller.js'
 import { resolveBridge } from './bridge.js'
 import { createMarketView } from './SketchMarket.js'
 import { applyAppearance, observeDocumentVisibility, releaseFonts } from '../shared/applyAppearance.js'
-import { mountSketchDefs } from '../../lib/sketchPrimitives.js'
-import { setAttribute } from '../../lib/dom.js'
+import { doodle, mountSketchDefs } from '../../lib/sketchPrimitives.js'
+import { h, setAttribute } from '../../lib/dom.js'
 
 const container = document.getElementById('home-root')
 if (!container) throw new Error('#home-root is missing')
@@ -28,9 +28,9 @@ async function boot() {
   const mock = !realBridge && Boolean(bridge)
 
   if (!bridge) {
-    container.innerHTML = '<div class="sk-market"><div class="sk-page"><div class="sk-empty">'
-      + '<strong>工作区桥接不可用</strong><span>请从 eNest 内打开本主题的插件市场首页。</span>'
-      + '</div></div></div>'
+    const error = h('div', { class: 'sk-empty', role: 'alert' }, doodle('star', 22),
+      h('strong', null, '工作区桥接不可用'), h('span', null, '请从 eNest 内打开本主题的插件市场首页。'))
+    container.replaceChildren(h('div', { class: 'sk-market' }, h('div', { class: 'sk-page' }, error)))
     return
   }
 

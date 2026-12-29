@@ -117,11 +117,7 @@ table.grid td .mw-muted { color: var(--text-3); }
 .live-dot { background: var(--mw-accent); }
 .pk-empty-title { color: var(--text); font-weight: 600; }
 .mw-empty-icon {
-  width: 44px;
-  height: 44px;
   display: grid;
   place-items: center;
-  border-radius: var(--mw-radius-lg);
   color: var(--mw-accent-ink);
-  background: var(--mw-row-selected);
 }

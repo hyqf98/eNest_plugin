@@ -102,7 +102,7 @@ button { border: 0; }
 #app > .workspace {
   position: relative;
   height: 100%;
-  --side-w-clamped: clamp(196px, var(--side-w, 236px), max(196px, 26vw));
+  --side-w-clamped: clamp(220px, var(--side-w, 236px), 280px);
   grid-template-columns: var(--wb-toolrail-width) var(--side-w-clamped) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) max(32px, calc(var(--db-type-unit) * 2.55));
   grid-auto-columns: auto;
@@ -155,11 +155,19 @@ button { border: 0; }
 }
 .ide-rail-button:hover { color: var(--text); background: var(--wb-hover); }
 .ide-rail-button:active { transform: scale(.96); }
-.ide-rail-button.active { color: var(--accent-contrast, #fff); background: var(--wb-blue); }
+.ide-rail-button.active { color: var(--db-accent-ink); background: var(--db-row-selected); }
 .ide-rail-button.active::before { content: none; }
 .ide-rail-button.rail-collapse[aria-expanded='true'] .nav-icon { transform: rotate(180deg); }
 .ide-rail-spacer { flex: 1; min-height: 8px; }
 .ide-rail-divider { width: 24px; height: 1px; flex: none; background: var(--db-line); }
+
+/* 矮窗同时展示导航、设置与折叠按钮。再矮时仍可在竖栏中滚动。 */
+@media (max-height: 330px) {
+  .ide-rail.left { gap: 1px; padding-block: 3px; }
+  .ide-rail.left .ide-rail-button { width: 26px; height: 26px; }
+  .ide-rail.left .ide-rail-spacer { min-height: 0; }
+  .ide-rail.left .nav-icon { width: 16px; height: 16px; }
+}
 
 .context-shell {
   position: relative;
@@ -332,25 +340,12 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
 
 .ide-side .empty-mini {
   width: min(224px, 100%);
-  min-block-size: 100%;
   margin-inline: auto;
-  padding: 12px;
-  justify-content: safe center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  text-align: center;
 }
 .ide-side .empty-mini .empty-icon {
-  width: 46px;
-  height: 46px;
-  margin-bottom: 4px;
   display: grid;
   place-items: center;
-  border-radius: 15px;
   color: var(--db-accent-ink);
-  background: color-mix(in srgb, var(--db-accent) 9%, transparent);
 }
 .ide-side .empty-mini .empty-icon .nav-icon { width: 21px; height: 21px; }
 .ide-side .empty-mini strong { font-size: 13px; font-weight: 680; }
@@ -669,7 +664,7 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
 #app[data-surface='quick'] .ide-tabbar-actions :is([data-wb='newQuery'], [data-wb='palette'], [data-wb='tabs'], #ide-rail-right) { display: none; }
 @container toolbar (max-width: 420px) {
   .ide-tabbar-actions [data-wb='palette'] { display: none; }
-  .ide-tabbar-actions .btn.ide-primary-action span:not(.nav-icon) { display: none; }
+  .query-target { display: none; }
   .ide-tabbar-actions .btn.ide-primary-action { padding-inline: 5px; }
   .wb-tab--work .wb-tab-sub { display: none; }
 }
@@ -1318,26 +1313,7 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
 .db-import-progress-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
 .db-import-progress-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
 .db-import-progress-head p { margin: 5px 0 0; color: var(--text-2, #586276); font-size: 12px; }
-.db-import-indeterminate {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 50%;
-  border: 3px solid color-mix(in srgb, var(--db-accent) 20%, transparent);
-  border-top-color: var(--db-accent);
-  animation: dbImportSpin 800ms linear infinite;
-}
-@keyframes dbImportSpin { to { transform: rotate(360deg); } }
-.db-import-progress-track { height: 5px; margin: 18px 0 16px; border-radius: 999px; overflow: hidden; background: var(--db-line); }
-.db-import-progress-track span {
-  display: block;
-  width: 34%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--db-accent);
-  animation: dbImportIndeterminate 1.35s ease-in-out infinite alternate;
-}
-@keyframes dbImportIndeterminate { from { transform: translateX(-20%); } to { transform: translateX(230%); } }
+.db-import-progress-card .enest-progress { margin: 8px 0 16px; }
 .db-import-scope { display: flex; align-items: baseline; gap: 10px; color: var(--text-2, #586276); font-size: 12px; line-height: 1.55; }
 .db-import-scope strong { color: var(--text); }
 .db-import-result { padding: 18px 0 8px; text-align: center; }
@@ -1369,17 +1345,8 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
 .db-import-error-box .preview { max-height: 180px; margin-top: 8px; }
 .db-task-empty {
   width: min(460px, 100%);
-  flex: 1 1 auto;
   margin-inline: auto;
-  justify-content: safe center;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
 }
-.wb-page > .db-task-empty:only-child { min-block-size: 100%; }
 .db-task-empty strong { font-size: 17px; font-weight: 690; }
 .db-task-empty p { margin: 0 0 6px; color: var(--text-2, #586276); font-size: 13px; line-height: 1.6; }
 .db-task-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
@@ -1495,6 +1462,23 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
 #app[data-surface='quick'] .shell-toolbar-title { font-size: 12px; }
 #app[data-surface='quick'] .ide-tabbar-actions .btn { height: 28px; min-height: 28px; min-width: 28px; border-radius: 9px; }
 #app[data-surface='quick'] .ide-tabbar-actions [data-wb='openShell'] { display: inline-flex; }
+
+/* 快捷窗的标题与状态共用右边线。结果区按工作区剩余高度划分，不污染桌面拖动值。 */
+.query-target { max-width: min(22vw, 220px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-inline: 4px 8px; font-size: var(--db-type-control); color: var(--text-2); }
+#app .ide-tabbar-actions [hidden], #app #quick-show-results { display: none; }
+#app[data-surface='quick'] .ide-tabbar-actions { padding-inline: 2px; }
+#app[data-surface='quick'] .wb-object-bar { min-height: 36px; padding-inline: 8px; }
+#app[data-surface='quick'] .wb-session-note { font-size: 12px; padding-inline-start: 4px; }
+#app[data-surface='quick'] .wb-object-bar .btn { min-height: 28px; height: 28px; font-size: 13px; padding-inline: 10px; }
+#app[data-surface='quick'][data-page='query'] .ide-workspace { container: quick-workspace / size; }
+#app[data-surface='quick'][data-page='query']:not([data-quick-results='expanded']) .ide-bottom { flex: 0 0 58%; max-height: none; }
+#app[data-surface='quick'][data-quick-results='expanded'] .ide-bottom { flex: 1; max-height: none; }
+@container quick-workspace (height < 300px) {
+  #app:not([data-quick-results='expanded']) .ide-bottom:has(.wb-quick-results-bar) { display: none; }
+}
+@media (max-height: 335px) {
+  #app[data-surface='quick'][data-page='query']:has(.ide-bottom:not([hidden]) .wb-quick-results-bar) #quick-show-results:not([hidden]) { display: inline-flex; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   #app *,
@@ -2268,21 +2252,14 @@ html[data-anim='low'] #app *::after {
   animation: dbPageIn var(--wb-feedback);
 }
 .perf-empty-icon {
-  width: 54px; height: 54px; margin-bottom: 8px;
   display: grid; place-items: center;
-  border-radius: 18px;
   color: var(--db-accent-ink);
-  background: color-mix(in srgb, var(--db-accent) 9%, transparent);
 }
 .perf-empty-icon .nav-icon { width: 24px; height: 24px; }
 .perf-empty strong { font-size: 14px; font-weight: 680; color: var(--text); }
 .perf-empty p { margin: 0; max-width: 280px; font-size: 12.5px; line-height: 1.65; color: var(--text-2, #586276); }
 .perf-empty-actions { margin-top: 12px; }
 .perf-empty-actions .btn { height: 30px; padding: 0 16px; border-radius: 8px; font-size: 12.5px; }
-
-/* 读数中：图标呼吸 */
-.perf-empty[data-loading] .perf-empty-icon { animation: perfBreath 1.6s ease-in-out infinite; }
-@keyframes perfBreath { 0%, 100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1); } }
 
 /* 减少动态效果：所有性能动画停 */
 html[data-anim='low'] .perf-panel *, html[data-anim='low'] .perf-panel *::before, html[data-anim='low'] .perf-panel *::after { animation: none !important; transition: none !important; }
@@ -2460,40 +2437,21 @@ html[data-anim='low'] .ctx-menu { animation: none; }
 /* 最近连接的只读标记 */
 .ide-recent-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 5px; font-style: normal; font-size: 11px; font-weight: 600; color: var(--text-2, #586276); background: color-mix(in srgb, var(--text) 7%, transparent); vertical-align: 1px; }
 
-/* 桌面入口页横排工具，工作页保留原生可调宽对象树与编辑区。 */
-@media (min-width: 760px) {
-  #app.ide-shell[data-surface=shell]:is([data-page=home], [data-page=empty])[data-nav-collapsed=true] > .workspace {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 46px minmax(0, 1fr) auto;
-    column-gap: 0;
+/* 入口页在图标下展示工具名。展开对象树或进入编辑器时沿用同一列的紧凑图标。 */
+@media (min-width: 820px) and (min-height: 440px) {
+  #app[data-surface=shell][data-nav-collapsed=true]:is([data-page=home], [data-page=empty]) {
+    --wb-toolrail-width: 84px;
   }
-  #app.ide-shell[data-surface=shell]:is([data-page=home], [data-page=empty])[data-nav-collapsed=true] > .workspace > .ide-rail.left {
-    grid-area: 1 / 1 / 2 / -1;
+  #app[data-surface=shell][data-nav-collapsed=true]:is([data-page=home], [data-page=empty]) .ide-rail-button[data-shell-nav] {
     width: 100%;
-    flex-direction: row;
-    align-items: center;
+    height: 54px;
+    align-content: center;
     gap: 5px;
-    padding: 6px 10px;
-    overflow-x: auto;
   }
-  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) .ide-rail-button[data-shell-nav] {
-    width: auto;
-    padding-inline: 11px;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-  }
-  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) .ide-rail-button[data-shell-nav]::after {
+  #app[data-surface=shell][data-nav-collapsed=true]:is([data-page=home], [data-page=empty]) .ide-rail-button[data-shell-nav]::after {
     content: attr(aria-label);
-    position: static;
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 1.3;
     white-space: nowrap;
   }
-  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) > .workspace > .mid-col { grid-area: 2 / 1; }
-  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) > .workspace > #right-panel { grid-area: 2 / 2; }
-  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) > .workspace > .ide-statusbar { grid-area: 3 / 1 / 4 / -1; }
-}
-@container welcome (max-width: 580px) {
-  .ide-starter .ide-home-action { padding: 5px 8px; min-height: 34px; gap: 5px; }
-  .ide-starter .ide-home-action-icon { width: 17px; height: 17px; }
 }

@@ -52,6 +52,15 @@ export function issueFile(rootId: string, relativePath: string, identity: string
   return issue(rootId, relativePath, 'file', identity)
 }
 
+/** 取消关联时收回已签发条目，重新选择同一目录也无法使用此前的预览地址。 */
+export function forgetRootEntries(rootId: string): void {
+  for (const [id, entry] of entries) {
+    if (entry.rootId !== rootId) continue
+    references.delete(JSON.stringify([rootId, entry.relativePath, entry.kind, entry.identity]))
+    entries.delete(id)
+  }
+}
+
 function lookup(entryId: string): EntryRecord {
   const record = entries.get(entryId)
   if (!record) throw new Error('条目已失效，请刷新后重试')

@@ -2,13 +2,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle, DialogDescription, Input, MoreMenu } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
-import { formatBytes, totalBytes } from '../js/format.js'
 import { DetailHeader } from './DetailHeader.jsx'
 
-export function PackageManagerPanel({ selected, snapshot, search, say, runTask, detail }) {
+const packageKey = item => `${item.type ?? ''}:${item.id ?? item.name}`
+
+export function PackageManagerPanel({ selected, snapshot, search, say, runTask, detail, reloadCount, onRefresh }) {
   const pm = selected.pm
   const meta = snapshot?.packageManagers.find(entry => entry.id === pm)
+  const hasMaintenance = pm === 'brew' || pm === 'scoop'
   const [items, setItems] = useState(null)
+  const [listError, setListError] = useState('')
+  const [updateError, setUpdateError] = useState('')
   const [removing, setRemoving] = useState(null) // 目标行
   const [zap, setZap] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -20,12 +24,35 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
 
   useEffect(() => {
     let alive = true
+    setListError('')
+    setUpdateError('')
     setItems(null)
-    backend.pmList(pm)
-      .then(result => { if (alive) setItems(result.items ?? []) })
-      .catch(error => { if (alive) { setItems([]); say(`${meta?.label ?? pm} 列表加载失败：${error.message}`, 'error') } })
+    // 先显示本地清单。Homebrew 检查可用更新可能耗时，刷新或切换目标后丢弃过期结果。
+    async function loadPackages() {
+      const deferOutdated = pm === 'brew'
+      try {
+        const result = await backend.pmList(pm, deferOutdated)
+        if (!alive) return
+        if (!Array.isArray(result?.items)) throw new Error('未收到包清单')
+        if (result.warning) setListError(result.warning)
+        setItems(result.items)
+        if (!deferOutdated || !result.items.length) return
+      } catch (error) {
+        if (alive) setListError(error.message || '请检查包管理器是否可用')
+        return
+      }
+      try {
+        const updates = await backend.pmOutdated(pm)
+        if (!alive) return
+        const keys = new Set(updates.items.map(packageKey))
+        setItems(current => current?.map(item => ({ ...item, outdated: keys.has(packageKey(item)) })))
+      } catch (error) {
+        if (alive) setUpdateError(error.message || '请稍后刷新')
+      }
+    }
+    void loadPackages()
     return () => { alive = false }
-  }, [pm, meta?.label, say])
+  }, [pm, snapshot, reloadCount])
 
   const doSearch = useCallback(async () => {
     const q = query.trim()
@@ -41,10 +68,10 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
       const spec = { kind: 'pm.install', pm, name: item.id ?? item.name, opts: { cask: item.type === 'cask' }, __label: `安装 ${item.name}` }
       const result = await runTask(spec).catch(() => backend.pmInstall(pm, item.id ?? item.name, { cask: item.type === 'cask' }))
       if (result?.taskId) return
-      if (result?.ok !== false) { say(`已安装 ${item.name}`); setItems(prev => [...(prev ?? []), { name: item.name, type: item.type }]) }
+      if (result?.ok !== false) { say(`已安装 ${item.name}`); onRefresh() }
       else say(result?.note ?? '安装失败', 'error')
     } catch (error) { say(error.message, 'error') }
-  }, [pm, runTask, say])
+  }, [pm, runTask, say, onRefresh])
 
   const uninstall = useCallback(async () => {
     const target = removing
@@ -56,21 +83,31 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
       const spec = { kind: 'pm.uninstall', pm, name: target.id ?? target.name, opts, __label: `卸载 ${target.name}` }
       const result = await runTask(spec).catch(() => backend.pmUninstall(pm, target.id ?? target.name, opts))
       if (result?.taskId) return
-      if (result?.ok !== false) { setItems(prev => (prev ?? []).filter(item => item.name !== target.name)); say(result?.note ?? `已卸载 ${target.name}`) }
+      if (result?.ok !== false) { say(result?.note ?? `已卸载 ${target.name}`); onRefresh() }
       else say(result?.note ?? '卸载失败', 'error')
     } catch (error) { say(error.message, 'error') }
     finally { setZap(false) }
-  }, [pm, removing, runTask, say, zap])
+  }, [pm, removing, runTask, say, zap, onRefresh])
 
   const upgradeAll = useCallback(async () => {
     setConfirmAll(false)
     try {
-      const spec = { kind: 'pm.upgrade', pm, name: 'all', __label: '升级全部' }
+      const spec = { kind: 'pm.upgrade', pm, __label: '升级全部' }
       const result = await runTask(spec).catch(() => backend.pmUpgrade(pm, 'all'))
       if (result?.taskId) return
+      if (result?.ok !== false) onRefresh()
       say(result?.ok !== false ? (result?.note ?? '升级完成') : (result?.note ?? '升级失败'), result?.ok !== false ? '' : 'error')
     } catch (error) { say(error.message, 'error') }
-  }, [pm, runTask, say])
+  }, [pm, runTask, say, onRefresh])
+
+  async function updateSource() {
+    try {
+      const result = await runTask({ kind: 'pm.updateSource', pm, __label: '更新源' }).catch(() => backend.pmUpdateSource(pm))
+      if (result?.taskId) return
+      if (result?.ok === false) say(result.note ?? '更新源失败', 'error')
+      else { say(result?.note ?? '源已更新'); onRefresh() }
+    } catch (error) { say(error.message, 'error') }
+  }
 
   const openClean = useCallback(async () => {
     setCleanOpen(true)
@@ -85,71 +122,67 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
       const spec = { kind: 'pm.clean', pm, actionId: action.id, __label: action.label }
       const result = await runTask(spec).catch(() => backend.pmCleanRun(pm, action.id))
       if (result?.taskId) return
+      if (result?.ok !== false) onRefresh()
       say(result?.ok !== false ? (result?.note ?? '清理完成') : (result?.note ?? '清理失败'), result?.ok !== false ? '' : 'error')
     } catch (error) { say(error.message, 'error') }
-  }, [pm, runTask, say])
+  }, [pm, runTask, say, onRefresh])
 
-  if (items === null) return <div className="empty">正在读取已安装列表…</div>
-
-  const query2 = (search ?? '').trim().toLowerCase()
-  const visible = query2 ? items.filter(item => item.name.toLowerCase().includes(query2)) : items
-  const outdated = items.filter(item => item.outdated)
-  const usage = detail?.diskUsage ?? []
+  const filter = (search ?? '').trim().toLowerCase()
+  const visible = (items ?? []).filter(item => item.name.toLowerCase().includes(filter))
+  const outdated = (items ?? []).filter(item => item.outdated)
 
   return (
     <>
-      <DetailHeader detail={detail} family={null} selected={selected} />
-      <div className="tabs-row">
+      <DetailHeader detail={detail} manager={meta} selected={selected}>
         <div className="pm-toolbar">
-          <Button size="sm" onClick={() => { setSearchOpen(true); setResults(null) }}>搜索安装…</Button>
-          <Button size="sm" onClick={() => void openClean()}>清理…</Button>
+          <Button variant="primary" onClick={() => { setSearchOpen(true); setResults(null) }}>搜索安装</Button>
+          {hasMaintenance && <Button onClick={() => void openClean()}>清理</Button>}
           <MoreMenu label="⋯" ariaLabel="包管理器操作" items={[
-            { key: 'update-source', label: `更新源（${meta?.label ?? pm} update）`, onSelect: () => { void runTask({ kind: 'pm.updateSource', pm, __label: '更新源' }).catch(() => backend.pmUpdateSource(pm).then(result => say(result.note ?? '源已更新'))) } },
-            { key: 'reload', label: '刷新列表', onSelect: () => setItems(null) }
+            { key: 'update-source', label: '更新源', hidden: !hasMaintenance, onSelect: () => void updateSource() },
+            { key: 'reload', label: '刷新列表', onSelect: onRefresh }
           ]} />
         </div>
-      </div>
-      <div className="panel">
-        {outdated.length > 0 && (
-          <div className="outdated-bar">
-            <span>可升级 {outdated.length} 项</span>
-            <div className="outdated-names mono">{outdated.slice(0, 6).map(item => item.name).join(' · ')}{outdated.length > 6 ? ' …' : ''}</div>
-            <Button variant="primary" size="sm" onClick={() => setConfirmAll(true)}>全部升级</Button>
-          </div>
-        )}
-        <div className="table" role="table" aria-label="已安装包">
-          <div className="table-head" role="row">
-            <span className="col-name">名称</span>
-            <span className="col-version">版本</span>
-            <span className="col-note">类型</span>
-            <span className="col-action" aria-hidden="true" />
-          </div>
-          {visible.map((item, index) => (
-            <div key={item.name} className="table-row" role="row" style={{ '--i': Math.min(index, 16) }}>
-              <span className="col-name mono">{item.name}</span>
-              <span className="col-version">{item.version ?? '—'}</span>
-              <span className="col-note">
-                {item.type && <span className="badge type-badge">{item.type}</span>}
-                {item.outdated && <span className="badge outdated-badge">可升级</span>}
-              </span>
-              <span className="col-action row-actions">
-                <Button size="sm" variant="danger" onClick={() => setRemoving(item)}>删除</Button>
-              </span>
+      </DetailHeader>
+      <div className="panel pm-panel">
+        {listError && items && <p className="pm-update-error muted" role="alert" title={listError}>部分包读取失败，可从包管理器菜单刷新列表。</p>}
+        {listError && !items && <div className="pk-empty-state" role="alert">
+          <span>已安装包读取失败</span>
+          <span className="pk-empty-hint">{listError}</span>
+          <Button size="sm" onClick={onRefresh}>重新读取</Button>
+        </div>}
+        {!listError && items === null && <div className="pk-loading-state" role="status">正在读取已安装包…</div>}
+        {items && !visible.length && <div className="pk-empty-state"><span>{filter ? '没有匹配的包' : '没有已安装包'}</span></div>}
+        {visible.length > 0 && <>
+          {updateError && <p className="muted pm-update-error" role="status" title={updateError}>检查更新失败，可从包管理器菜单刷新列表。</p>}
+          {!listError && outdated.length > 0 && (
+            <div className="outdated-bar">
+              <span>可升级 {outdated.length} 项</span>
+              <div className="outdated-names mono">{outdated.slice(0, 6).map(item => item.name).join(' · ')}{outdated.length > 6 ? ' …' : ''}</div>
+              <Button variant="primary" size="sm" onClick={() => setConfirmAll(true)}>全部升级</Button>
             </div>
-          ))}
-          {visible.length === 0 && <div className="empty">{query2 ? '没有匹配的包' : '没有已安装包'}</div>}
-        </div>
-        {usage.length > 0 && (
-          <div className="pm-usage">
-            {usage.map(entry => (
-              <div key={entry.path} className="usage-row" title={entry.path}>
-                <span className="usage-label">{entry.label}</span>
-                <span className="usage-bytes">{formatBytes(entry.bytes)}</span>
+          )}
+          <div className="table" role="table" aria-label="已安装包">
+            <div className="table-head" role="row">
+              <span className="col-name">名称</span>
+              <span className="col-version">版本</span>
+              <span className="col-note">类型</span>
+              <span className="col-action" aria-hidden="true" />
+            </div>
+            {visible.map((item, index) => (
+              <div key={packageKey(item)} className="table-row" role="row" style={{ '--i': Math.min(index, 16) }}>
+                <span className="col-name mono" title={item.id ?? item.name}>{item.name}</span>
+                <span className="col-version" title={item.note}>{item.version ?? '—'}</span>
+                <span className="col-note">
+                  {item.type && <span className="badge type-badge">{item.type}</span>}
+                  {item.outdated && <span className="badge outdated-badge">可升级</span>}
+                </span>
+                <span className="col-action row-actions">
+                  <Button size="sm" variant="danger" onClick={() => setRemoving(item)}>卸载</Button>
+                </span>
               </div>
             ))}
-            <div className="usage-row total"><span className="usage-label">合计</span><span className="usage-bytes">{formatBytes(totalBytes(usage))}</span></div>
           </div>
-        )}
+        </>}
       </div>
 
       <Dialog open={Boolean(removing)} onOpenChange={open => { if (!open) { setRemoving(null); setZap(false) } }}>
@@ -183,7 +216,7 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
             <Button variant="primary" onClick={() => void doSearch()}>搜索</Button>
           </div>
           <div className="search-results">
-            {results === null ? null : results.length === 0 ? <div className="empty">没有匹配结果</div> : results.map(item => (
+            {results === null ? null : results.length === 0 ? <div className="pk-empty-state is-compact"><span>没有匹配结果</span></div> : results.map(item => (
               <div key={`${item.type ?? ''}${item.name}`} className="search-row">
                 <span className="mono">{item.name}</span>
                 {item.type && <span className="badge type-badge">{item.type}</span>}
@@ -202,7 +235,7 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
         <DialogContent className="dev-dialog">
           <DialogTitle>清理 {meta?.label ?? pm}</DialogTitle>
           <DialogDescription>选择要执行的清理项：</DialogDescription>
-          {cleanActions === null ? <div className="empty">正在加载清理项…</div> : cleanActions.length === 0 ? <div className="empty">没有可清理项</div> : (
+          {cleanActions === null ? <div className="pk-loading-state is-compact" role="status">正在加载清理项…</div> : cleanActions.length === 0 ? <div className="pk-empty-state is-compact"><span>没有可清理项</span></div> : (
             <div className="clean-list compact">
               {cleanActions.map(action => (
                 <div key={action.id} className="clean-card">

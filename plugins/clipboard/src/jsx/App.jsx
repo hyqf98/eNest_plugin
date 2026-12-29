@@ -3,21 +3,16 @@
  * 详情面板、收藏、暂存片段、文本工具与桌面晾衣绳已移除；后台只负责历史查询与本机写入。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { SettingsGear } from '../ui/index.jsx'
-import { pkIcon } from '@enest/plugin-kit/icons'
+import { Select, Button } from '../ui/index.jsx'
 import { createClipboardApi } from '../js/history-api.mjs'
 import { SettingsDialog } from './SettingsDialog.jsx'
 
 const TYPE_LABEL = { text: '文本', image: '图片', files: '文件' }
 const TYPES = [['all', '全部'], ['text', '文本'], ['image', '图片'], ['files', '文件']]
 const esc = PluginKit.escape
-/** 这些设置由剪贴板后台解释；变化时推送给后台即时生效。 */
-const BACKGROUND_PREF_KEYS = ['monitoring', 'historyLimit', 'retentionDays']
 /** recordSource / excludedApps 已没有设置界面，但仍随列表一起保存：
  *  推送偏好是整份替换，缺键会把用户已有的排除应用清空。 */
 const DEFAULT_SETTINGS = { monitoring: true, historyLimit: 100, retentionDays: 0, recordSource: true, excludedApps: '' }
-/** 行尾删除图标：共享图标表的垃圾桶，渲染为 .pk-iconbtn 的 SVG 子节点。 */
-const TRASH_HTML = { __html: pkIcon('trash') }
 
 export function App() {
   const api = useMemo(() => createClipboardApi(window.enest || window.zapi), [])
@@ -46,9 +41,12 @@ export function App() {
   const modeRef = useRef(mode)
   modeRef.current = mode
   const [confirmState, setConfirmState] = useState(null) // { title, text }
-  const [monitoring, setMonitoring] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS })
+  const [preferencesReady, setPreferencesReady] = useState(false)
+  const monitoring = settings.monitoring !== false
+  const pasting = useRef(false)
+  const selected = items.find(item => item.id === current)
   /** 悬停放大预览：{ id, src, x, y }。坐标为浮层左上角，已按视口夹取。 */
   const [zoom, setZoom] = useState(null)
   const zoomTimer = useRef(0)
@@ -133,14 +131,15 @@ export function App() {
    * 在剪贴板里，用户自己按一下粘贴就行，再弹一句「请手动粘贴」只是打扰。
    * 目标窗口抓不到是常见情况（有些应用的输入框不是标准可访问元素），不算错误。
    */
-  const pasteCurrent = useCallback(async () => {
-    const id = stateRef.current.current
-    if (!id) return
-    const result = await api.clipboard.history.paste(id)
-    if (!result.pasted) dismissQuick()
-  }, [api])
-  const pasteCurrentRef = useRef(pasteCurrent)
-  pasteCurrentRef.current = pasteCurrent
+  const pasteCurrent = useCallback(async (id = stateRef.current.current) => {
+    if (!id || pasting.current) return
+    if (!capPaste) return copy(id)
+    pasting.current = true
+    try {
+      const result = await api.clipboard.history.paste(id)
+      if (!result.pasted) dismissQuick()
+    } finally { pasting.current = false }
+  }, [api, capPaste, copy])
   /**
    * 回车 = 复制当前记录并尽力贴回呼出前的窗口。
    *
@@ -187,6 +186,8 @@ export function App() {
         if (page !== pageRef.current) return
         const existing = append ? new Set(view.items.map((item) => item.id)) : null
         const merged = append ? [...view.items, ...result.items.filter((item) => !existing.has(item.id))] : result.items
+        if (view.target && !merged.some(item => item.id === view.target.id)) merged.unshift(view.target)
+        if (view.target) requestAnimationFrame(() => document.getElementById('entry-' + view.target.id)?.scrollIntoView({ block: 'nearest' }))
         page.cursor = result.nextCursor
         setItems(merged)
         setHasLoaded(true)
@@ -200,7 +201,6 @@ export function App() {
           const keep = merged.some((item) => item.id === previousId) ? previousId : view.current
           return merged.some((item) => item.id === keep) ? keep : merged[0]?.id || ''
         })
-        setMonitoring(kitRef.current?.settings.monitoring !== false)
         setEmptyReason(null)
         setEmptyError('')
       } catch (error) {
@@ -379,6 +379,7 @@ export function App() {
   /** 右击菜单：详情面板移除后，文件记录的「复制路径 / 在文件夹中定位」只在这里保留。 */
   const itemMenu = (item, event) => {
     event.preventDefault()
+    event.stopPropagation()
     const firstFile = item.type === 'files' ? (item.files || []).findIndex((file) => file.exists !== false) : -1
     PluginKit.openMenu(
       event,
@@ -405,7 +406,7 @@ export function App() {
       height: 490,
       quickPlaceholder: '搜索剪贴板内容、文件或来源…',
       prefs: true,
-      defaults: { ...DEFAULT_SETTINGS },
+      defaults: { ...DEFAULT_SETTINGS, cards: true },
       onQuery: (value) => search(value),
       onAction: (action) => {
         if (action === 'next') moveRef.current(1)
@@ -427,16 +428,6 @@ export function App() {
     })
     kitRef.current = kit
     setMode(kit.mode)
-    // excludedApps 这类逐键输入没有 UI 了，但设置变化仍需短防抖推给后台，避免每个键位唤醒一次后台。
-    let prefsTimer = 0
-    kit.onSettings((next, changedKey) => {
-      setSettings({ ...kit.settings })
-      setMonitoring(kit.settings.monitoring !== false)
-      if (BACKGROUND_PREF_KEYS.includes(changedKey)) {
-        clearTimeout(prefsTimer)
-        prefsTimer = setTimeout(() => { void run(() => api.clipboard.history.setPreferences(kit.settings)) }, 400)
-      }
-    })
     kit.onMode(() => {
       setMode(kit.mode)
       void initialized.current.then(() => {
@@ -461,11 +452,19 @@ export function App() {
       if (typeof event.payload?.historyId === 'string') {
         const entry = await api.clipboard.history.get(event.payload.historyId)
         if (entry) {
+          clearTimeout(queryTimer.current)
+          resetting.current = false
+          resetApplied.current = false
+          pageRef.current = null
+          setLoadingMore(false)
+          setHasCursor(false)
           setQuery(''); setType('all')
-          setItems(previous => [entry, ...previous.filter(value => value.id !== entry.id)])
+          setItems([entry])
+          if (listRef.current) listRef.current.scrollTop = 0
           setCurrent(entry.id)
           if (searchRef.current) searchRef.current.value = ''
           kit.setQuery('')
+          void refreshRef.current(false, { query: '', type: 'all', current: entry.id, target: entry })
           return
         }
       }
@@ -501,8 +500,15 @@ export function App() {
         if (searchRef.current) searchRef.current.value = restored.query
         kit.setQuery(restored.query)
       }
-      setSettings({ ...kit.settings })
-      setMonitoring(kit.settings.monitoring !== false)
+      setCards(kit.settings.cards !== false)
+      if (historySupported) {
+        // 偏好和历史列表各自加载，避免读取偏好阻塞第一屏。
+        void run(() => api.clipboard.history.getPreferences()).then(stored => {
+          if (!alive) return
+          if (stored) setSettings(stored)
+          setPreferencesReady(Boolean(stored))
+        })
+      }
       await refreshRef.current(false, restored ?? {})
       requestAnimationFrame(() => {
         if (listRef.current) listRef.current.scrollTop = restored ? view.scroll || 0 : 0
@@ -512,7 +518,6 @@ export function App() {
     return () => {
       alive = false
       pageRef.current = null
-      clearTimeout(prefsTimer)
       release?.()
       observer.current?.disconnect()
       clearTimeout(queryTimer.current)
@@ -535,7 +540,7 @@ export function App() {
    * 所以不能沿用「焦点在输入框就跳过」的判断——那会让 Tab 落到按钮上、上下键完全没反应。
    */
   const keyHandler = (event) => {
-    if (event.isComposing || event.defaultPrevented || document.querySelector('dialog[open], [role="dialog"]')) return
+    if (event.isComposing || event.defaultPrevented || document.querySelector('dialog[open], [role="dialog"], .pk-select-pop')) return
     const inQuick = modeRef.current === 'quick'
     const inField = event.target instanceof Element && Boolean(event.target.closest('input,textarea,select,[contenteditable="true"]'))
     // 菜单与弹框打开时交给它们自己处理
@@ -587,48 +592,57 @@ export function App() {
 
   const filtered = Boolean(query.trim() || type !== 'all')
 
+  function chooseType(id) {
+    typeRef.current = id
+    setType(id)
+    void refresh(false, { type: id })
+    void saveView({ type: id })
+  }
+
   return (
     <main className="app">
       <nav className="filters" aria-label="历史分类">
-        <div id="types">
-          {TYPES.map(([id, text]) => (
-            <button
-              key={id}
-              data-type={id}
-              className={type === id ? 'active' : ''}
-              aria-pressed={type === id}
-              onClick={() => {
-                setType(id)
-                void refresh(false, { type: id })
-                void saveView({ type: id })
+        {mode === 'quick' ? (
+          <div id="types">
+            {TYPES.map(([id, text]) => (
+              <button type="button" key={id} data-type={id} className={type === id ? 'active' : ''}
+                aria-pressed={type === id} onClick={() => chooseType(id)}>{text}</button>
+            ))}
+          </div>
+        ) : (
+          <div className="clip-query">
+            <Select ariaLabel="历史分类" value={type} onChange={chooseType}
+              options={TYPES.map(([value, label]) => ({ value, label }))} />
+            <input
+              id="search"
+              className="filter-search"
+              ref={searchRef}
+              defaultValue={query}
+              type="search"
+              placeholder="搜索内容、文件或来源应用"
+              aria-label="搜索内容、文件或来源应用"
+              onInput={(event) => {
+                kitRef.current?.setQuery(event.target.value)
+                search(event.target.value)
               }}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-        <span className="grow"></span>
-        {filtered && <button className="pk-btn pk-btn-sm history-latest" onClick={() => {
+            />
+          </div>
+        )}
+        <span className="grow" />
+        {(mode !== 'quick' || filtered) && <button className="pk-btn pk-btn-sm history-latest" onClick={() => {
           clearTimeout(queryTimer.current)
           resetToLatest()
           listRef.current?.focus({ preventScroll: true })
         }}>回到最新</button>}
-        <input
-          id="search"
-          className="filter-search shell-only"
-          ref={searchRef}
-          type="search"
-          placeholder="搜索内容、文件或来源应用"
-          aria-label="搜索内容、文件或来源应用"
-          onInput={(event) => {
-            kitRef.current?.setQuery(event.target.value)
-            search(event.target.value)
-          }}
-        />
-        <button type="button" className="clip-layout shell-only pk-btn pk-btn-sm" onClick={() => setCards(value => !value)}>
-          {cards ? '列表视图' : '卡片视图'}
-        </button>
-        <SettingsGear onClick={() => setSettingsOpen(true)} />
+        {mode === 'shell' && <div className="clip-layout" role="group" aria-label="视图">
+          {[['列表', false], ['卡片', true]].map(([name, value]) => (
+            <Button key={name} pressed={cards === value} onClick={() => {
+              setCards(value)
+              kitRef.current?.setPref('cards', value)
+            }}>{name}</Button>
+          ))}
+        </div>}
+        <Button onClick={() => setSettingsOpen(true)}>设置</Button>
       </nav>
       <section className="history" data-paged={hasCursor || undefined}>
         <div
@@ -645,7 +659,11 @@ export function App() {
             choose(row.dataset.id)
             listRef.current?.focus()
           }}
-          onDoubleClick={() => void run(() => pasteCurrentRef.current())}
+          onDoubleClick={event => {
+            if (event.target.closest('button, .pk-row-actions')) return
+            const row = event.target.closest('.entry[data-id]')
+            if (row) void run(() => pasteCurrent(row.dataset.id))
+          }}
           onScroll={(event) => {
             const el = event.currentTarget
             if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80 && hasCursor) void refresh(true)
@@ -682,19 +700,7 @@ export function App() {
                   <div className="preview">{item.type === 'image' ? `${item.width} × ${item.height} 图片` : item.preview}</div>
                 </div>
                 <div className="pk-row-actions">
-                  <button
-                    type="button"
-                    className="pk-iconbtn pk-iconbtn--sm"
-                    data-tone="danger"
-                    aria-label="删除这条记录"
-                    title="删除这条记录"
-                    onClick={(event) => {
-                      // 行点击负责复制，删除按钮必须自己截住事件，避免顺手把记录又复制一遍。
-                      event.stopPropagation()
-                      removeItem(item.id)
-                    }}
-                    dangerouslySetInnerHTML={TRASH_HTML}
-                  />
+                  <Button size="sm" variant="ghost" aria-haspopup="menu" onClick={event => itemMenu(item, event)}>更多</Button>
                 </div>
               </div>
             ))
@@ -715,19 +721,20 @@ export function App() {
               </div>
             </div>
           ) : !hasLoaded ? (
-            <div className="pk-empty-state">正在读取剪贴板历史…</div>
+            <div className="pk-loading-state" role="status">正在读取剪贴板历史…</div>
           ) : (
             <div className="pk-empty-state">
               <strong className="pk-empty-title">{filtered ? '没有匹配的记录' : '暂无剪贴板记录'}</strong>
               {filtered
                 ? <p className="pk-empty-hint">试试清除搜索词或切换分类。</p>
-                : !monitoring ? <p className="pk-empty-hint">监控已暂停，可在设置中重新开启。</p> : null}
+                : !monitoring ? <Button onClick={() => setSettingsOpen(true)}>监控已暂停，打开设置</Button>
+                  : <p className="pk-empty-hint">复制文字、图片或文件后，记录会显示在这里。</p>}
             </div>
           )}
         </div>
         <button id="more" type="button" className="pk-btn pk-btn-sm" hidden={!hasCursor}
           aria-controls="list" aria-disabled={loadingMore || undefined} onClick={() => void refresh(true)}>
-          {loadingMore ? '载入中…' : '载入更多'}
+          {loadingMore ? <><span className="enest-runner" aria-hidden="true" />载入中…</> : '载入更多'}
         </button>
       </section>
       {/* 放大预览挂在这里而不是列表里：列表是 overflow:auto，浮层放进去会被裁掉。 */}
@@ -740,8 +747,15 @@ export function App() {
           <img src={zoom.src} alt="剪贴板图片放大预览" />
         </div>
       ) : null}
-      <footer className="selection-bar" hidden={capPaste}>
-        <div id="capability" className="capability">
+      <footer className="selection-bar" hidden={capPaste && !selected}>
+        {selected && <>
+          <span className="clip-current">{label(selected)} · {selected.preview}</span>
+          <span className="clip-keys">{!capPaste ? '回车复制' : mode === 'quick' ? '回车或双击回贴' : '回车复制，双击回贴'}</span>
+          <Button variant={mode !== 'quick' || !capPaste ? 'primary' : 'default'} onClick={() => void copy(current)}>复制</Button>
+          {capPaste && <Button variant={mode === 'quick' ? 'primary' : 'default'} onClick={() => void run(() => pasteCurrent(current))}>回贴</Button>}
+          <Button aria-haspopup="menu" onClick={event => itemMenu(selected, event)}>更多</Button>
+        </>}
+        {!capPaste && <div id="capability" className="capability">
           <span>{capReason}</span>
           <button
             id="authorize"
@@ -761,7 +775,7 @@ export function App() {
           >
             {capPermissionState === 'denied' ? '打开系统设置授权' : '开启权限'}
           </button>
-        </div>
+        </div>}
       </footer>
       <dialog id="confirm">
         <h2 id="confirm-title">{confirmState?.title ?? '删除记录'}</h2>
@@ -786,9 +800,10 @@ export function App() {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         settings={settings}
-        onChange={(key, value) => {
-          setSettings((prev) => ({ ...prev, [key]: value }))
-          // setPref 同步回调 onSettings：那里负责 monitoring 同步与后台偏好推送
+        ready={preferencesReady}
+        history={api.clipboard.history}
+        onChange={(key, value, stored) => {
+          setSettings(stored)
           kitRef.current?.setPref(key, value)
         }}
       />

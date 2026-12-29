@@ -2,6 +2,7 @@
  * extensions.js — 驱动市场 / 驱动设置 / 扩展视图：桥接 @enest/workbench-market 与插件后端，维护每种驱动的 settings
  */
 import { hasDriverSettings, openDriverMarket, openDriverSettings, openDriverSettingsPage, openExtensionView, selectDriverSetting } from '@enest/workbench-market'
+import { releaseHandles } from '@enest/plugin-kit/file-inputs'
 import api, { bindDriverSettings, callBackend } from './api.js'
 import { descriptorOf, driverCatalogIssue, initKinds, invalidateKinds } from './kinds.js'
 
@@ -27,6 +28,33 @@ export async function refreshDrivers() {
 
 export const settingsOf = kind => settingsByKind.get(kind)
 bindDriverSettings(settingsOf)
+
+// 与驱动市场使用同一安装入口，文件只授权给本次导入。取消选择时停留在原页。
+let importing = false
+export async function importDriverPackage(button) {
+  if (importing) return
+  importing = button.disabled = true
+  const files = window.enest.localFiles
+  try {
+    const picked = await files.pick({ kind: 'file', access: 'read', multiple: false })
+    try {
+      const file = picked[0]
+      if (!file || !button.isConnected) return
+      if (!/\.zip$/i.test(file.name)) throw new Error('请选择 .zip 格式的驱动包')
+      await installedDrivers()
+      if (!button.isConnected) return
+      await callBackend('extensions.importLocal', [{ handleId: file.id }], { timeoutMs: 300000 })
+      await refreshDrivers()
+      void api.toast('已导入驱动', 'success')
+    } finally { await releaseHandles(files, picked) }
+  } finally { importing = button.disabled = false }
+}
+
+export async function installedDrivers() {
+  const state = await callBackend('extensions.state', [{}], { timeoutMs: 60000 })
+  if (!Array.isArray(state?.installed)) throw new Error('未能读取已装驱动，请在驱动市场重试')
+  return state.installed
+}
 
 export async function showDriverMarket() {
   return openDriverMarket({ target: 'middleware', call: callBackend, hasSettings: id => hasDriverSettings(descriptorOf(id)), onSettings: async id => {

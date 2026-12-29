@@ -7,7 +7,7 @@ import { tableHtml } from './shared.js'
 
 export function resourcesMarkup({ auto, connectionName, resourceKind }) {
   // 顶行：左子分类分段控件，右连接名 / 自动刷新 / 刷新钮。以前刷新钮单独占一行，和子分类错位。
-  return `<div class="wb-observe"><div class="wb-observe-toolbar"><nav class="wb-subtabs wb-observe-tabs" role="tablist" aria-label="资源中心分类">${Object.entries(INSPECT_TABS).map(([id, label]) => `<button type="button" role="tab" aria-selected="${resourceKind === id}" data-kind="${id}" class="${resourceKind === id ? 'active' : ''}">${label}</button>`).join('')}</nav><div class="wb-observe-actions">${connectionName ? `<span class="muted">${esc(connectionName)}</span>` : ''}${auto ? `<span class="wb-observe-auto">${navIcon('history')}自动刷新</span>` : ''}<button class="btn icon" data-refresh title="刷新" aria-label="刷新">${svgIcon('refresh')}</button></div></div><div data-inspection aria-live="polite"><div class="wb-observe-skeleton" aria-hidden="true">${'<div class="wb-observe-sk-row"></div>'.repeat(6)}</div></div></div>`
+  return `<div class="wb-observe"><div class="wb-observe-toolbar"><nav class="wb-subtabs wb-observe-tabs" role="tablist" aria-label="资源中心分类">${Object.entries(INSPECT_TABS).map(([id, label]) => `<button type="button" role="tab" aria-selected="${resourceKind === id}" data-kind="${id}" class="${resourceKind === id ? 'active' : ''}">${label}</button>`).join('')}</nav><div class="wb-observe-actions">${connectionName ? `<span class="muted">${esc(connectionName)}</span>` : ''}${auto ? `<span class="wb-observe-auto">${navIcon('history')}自动刷新</span>` : ''}<button class="btn icon" data-refresh title="刷新" aria-label="刷新">${svgIcon('refresh')}</button></div></div><div data-inspection aria-live="polite"><div class="pk-loading-state" role="status">正在读取资源…</div></div></div>`
 }
 
 export function observationMarkup({ result, sampledTime, metricsHtml, rowsHtml }) {
@@ -23,11 +23,11 @@ export function objectStructureMarkup(policy) {
 }
 
 export function structureMarkup() {
-  return `<div class="wb-page-title"><h1>结构与关系</h1></div><div class="wb-structure-layout"><aside data-objects><div class="wb-empty">读取对象…</div></aside><section data-definition><div class="wb-empty">未选择对象</div></section></div>`
+  return `<div class="wb-page-title"><h1>结构与关系</h1></div><div class="wb-structure-layout"><aside data-objects><div class="pk-loading-state" role="status">正在读取对象…</div></aside><section data-definition><div class="pk-empty-state is-compact"><span>未选择对象</span></div></section></div>`
 }
 
 export function structureObjectsMarkup(objects) {
-  return `<input class="wb-search" placeholder="筛选表或视图" aria-label="筛选对象"><div class="wb-object-list">${objects.map((node) => `<button data-object="${esc(node.name || node.label)}">${esc(node.name || node.label)}<small>${esc(node.type || 'table')}</small></button>`).join('') || '<p class="muted">没有可见对象</p>'}</div>`
+  return `<input class="wb-search" placeholder="筛选表或视图" aria-label="筛选对象"><div class="wb-object-list">${objects.map((node) => `<button data-object="${esc(node.name || node.label)}">${esc(node.name || node.label)}<small>${esc(node.type || 'table')}</small></button>`).join('') || '<p class="pk-empty-state is-compact"><span>没有可见对象</span></p>'}</div>`
 }
 
 export function keyScannerMarkup() {
@@ -39,11 +39,11 @@ export function scannedKeysMarkup(keys) {
 }
 
 export function definitionLoadingMarkup() {
-  return '<div class="wb-empty">读取结构…</div>'
+  return '<div class="pk-loading-state" role="status">正在读取结构…</div>'
 }
 
 export function definitionConnectMarkup() {
-  return '<div class="wb-empty"><strong>尚未读取结构</strong><button class="btn primary" data-read-definition>连接并读取</button></div>'
+  return '<div class="pk-empty-state is-compact"><strong>尚未读取结构</strong><button class="btn primary" data-read-definition>连接并读取</button></div>'
 }
 
 export function extendedDefinitionMarkup({ policy, table, detailsHtml }) {
@@ -69,7 +69,7 @@ export function tableDefinitionMarkup(table, detail) {
   const relations = foreignKeys.map((fk, idx) => `<div class="db-relation-row" tabindex="0" role="button" data-relation="${idx}" data-target="${esc(fk.referencedTable || fk.targetTable || '引用表')}" data-source-columns="${esc((fk.columns || []).join(', '))}" data-target-columns="${esc((fk.referencedColumns || []).join(', '))}"><strong>${esc(fk.referencedTable || fk.targetTable || '引用表')}</strong><span>${esc((fk.columns || []).join(', '))} → ${esc((fk.referencedColumns || []).join(', '))}</span></div>`).join('')
   // 页内不再重复表名：对象条已经显示「表名 · 连接 / 库」，这里只给一行元信息。
   // 三个区块装进同一张卡片网格：字段表占满一行，索引与关系并排（窄窗自动变单列）。
-  return `<div class="db-structure-head"><p class="db-structure-meta"><span>${columns.length} 个字段</span><i></i><span>${indexes.length} 项索引</span>${foreignKeys.length ? `<i></i><span>${foreignKeys.length} 个外键</span>` : ''}</p></div><div class="db-structure-grid"><section class="db-field-section"><div class="db-field-table-wrap"><table class="db-field-table"><colgroup><col style="width:30%"><col style="width:22%"><col style="width:16%"><col style="width:32%"></colgroup><thead><tr><th>字段名</th><th>类型</th><th>约束</th><th>说明</th></tr></thead><tbody>${columnRows || '<tr><td colspan="4">当前对象没有返回字段信息</td></tr>'}</tbody></table></div></section><details class="db-constraints-section" ${indexes.length ? '' : 'data-empty'}><summary><span class="db-card-title"><strong>索引与约束</strong><span class="db-section-count">${indexes.length}</span></span><span class="db-disclosure-icon">${navIcon('chevron')}</span></summary><div class="db-index-list">${indexRows || '<p class="muted">当前对象没有返回索引信息</p>'}</div></details><details class="db-constraints-section db-relations-section" ${foreignKeys.length ? '' : 'data-empty'}><summary><span class="db-card-title"><strong>关系</strong><span class="db-section-count">${foreignKeys.length}</span></span><span class="db-disclosure-icon">${navIcon('chevron')}</span></summary><div class="db-relation-list">${relations || '<p class="muted">没有返回外键关系</p>'}</div></details></div>`
+  return `<div class="db-structure-head"><p class="db-structure-meta"><span>${columns.length} 个字段</span><i></i><span>${indexes.length} 项索引</span>${foreignKeys.length ? `<i></i><span>${foreignKeys.length} 个外键</span>` : ''}</p></div><div class="db-structure-grid"><section class="db-field-section"><div class="db-field-table-wrap"><table class="db-field-table"><colgroup><col style="width:30%"><col style="width:22%"><col style="width:16%"><col style="width:32%"></colgroup><thead><tr><th>字段名</th><th>类型</th><th>约束</th><th>说明</th></tr></thead><tbody>${columnRows || '<tr><td colspan="4"><div class="pk-empty-state is-compact"><span>当前对象没有返回字段信息</span></div></td></tr>'}</tbody></table></div></section><details class="db-constraints-section" ${indexes.length ? '' : 'data-empty'}><summary><span class="db-card-title"><strong>索引与约束</strong><span class="db-section-count">${indexes.length}</span></span><span class="db-disclosure-icon">${navIcon('chevron')}</span></summary><div class="db-index-list">${indexRows || '<p class="pk-empty-state is-compact"><span>当前对象没有返回索引信息</span></p>'}</div></details><details class="db-constraints-section db-relations-section" ${foreignKeys.length ? '' : 'data-empty'}><summary><span class="db-card-title"><strong>关系</strong><span class="db-section-count">${foreignKeys.length}</span></span><span class="db-disclosure-icon">${navIcon('chevron')}</span></summary><div class="db-relation-list">${relations || '<p class="pk-empty-state is-compact"><span>没有返回外键关系</span></p>'}</div></details></div>`
 }
 
 export function definitionTagsMarkup(tags) {

@@ -22,6 +22,7 @@ import { exportPlanXlsx } from '../js/exportXlsx.mjs'
 import { exportPlanHtml } from '../js/exportHtml.mjs'
 
 const GRAN_LABELS = { day: '日', week: '周', month: '月' }
+const SCALE_OPTIONS = Object.entries(GRAN_LABELS).map(([value, label]) => ({ value, label: '按' + label }))
 /**
  * 统一上报一条运行日志到宿主。旧宿主没有 enest.log，判空后静默跳过；
  * 写入失败也不能影响业务，所以整体包 try。
@@ -248,6 +249,22 @@ export function App() {
         mutatePlan(plan.id, tasks => autoSchedule(tasks.map(t => t.id === taskId ? merged : t)))
         return merged
       },
+      confirmDeleteTask: (planId, taskId) => {
+        const plan = api.getPlan(planId)
+        const target = plan?.tasks.find(task => task.id === taskId)
+        if (!target) return false
+        const children = plan.tasks.filter(task => task.parentId === taskId)
+        const successors = plan.tasks.filter(task => task.deps?.includes(taskId))
+        const predecessors = plan.tasks.filter(task => target.deps?.includes(task.id))
+        const prompt = ['删除任务「' + target.name + '」？']
+        const list = tasks => tasks.slice(0, 4).map(task => task.name).join('、') + (tasks.length > 4 ? ' 等 ' + tasks.length + ' 项' : '')
+        if (children.length) prompt.push('以下子任务将上移一级并保留：' + list(children))
+        if (predecessors.length) prompt.push('将解除与前置任务的依赖：' + list(predecessors))
+        if (successors.length) prompt.push('以下任务将不再依赖此任务：' + list(successors))
+        if (!window.confirm(prompt.join('\n'))) return false
+        api.deleteTask(planId, taskId)
+        return true
+      },
       deleteTask: (planId, taskId) => {
         const plan = api.getPlan(planId)
         if (!plan) throw new Error('计划不存在')
@@ -376,7 +393,7 @@ export function App() {
 
   /* ---------- 渲染 ---------- */
   if (!ready || !state) {
-    return <div className="gt-app"><div className="pk-empty-state" role="status">正在读取计划…</div></div>
+    return <div className="gt-app"><div className="pk-loading-state" role="status">正在读取计划…</div></div>
   }
 
   const plan = state.plans.find(p => p.id === state.activePlanId) || state.plans[0]
@@ -396,23 +413,10 @@ export function App() {
           <h1 title={plan.name}>{plan.name}</h1>
           <progress className="gt-plan-progress" max={100} value={stats.progress} aria-label="计划进度" />
           <span className="gt-plan-meta">
-            {stats.leaves} 项任务 · {stats.progress}%{stats.milestones ? ` · ${stats.milestones} 里程碑` : ''}
+            共 {stats.total} 项 · {stats.leaves} 个末级项 · {stats.progress}%{stats.milestones ? ` · ${stats.milestones} 里程碑` : ''}
           </span>
         </div>
         <div className="gt-tools pk-float-tools" role="group" aria-label="计划操作">
-          <div className="gt-toolbar-group" role="group" aria-label="时间粒度">
-            {Object.entries(GRAN_LABELS).map(([key, label]) => (
-              <button type="button" key={key}
-                className={`pk-btn pk-btn-sm gt-gran${granularity === key ? ' is-active' : ''}`}
-                onClick={() => {
-                  setGranularity(key)
-                  setDayWidth(DEFAULT_WIDTHS[key])
-                }}
-                aria-pressed={granularity === key}>
-                {label}
-              </button>
-            ))}
-          </div>
           <UI.MoreMenu ariaLabel="更多计划操作" items={[
             { key: 'excel', label: '导出 Excel', onSelect: () => doExport(plan, 'xlsx') },
             { key: 'html', label: '导出 HTML', onSelect: () => doExport(plan, 'html') },
@@ -440,16 +444,23 @@ export function App() {
       </div>
 
       <footer className="gantt-foot">
-        {Object.entries({ done: '已完成', ongoing: '进行中', todo: '待开始', overdue: '已逾期' }).map(([status, label]) => (
-          <button type="button" key={status} className="gt-status-filter" data-status={status}
-            aria-pressed={statusFilter === status} title={statusFilter === status ? '取消筛选' : '仅显示' + label + '任务'}
-            onClick={() => setStatusFilter(statusFilter === status ? '' : status)}>
-            <strong>{stats.status[status]}</strong> {label}
-          </button>
-        ))}
+        <div className="gt-status-summary" role="group" aria-label="按任务状态筛选">
+          {Object.entries({ done: '已完成', ongoing: '进行中', todo: '待开始', overdue: '已逾期' }).map(([status, label]) => (
+            <button type="button" key={status} className="gt-status-filter" data-status={status}
+              aria-pressed={statusFilter === status} title={statusFilter === status ? '取消筛选' : '仅显示' + label + '任务'}
+              onClick={() => setStatusFilter(statusFilter === status ? '' : status)}>
+              <strong>{stats.status[status]}</strong> {label}
+            </button>
+          ))}
+        </div>
         {violations > 0 && <span className="gt-foot-warn">{violations} 依赖冲突</span>}
-        <span className="gt-plan-time">{stats.range.start} 至 {stats.range.end}</span>
         {preferences.value.showTips && <span className="gt-footer-tips">拖动条移动 · 拖两端改期 · 拖条尾圆点连线 · 右键更多 · ⌘Z 撤销</span>}
+        <span className="gt-plan-time">{stats.range.start} 至 {stats.range.end}</span>
+        <UI.Select ariaLabel="时间刻度" className="gt-time-scale" value={granularity} options={SCALE_OPTIONS}
+          onChange={value => {
+            setGranularity(value)
+            setDayWidth(DEFAULT_WIDTHS[value])
+          }} />
       </footer>
 
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="甘特图设置" status={preferences.status}>

@@ -12,7 +12,7 @@
         overflow: hidden;
         font-variant-numeric: tabular-nums;
       }
-      button {
+      button:where(:not(.pk-switch)) {
         display: inline-flex;
         align-items: center;
         justify-content: center;

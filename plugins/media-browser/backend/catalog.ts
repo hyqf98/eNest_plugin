@@ -1,15 +1,16 @@
 /** 插件自己的磁盘索引只存可重建的文件信息、分析结果和缓存键。收藏等人工整理信息由页面单独提交。 */
 import { createHash } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
+import { lstatSync } from 'node:fs'
 import { lstat, realpath } from 'node:fs/promises'
 import { basename, extname, join, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { setImmediate } from 'node:timers/promises'
 import type { Analysis, MediaItem, MediaKind } from '../src/shared/contracts.ts'
-import { identityOf, issueDirectory, issueFile, parentOf, relativePathOf, rootIdOf } from './entries.ts'
+import { forgetRootEntries, identityOf, issueDirectory, issueFile, parentOf, relativePathOf, rootIdOf } from './entries.ts'
 import { getRoot, isLinked, resolveInRoot, rootHistory } from './roots.ts'
-import { currentScope, isClosing, onShutdown } from './runtime.ts'
+import { isClosing, mediaDataDirectory, onShutdown } from './runtime.ts'
 import { readCapture } from './metadata.ts'
-import { thumbCacheFile, thumbCacheDir } from './thumbCache.ts'
+import { namedThumb, removeThumb, thumbCacheName } from './thumbCache.ts'
 
 interface RecordRow {
   root: string
@@ -21,19 +22,24 @@ interface RecordRow {
   analysis: string | null
 }
 let db: DatabaseSync | undefined
+const revisions = new WeakMap<ReturnType<typeof getRoot>, number>()
 function index(): DatabaseSync {
   if (isClosing()) throw new Error('媒体库已关闭')
   if (db) return db
-  const dir = join(currentScope().context.appDataPath, 'media-browser')
-  mkdirSync(dir, { recursive: true })
-  const next = new DatabaseSync(join(dir, 'catalog.sqlite'), { allowExtension: false })
+  const file = join(mediaDataDirectory(), 'catalog.sqlite')
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const entry = lstatSync(file + suffix, { throwIfNoEntry: false })
+    if (entry && (!entry.isFile() || entry.nlink > 1)) throw new Error('媒体索引文件不安全，请检查存储位置')
+  }
+  const next = new DatabaseSync(file, { allowExtension: false })
   next.exec(`PRAGMA busy_timeout=2500;
     PRAGMA journal_mode=WAL;
     PRAGMA synchronous=NORMAL;
     CREATE TABLE IF NOT EXISTS media (
       root TEXT NOT NULL, path TEXT NOT NULL, stamp TEXT NOT NULL, item TEXT NOT NULL,
       cache TEXT NOT NULL, seen INTEGER NOT NULL, digest TEXT, analysis TEXT, PRIMARY KEY(root,path)
-    );`)
+    );
+    CREATE INDEX IF NOT EXISTS media_cache ON media(cache);`)
   db = next
   return next
 }
@@ -58,16 +64,38 @@ export async function checkedEntry(entryId: string) {
   const expected = identityOf(entryId)
   if (expected && stamp !== expected) throw new Error('文件已更换，请刷新')
   if (!expected && !info.isDirectory()) throw new Error('目录已失效，请刷新')
-  getRoot(rootId)
+  if (getRoot(rootId) !== root) throw new Error('文件夹已重新关联，请刷新')
   return { rootId, relativePath, path, info, stamp }
 }
 
-const cachedFiles = new Map<string, { name: string; root: string }>()
-export function offlineThumb(entryId: string): string | undefined {
-  const record = cachedFiles.get(entryId)
-  if (!record || !/^[0-9a-f]{32}\.jpg$/.test(record.name)) return
-  const dir = thumbCacheDir()
-  return dir ? join(dir, record.name) : undefined
+/** 离线和在线共用同一条索引，移除后旧地址立即失效。移动文件时沿用原缓存键。 */
+export function thumbnailFor(entryId: string) {
+  const root = rootIdOf(entryId)
+  const row = index().prepare('SELECT cache FROM media WHERE root=? AND path=? AND stamp=?')
+    .get(root, relativePathOf(entryId), identityOf(entryId) ?? '')
+  if (typeof row?.cache !== 'string') throw new Error('媒体索引已更新，请刷新')
+  return { file: namedThumb(row.cache), offline: !isLinked(root) }
+}
+
+/** 用户可能同时关联父目录和子目录。只删除已无在线或离线引用的缩略图。 */
+async function cleanupThumbnails(names: Set<string>): Promise<void> {
+  if (!names.size) return
+  const referenced = index().prepare('SELECT 1 FROM media WHERE cache=? LIMIT 1')
+  let count = 0
+  for (const name of names) {
+    if (isClosing()) return
+    if (!referenced.get(name)) removeThumb(name)
+    if (++count % 128 === 0) await setImmediate()
+  }
+}
+
+function removeRows(where: string, root: string, ...values: (string | number)[]): Set<string> {
+  const rows = index().prepare('DELETE FROM media WHERE ' + where + ' RETURNING cache').all(root, ...values)
+  if (isLinked(root)) {
+    const owner = getRoot(root)
+    revisions.set(owner, (revisions.get(owner) ?? 0) + 1)
+  }
+  return new Set(rows.map(row => String(row.cache)))
 }
 
 function hydrate(row: RecordRow, parent?: string): MediaItem {
@@ -79,17 +107,15 @@ function hydrate(row: RecordRow, parent?: string): MediaItem {
   item.offline = !isLinked(row.root)
   item.digest = row.digest ?? undefined
   item.analysis = row.analysis ? JSON.parse(row.analysis) : undefined
-  if (item.offline) {
-    if (cachedFiles.size >= 120_000) cachedFiles.delete(cachedFiles.keys().next().value!)
-    cachedFiles.set(item.entryId, { name: row.cache, root: row.root })
-  }
-  else cachedFiles.delete(item.entryId)
   return item
 }
 
 export async function inspect(root: string, path: string, kind: MediaKind, parent?: string): Promise<MediaItem> {
+  const owner = getRoot(root)
+  const revision = revisions.get(owner)
   const absolute = resolveInRoot(root, path)
   const { info, stamp } = await describePath(absolute)
+  if (getRoot(root) !== owner || revision !== revisions.get(owner)) throw new Error('媒体库已变更，请刷新')
   if (!info.isFile()) throw new Error('文件已移走')
   const previous = index().prepare('SELECT * FROM media WHERE root=? AND path=?').get(root, path) as unknown as RecordRow | undefined
   if (previous?.stamp === stamp) {
@@ -100,16 +126,18 @@ export async function inspect(root: string, path: string, kind: MediaKind, paren
   const size = Number(info.size)
   const mtime = Number(info.mtimeMs)
   const capture = kind === 'image' ? await readCapture(absolute, ext, size) : {}
-  if (resolveInRoot(root, path) !== absolute) throw new Error('关联已失效')
+  // 读取照片信息期间可能已经删除文件或取消关联，不能把旧记录写回索引。
+  if (getRoot(root) !== owner || revision !== revisions.get(owner)) throw new Error('媒体库已变更，请刷新')
   const key = [root, info.dev, info.ino, info.birthtimeNs]
   if (info.nlink > 1n || !info.ino) key.push(path)
   const libraryId = createHash('sha256').update(key.join(':')).digest('hex').slice(0, 32)
   const data = { libraryId, rootId: root, added: Date.now(), ext, size, mtime, kind, capture }
   const item = JSON.stringify(data)
-  const cache = basename(thumbCacheFile(absolute, size, mtime, ext))
+  const cache = thumbCacheName(absolute, stamp, ext)
   index().prepare(`INSERT INTO media(root,path,stamp,item,cache,seen) VALUES(?,?,?,?,?,?)
     ON CONFLICT(root,path) DO UPDATE SET stamp=excluded.stamp,item=excluded.item,cache=excluded.cache,
     seen=excluded.seen,analysis=NULL,digest=NULL`).run(root, path, stamp, item, cache, Date.now())
+  if (previous?.cache && previous.cache !== cache) await cleanupThumbnails(new Set([previous.cache]))
   return hydrate({ root, path, stamp, item, cache, analysis: null, digest: null }, parent)
 }
 
@@ -137,8 +165,8 @@ export function saveAnalysis(entryId: string, value: unknown) {
   if (!result.changes) throw new Error('文件已变化，请刷新照片')
 }
 
-export function prune(root: string, before: number): void {
-  index().prepare('DELETE FROM media WHERE root=? AND seen<?').run(root, before)
+export function prune(root: string, before: number): Promise<void> {
+  return cleanupThumbnails(removeRows('root=? AND seen<?', root, before))
 }
 
 export function setDigest(root: string, path: string, stamp: string, digest: string) {
@@ -146,17 +174,24 @@ export function setDigest(root: string, path: string, stamp: string, digest: str
 }
 
 /** 移动整个目录时保留索引中的加入时间和模型分析。 */
-export function relocate(root: string, path: string, destination?: string) {
+export function relocate(root: string, path: string, destination?: string): Promise<void> {
   const prefix = path + sep
-  const where = ' WHERE root=? AND (path=? OR substr(path,1,length(?))=?)'
-  if (!destination) {
-    index().prepare('DELETE FROM media' + where).run(root, path, prefix, prefix)
-    return
+  const where = 'root=? AND (path=? OR substr(path,1,length(?))=?)'
+  if (!destination) return cleanupThumbnails(removeRows(where, root, path, prefix, prefix))
+  const database = index()
+  database.exec('BEGIN IMMEDIATE')
+  try {
+    const stale = removeRows(where, root, destination, destination + sep, destination + sep)
+    database.prepare('UPDATE media SET path=? || substr(path,length(?)+1) WHERE ' + where).run(destination, path, root, path, prefix, prefix)
+    database.exec('COMMIT')
+    return cleanupThumbnails(stale)
+  } catch (error) {
+    database.exec('ROLLBACK')
+    throw error
   }
-  index().prepare('UPDATE OR REPLACE media SET path=? || substr(path,length(?)+1)' + where).run(destination, path, root, path, prefix, prefix)
 }
 
 export function forgetIndex(root: string) {
-  for (const [id, item] of cachedFiles) if (item.root === root) cachedFiles.delete(id)
-  index().prepare('DELETE FROM media WHERE root=?').run(root)
+  forgetRootEntries(root)
+  return cleanupThumbnails(removeRows('root=?', root))
 }

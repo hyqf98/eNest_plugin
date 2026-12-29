@@ -13,8 +13,8 @@
   --ds-ease: cubic-bezier(.2, .65, .3, 1);
   --pk-radius: 6px;
   --pk-speed: var(--ds-speed);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / clamp(160px, 15vw, 204px) minmax(0, 1fr);
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -74,47 +74,63 @@
 .dsh-settings-icon svg { width: 100%; height: 100%; }
 .dsh-settings-mono { font-family: var(--font-mono, 'SF Mono', 'Menlo', ui-monospace, monospace); font-variant-numeric: tabular-nums; }
 
-/* The fixed chrome stays compact; only the content surface scrolls. */
-.dsh-settings-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  width: 100%;
-  max-width: 1336px;
-  align-self: center;
-  padding: 16px clamp(18px, 3.3vw, 48px) 12px;
-  flex: 0 0 auto;
+/* 返回、分区与服务状态共用左栏，较长的设置页在右侧独立滚动。 */
+.dsh-settings-header, .dsh-settings-navigation {
+  background: var(--ds-surface);
+  border-right: 1px solid var(--ds-line);
 }
-.dsh-settings-header-title { display: flex; gap: 14px; align-items: center; min-width: 0; }
-.dsh-settings-header h1 { margin: 0; font-size: clamp(20px, 2.1vw, 25px); font-weight: 650; line-height: 1.2; letter-spacing: -.045em; }
-.dsh-settings-header-status { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: flex-end; }
-.dsh-settings-header-process { display: inline-flex; align-items: center; gap: 6px; color: var(--ds-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; white-space: nowrap; }
-.dsh-settings-header-process strong { font-family: var(--font-ui, system-ui, sans-serif); font-weight: 450; }
-.dsh-settings-header-process > span { width: 5px; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--ds-text) 32%, var(--ds-bg)); }
+.dsh-settings-header { grid-area: 1 / 1; padding: 18px 10px 12px; }
+.dsh-settings-header-title { display: flex; gap: 9px; align-items: center; }
+.dsh-settings-header h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.035em; }
+.dsh-settings-navigation {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 4px 10px 16px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+.dsh-settings-header-status {
+  display: grid;
+  gap: 9px;
+  margin-top: auto;
+  padding: 14px 6px 0;
+  border-top: 1px solid var(--ds-line);
+}
+.dsh-settings-header-process { display: flex; align-items: center; gap: 7px; color: var(--ds-muted); font-size: 12px; white-space: nowrap; }
+.dsh-settings-header-process strong { margin-left: auto; font-size: 11px; font-weight: 500; }
+.dsh-settings-header-process > span { width: 6px; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--ds-text) 32%, var(--ds-bg)); }
 .dsh-settings-header-process.is-running > span { background: var(--ds-accent); }
-.dsh-settings-navigation { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex: 0 0 auto; width: 100%; padding-inline: max(clamp(18px, 3.3vw, 48px), calc((100% - 1240px) / 2)); border-bottom: 1px solid var(--ds-line); }
-.dsh-settings-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; padding-block: 4px 10px; scrollbar-width: thin; }
-.dsh-settings .dsh-settings-tab { flex: none; min-height: 34px; padding: 6px 12px; gap: 7px; border-radius: 9px; font-size: 12px; font-weight: 550; }
+.dsh-settings-tabs { display: grid; gap: 5px; min-width: 0; }
+.dsh-settings .dsh-settings-tab.pk-btn {
+  justify-content: flex-start;
+  min-height: 40px;
+  padding: 7px 12px;
+  gap: 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
 .dsh-settings .dsh-settings-tab[aria-selected='true'], .dsh-settings .dsh-settings-tab[aria-selected='true']:hover:not(:disabled) {
   color: var(--ds-accent);
   background: color-mix(in srgb, var(--ds-accent) 15%, var(--ds-surface));
   border-color: transparent;
   font-weight: 650;
 }
-.dsh-settings-nav-version { color: var(--ds-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 10px; white-space: nowrap; }
-.dsh-settings-main { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--ds-line) transparent; overscroll-behavior: contain; }
+.dsh-settings-nav-version { color: var(--ds-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
+.dsh-settings-main { grid-area: 1 / 2 / -1 / -1; min-width: 0; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--ds-line) transparent; overscroll-behavior: contain; }
 .dsh-settings-main:focus { outline: none; }
-.dsh-settings-content { display: flex; flex-direction: column; gap: 16px; width: min(100%, 1336px); padding: 18px clamp(18px, 3.3vw, 48px) 24px; margin-inline: auto; }
+.dsh-settings-content { container: settings / inline-size; display: flex; flex-direction: column; gap: 16px; width: min(100%, 1336px); padding: clamp(16px, 2vw, 32px); margin-inline: auto; }
 .dsh-settings-feedback:empty { display: none; }
 .dsh-settings-feedback { display: flex; flex-direction: column; gap: 10px; }
 .dsh-settings-operation { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 11px 14px; background: var(--ds-accent-wash); border: 1px solid var(--ds-line); border-radius: 6px; font-size: 12px; }
 .dsh-settings-operation > span:last-child { color: var(--ds-muted); }
-.dsh-settings-operation-mark { width: 12px; aspect-ratio: 1; flex: 0 0 auto; border: 2px solid var(--ds-accent); border-radius: 2px; }
 .dsh-settings-skip { position: fixed; top: 4px; left: 16px; z-index: 2; padding: 8px 12px; background: var(--ds-text); color: var(--ds-bg); border-radius: 4px; transform: translateY(-160%); }
 .dsh-settings-skip:focus { transform: none; }
 
-/* Unequal working columns: primary task + a useful contextual rail, never a nav sidebar. */
+/* 备份与维护的相关操作按可用空间分栏。 */
 .dsh-settings-layout { display: grid; align-items: start; gap: 24px; grid-template-columns: minmax(0, 1.7fr) minmax(240px, .9fr); }
 .dsh-settings-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .dsh-settings-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 24px; }
@@ -123,7 +139,7 @@
 .dsh-settings-heading-copy > p, .dsh-settings-panel-heading p { color: var(--ds-muted); font-size: 12px; line-height: 1.7; }
 .dsh-settings-section-heading > .dsh-settings-heading-copy > p { max-width: 64ch; }
 .dsh-settings-panel { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: clamp(16px, 1.6vw, 22px); border-radius: 14px; background: var(--ds-surface); }
-.dsh-settings-panel:has(> .dsh-settings-empty) { background: transparent; }
+.dsh-settings-panel:has(> :is(.dsh-settings-empty, .pk-loading-state)) { background: transparent; gap: 8px; padding-block: 8px; }
 .dsh-settings-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .dsh-settings-panel-heading h3 { font-size: 12px; font-weight: 650; letter-spacing: 0; }
 .dsh-settings-panel-heading > .dsh-settings-heading-copy { flex: 1; }
@@ -145,7 +161,20 @@
 .dsh-settings-note { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; color: var(--ds-muted); font-size: 12px; line-height: 1.75; }
 .dsh-settings-note :where(h3, h4) { color: var(--ds-text); font-size: 12px; }
 
-/* Labeled forms and actual process facts. */
+/* 启动和模型配置各有一份独立表单，保存操作紧跟字段。 */
+.dsh-settings-runtime-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(290px, 1fr); gap: 16px; }
+.dsh-settings-runtime-layout .dsh-settings-panel-heading { align-items: center; min-height: 32px; }
+.dsh-settings-runtime-layout .dsh-settings-panel-heading h3 { font-size: 15px; }
+.dsh-settings-runtime-layout .dsh-settings-form { flex: 1; }
+.dsh-settings-runtime-layout .dsh-settings-form-footer { margin-top: auto; }
+.dsh-settings-runtime-layout .dsh-settings-form-footer > span { flex: 1 1 140px; }
+.dsh-settings-runtime-layout .dsh-settings-form-footer > button { margin-left: auto; }
+@container settings (min-width: 751px) {
+  .dsh-settings-runtime-layout .dsh-settings-panel:last-child .dsh-settings-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container settings (max-width: 750px) {
+  .dsh-settings-runtime-layout { grid-template-columns: minmax(0, 1fr); }
+}
 .dsh-settings-form, .dsh-settings-form fieldset { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .dsh-settings-form fieldset { padding: 0; margin: 0; border: 0; }
 .dsh-settings-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -220,7 +249,7 @@
 .dsh-settings-process .dsh-settings-actions > :last-child { margin-left: auto; color: var(--ds-accent); }
 .dsh-settings-process-facts { padding-block: 14px; border-block: 1px solid var(--ds-line); }
 .dsh-settings-status { padding: 4px 8px; border-radius: 8px; font-size: 11px; }
-@media (max-width: 905px) {
+@container settings (max-width: 814px) {
   .dsh-service-map { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'core core' 'workspace chat'; }
   .dsh-runtime-core { flex-direction: row; justify-content: start; padding: 10px 14px; text-align: left; }
   .dsh-runtime-core > .dsh-settings-actions { margin-left: auto; flex: none; }
@@ -232,10 +261,16 @@
   .dsh-settings-process-facts { gap: 8px; padding-block: 10px; }
   .dsh-settings-process .pk-btn { padding-inline: 8px; }
 }
-@media (max-width: 630px) {
+@container settings (max-width: 570px) {
   .dsh-service-map { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'core' 'workspace' 'chat'; }
   .dsh-settings-process + .dsh-settings-process { border-left: 0; border-top: 1px solid var(--ds-line); }
   .dsh-settings-process-facts { border: 0; padding: 0; }
+}
+@container settings (max-width: 365px) {
+  .dsh-runtime-core { flex-wrap: wrap; }
+  .dsh-runtime-core > .dsh-settings-actions { margin-left: 0; }
+  .dsh-settings-process-facts { grid-template-columns: minmax(0, 1fr); }
+  .dsh-settings-process-facts > div { flex-direction: row; justify-content: space-between; }
 }
 
 /* 本地和远程版本分别读取，安装进度放在长列表之前。 */
@@ -283,7 +318,10 @@
 .dsh-settings-role-flags { display: flex; flex-wrap: wrap; gap: 4px; }
 .dsh-settings-role-flags > span { padding: 2px 5px; background: var(--ds-soft); color: var(--ds-accent); border-radius: 3px; font-size: 9px; font-weight: 500; }
 .dsh-settings-inline-error { color: var(--ds-danger); font-size: 11px; }
-.dsh-settings-editor-navigation { display: flex; min-width: 0; }
+.dsh-settings-editor-navigation { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.dsh-settings-editor-navigation .dsh-settings-label { font-weight: 550; font-size: 12px; }
+.dsh-settings-editor-navigation .pk-select-trigger, .dsh-settings .dsh-log-source { width: min(158px, 100%); }
+.dsh-logs .dsh-settings-backup-toolbar { flex-wrap: wrap; }
 .dsh-settings-editor-section { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .dsh-settings-code-input { width: 100%; min-width: 0; max-width: 100%; min-height: 140px; max-height: 50dvh; resize: vertical; padding: 12px 14px; border-radius: 6px; border: 1px solid var(--ds-line); background: var(--ds-bg); color: var(--ds-text); font-family: var(--font-mono, 'Menlo', monospace); font-size: 12px; line-height: 1.85; tab-size: 2; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
 .dsh-settings-code-input:disabled { opacity: .65; cursor: not-allowed; }
@@ -331,10 +369,8 @@
 .dsh-settings-message-success { color: var(--ds-text); background: var(--ds-accent-wash); border-color: color-mix(in srgb, var(--ds-accent) 25%, var(--ds-line)); }
 .dsh-settings-feedback .dsh-settings-message { flex-direction: row; align-items: center; justify-content: space-between; }
 .dsh-settings-feedback .dsh-settings-message > div:first-child { min-width: 0; }
-.dsh-settings-loading { display: flex; flex-direction: column; gap: 13px; min-height: 108px; padding-block: 6px; color: var(--ds-muted); font-size: 12px; }
-.dsh-settings-skeleton { width: 100%; height: 9px; border-radius: 2px; background: var(--ds-soft); }
-.dsh-settings-skeleton-short { width: 64%; }
-.dsh-settings-empty { display: flex; flex: 1 0 auto; flex-direction: column; gap: 9px; align-items: center; justify-content: safe center; min-width: 0; padding-block: 16px; text-align: center; }
+.dsh-settings-panel > .pk-loading-state { min-block-size: min(108px, 18vh); }
+.dsh-settings-empty .dsh-settings-actions { justify-content: center; }
 .dsh-settings-empty strong { color: var(--ds-text); font-size: 13px; font-weight: 550; }
 .dsh-settings-empty p { color: var(--ds-muted); font-size: 12px; max-width: 54ch; line-height: 1.8; }
 
@@ -354,13 +390,23 @@ body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-r
   .dsh-settings-panel-heading { flex-wrap: wrap; }
 }
 
-@media (max-width: 759px) {
+@media (max-width: 830px) {
+  .dsh-settings { grid-template-columns: 78px minmax(0, 1fr); }
+  .dsh-settings-header { padding: 10px 6px; }
+  .dsh-settings-header-title { justify-content: center; }
+  .dsh-settings-header-status, .dsh-settings-header h1 { display: none; }
+  .dsh-settings-navigation { padding: 3px 5px 10px; scrollbar-width: none; }
+  .dsh-settings .dsh-settings-tab.pk-btn { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 3px; font-size: 11px; }
+  .dsh-settings-content { gap: 14px; padding: 14px; }
+}
+@media (max-width: 435px), (max-height: 390px) and (max-width: 830px) {
+  .dsh-settings { grid-template-columns: 48px minmax(0, 1fr); }
+  .dsh-settings-tab-label { display: none; }
+  .dsh-settings .dsh-settings-tab.pk-btn { min-height: 35px; }
+  .dsh-settings-content { padding: 9px; }
+}
+@container settings (max-width: 695px) {
   .dsh-settings-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .dsh-settings-header { padding: 18px 20px 15px; gap: 12px; }
-  .dsh-settings-header-status { gap: 12px; }
-  .dsh-settings-navigation { padding-inline: 20px; gap: 12px; }
-  .dsh-settings .dsh-settings-tab { padding-inline: 7px; }
-  .dsh-settings-content { gap: 14px; padding: 14px 16px 24px; }
   .dsh-settings-section-heading { flex-wrap: wrap; }
   .dsh-settings-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dsh-settings-remote-version { flex-direction: row; align-items: center; }
@@ -369,19 +415,7 @@ body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-r
   .dsh-settings-maintenance-layout > .dsh-settings-stack:last-child { gap: 24px; }
 }
 
-@media (max-width: 559px) {
-  .dsh-settings-header { padding: 17px 18px 15px; }
-  .dsh-settings-header-title { gap: 10px; }
-  .dsh-settings-header-status { gap: 8px; }
-  .dsh-settings-header-process { font-size: 10px; gap: 4px; }
-  .dsh-settings-header h1 { font-size: 21px; }
-  .dsh-settings-navigation { padding-inline: 18px; }
-  .dsh-settings-tabs { flex: 1; justify-content: safe space-between; gap: 4px; }
-  .dsh-settings .dsh-settings-tab { font-size: 12px; gap: 5px; }
-  .dsh-settings-tab .dsh-settings-icon { display: none; }
-  .dsh-settings .dsh-settings-tab { padding-inline: 6px; flex: 1 0 auto; }
-  .dsh-settings-nav-version { display: none; }
-  .dsh-settings-content { padding-inline: 18px; }
+@container settings (max-width: 480px) {
   .dsh-settings-panel { padding: 17px; }
   .dsh-settings-panel-heading { flex-wrap: wrap; }
   .dsh-settings-form-grid { grid-template-columns: minmax(0, 1fr); }
@@ -393,7 +427,6 @@ body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-r
   .dsh-settings-backup-copy { gap: 5px 10px; }
   .dsh-settings-backup-toolbar { gap: 6px; }
   .dsh-settings-feedback .dsh-settings-message { flex-direction: column; align-items: stretch; }
-  .dsh-settings-profile-editor .pk-segmented-item { padding-inline: 10px; }
 }
 
 /* Motion communicates only a deliberate section change or an operation.
@@ -416,10 +449,10 @@ body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-r
 
 /* 矮窗中导航与操作行保持可见，内核列表交由对话框统一滚动。 */
 @media (max-height: 440px) {
-  .dsh-settings-header { padding: 6px 12px; }
+  .dsh-settings-header { padding-block: 6px; }
   .dsh-settings-header h1 { font-size: 17px; }
-  .dsh-settings-navigation { padding-inline: 10px; }
-  .dsh-settings-tabs { padding: 2px 0 5px; }
+  .dsh-settings-tabs { gap: 2px; }
+  .dsh-settings .dsh-settings-tab.pk-btn { min-height: 33px; padding-block: 5px; }
   .dsh-settings-content { padding: 12px; gap: 12px; }
   .dsh-settings-panel { padding: 12px; gap: 10px; }
   .dsh-settings .dsh-settings-dialog { padding: 14px; gap: 10px; max-height: calc(100dvh - 16px); }
@@ -432,6 +465,22 @@ body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-r
   .guide:has(.kernel-welcome), .activity:has(.kernel-welcome) { padding: 6px; }
   .guide .kernel-welcome, .activity .kernel-welcome { gap: 8px; padding: 10px; }
   .kernel-welcome .kernel-path { margin-bottom: 0; }
-  .kernel-welcome .kernel-path svg:nth-of-type(2) { width: 42px; height: 42px; border-radius: 14px; }
+  .kernel-welcome .kernel-path svg { width: 32px; height: 32px; }
   .activity .kernel-path { display: none; }
+}
+
+/* 窄窗通过一行分区选择访问同一设置页面。 */
+#root .dsh-settings-section-select { display: none; }
+.dsh-settings-header-title { flex-wrap: wrap; }
+#root .dsh-settings .kernel-welcome { grid-template-columns: minmax(0, 1fr); text-align: left; justify-items: start; padding: 8px 0 16px; }
+@media (max-width: 830px) {
+  #root .dsh-settings { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
+  #root .dsh-settings-header { grid-area: 1 / 1; padding: 8px 12px 4px; }
+  #root .dsh-settings-header-title { justify-content: space-between; }
+  #root .dsh-settings-header h1 { display: inline; }
+  #root .dsh-settings-navigation { grid-area: 2 / 1; padding: 4px 12px 8px; overflow: visible; }
+  #root .dsh-settings-tabs { display: none; }
+  #root .dsh-settings-section-select { display: inline-flex; min-height: 32px; }
+  #root .dsh-settings-main { grid-area: 3 / 1; }
+  #root .dsh-settings-content { padding: 8px 12px; }
 }

@@ -13,7 +13,7 @@
 .wb-tool-toolbar button { border: 1px solid transparent; background: none; cursor: pointer; font-size: calc(var(--ssh-ui-size) * 0.846154); border-radius: 4px; min-height: 24px; padding: 3px 8px; transition: background-color .12s ease, border-color .12s ease; }
 .wb-tool-toolbar button:hover { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 12%, transparent); }
 .wb-tool-body { flex: 1; min-height: 0; overflow: auto; }
-.wb-tool-body:has(> .pk-empty-state) { display: flex; flex-direction: column; }
+.wb-tool-body:has(> :is(.pk-empty-state, .pk-loading-state)) { display: flex; flex-direction: column; }
 .wb-data-table { width: 100%; border-collapse: collapse; font-size: calc(var(--ssh-ui-size) * 0.846154); font-variant-numeric: tabular-nums; }
 .wb-data-table th { position: sticky; top: 0; background: var(--surface-2); color: var(--text-2); font-weight: 600; font-size: calc(var(--ssh-ui-size) * 0.769231); z-index: 1; }
 .wb-data-table td,.wb-data-table th { text-align: left; border-bottom: 1px solid var(--wb-rule, var(--border)); padding: 5px 10px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }

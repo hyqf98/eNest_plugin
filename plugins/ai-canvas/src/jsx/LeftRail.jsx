@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { listNodeDefs, groupNodeDefs } from '../js/nodeRegistry.mjs'
 import { ToolButton } from './Toolbar.jsx'
 
-export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettings, view }) {
+export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettings, view, locked }) {
   const [peek, setPeek] = useState(false)
   const closeTimer = useRef(0)
   const hovered = useRef(false)
@@ -30,35 +30,41 @@ export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettin
 
   return (
     <div className={`ac-rail ${peek ? 'ac-rail-peek' : ''}`}
-      onMouseLeave={scheduleClose}>
-      <div className="ac-rail-strip" role="navigation" aria-label="画布工具轨道">
-        <ToolButton className="ac-rail-btn" icon="library" label="节点库" side="top" aria-expanded={peek}
+      onMouseLeave={scheduleClose}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) closeNow() }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || !peek) return
+        event.stopPropagation()
+        event.currentTarget.querySelector('[aria-expanded]')?.focus()
+        closeNow()
+      }}>
+      <div className="ac-rail-strip ac-float" role="group" aria-label="画布工具">
+        <ToolButton className="ac-rail-btn" icon="library" label="节点库" side="top" aria-expanded={peek} disabled={locked}
           onMouseEnter={() => { hovered.current = !peek; cancelClose() }}
           onClick={() => {
             if (!peek || hovered.current) cancelClose()
             else closeNow()
             hovered.current = false
-          }}
-          onKeyDown={event => { if (event.key === 'Escape' && peek) { event.stopPropagation(); closeNow() } }} />
-        <ToolButton className="ac-rail-btn" icon="plus" label="添加节点" side="right" onMouseEnter={closeNow} onClick={onOpenAddMenu} />
+          }} />
+        <ToolButton className="ac-rail-btn" icon="plus" label="添加节点" side="right" disabled={locked} onMouseEnter={closeNow} onClick={onOpenAddMenu} />
         <ToolButton className="ac-rail-btn" icon="image" label="图片素材" side="right" aria-pressed={view === 'gallery'}
           onMouseEnter={closeNow} onClick={onOpenGallery} />
-        <div className="ac-rail-spacer" />
+        <span className="ac-tool-divider" />
         <ToolButton className="ac-rail-btn" icon="settings" label="设置" side="right" onMouseEnter={closeNow} onClick={onOpenSettings} />
       </div>
-      {peek && (
+      {peek && !locked && (
         <aside className="ac-rail-panel" onMouseEnter={cancelClose}>
           {groups.map(group => (
             <div key={group.category} className="ac-rail-group">
               <div className="ac-rail-group-title">{group.category}</div>
               {group.defs.map(def => (
-                <div key={def.type} className="ac-rail-item" draggable
+                <button type="button" key={def.type} className="ac-rail-item" draggable
                   title={def.description || def.title}
                   onDragStart={e => { e.dataTransfer.setData('application/x-ai-canvas-node', def.type); e.dataTransfer.effectAllowed = 'move' }}
-                  onClick={e => { onAddNode(def.type, { x: e.clientX, y: e.clientY }); setPeek(false) }}>
+                  onClick={e => { onAddNode(def.type, e.detail ? { x: e.clientX, y: e.clientY } : undefined); closeNow() }}>
                   <span className="ac-glyph" aria-hidden>{def.glyph}</span>
                   <span className="ac-rail-item-title">{def.title}</span>
-                </div>
+                </button>
               ))}
             </div>
           ))}

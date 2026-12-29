@@ -14,11 +14,20 @@
 .app .pane-label { min-height: 34px; font-size: 12px; font-weight: 600; }
 .input-tools { display: flex; align-items: center; gap: 4px; }
 .app .pane-bottom { min-height: 38px; align-items: center; padding-top: 4px; }
-.app #swap { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; }
+.app #swap { width: auto; padding-inline: 10px; }
+.app .panes { gap: 0; background: var(--glass-surface-1); border-radius: var(--glass-radius-sm); overflow: hidden; }
+.app .pane-label { gap: 6px; }
+.app .pane-label > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app .pane-label :is(.input-tools, .translation-tools) { flex: none; gap: 4px; }
+.app .pane-label button { height: 28px; min-height: 28px; }
 .app .translation-tools { padding: 0; background: transparent; border: none; box-shadow: none; }
-.app #output.placeholder { display: grid; place-items: safe center; font-size: 14px; text-align: center; }
+.app #output.placeholder { font-size: 18px; white-space: normal; }
+@media (max-height: 540px) {
+  .app #output.placeholder { font-size: 16px; }
+}
+html[data-mode=quick] .app :is(#input, #output.placeholder) { font-size: 14px; }
 .app .actions { min-height: 28px; padding-block: 4px; box-shadow: none; }
-.app #history-list:has(> .pk-empty-state) { display: flex; flex-direction: column; }
+.app #history-list:has(> :is(.pk-empty-state, .pk-loading-state)) { display: flex; flex-direction: column; }
 .app #history-list .pk-empty-state { padding: 8px; }
 @media (min-width: 455px) and (max-height: 540px) {
   html[data-mode] .app .translator .panes { flex: 1 0 156px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
@@ -44,8 +53,5 @@
   .app .translator .language-bar { justify-content: center; gap: 14px; }
   .app .language-bar .spacer { display: none; }
   .translator .language-bar { padding: 12px 16px; }
-  .translator .panes { gap: var(--glass-frame-gap); }
-  .translator .pane { border-radius: var(--glass-radius-sm); background: var(--glass-surface-1); }
-  .translator .pane + .pane { background: transparent; border: 0; }
   .translator .pane-label { font-size: 14px; }
 }

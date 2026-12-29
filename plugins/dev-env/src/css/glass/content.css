@@ -1,134 +1,12 @@
-/* 详情区的空态占满列表可用高度，工具条和用量统计仍按实际内容占位。 */
-.panel:has(> .table > .empty), .table:has(> .empty) {
-  display: flex;
-  flex-direction: column;
-}
-.panel:has(> .table > .empty) > :not(.table) { flex: none; }
-.panel > .table:has(> .empty) { flex: 1 0 auto; background: transparent; }
-.panel > .empty:only-child { min-block-size: 100%; }
-
-html[data-pk-glass] .overview {
-  flex: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 232px;
-  gap: var(--glass-space-5);
-  margin: 0;
-  padding: var(--glass-space-4) var(--glass-space-5);
-}
-
-html[data-pk-glass] .overview-name {
-  margin-bottom: 2px;
-  color: var(--text);
-  font-size: var(--glass-text-lg);
-  font-weight: var(--glass-weight-semibold);
-  line-height: 1.25;
-}
-
-/* 标签在上、值在下：把原来挤在一行的版本/路径/备注拆成独立字段。 */
-html[data-pk-glass] .overview-fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-space-2);
-  align-items: stretch;
-  margin-top: var(--glass-space-2);
-}
-
-html[data-pk-glass] .ov-field {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-html[data-pk-glass] .ov-label {
-  color: var(--text-3);
-  font-size: var(--glass-text-xs);
-  font-weight: var(--glass-weight-medium);
-  letter-spacing: 0.02em;
-  line-height: 1.4;
-}
-
-html[data-pk-glass] .ov-value {
-  color: var(--text);
-  font-size: var(--glass-text-base);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-html[data-pk-glass] .ov-value.mono {
-  color: var(--text-2);
-  font-size: var(--glass-text-sm);
-}
-
-html[data-pk-glass] .keyvars {
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-space-2);
-  margin-top: var(--glass-space-3);
-  padding-top: var(--glass-space-3);
-  border-top: 1px solid var(--glass-line);
-}
-
-html[data-pk-glass] .ov-extra {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: var(--glass-space-3);
-}
-
-html[data-pk-glass] .ov-extra-line {
-  color: var(--text-3);
-  font-size: var(--glass-text-sm);
-  line-height: 1.6;
-}
-
-/* 占用面板：分隔线改浅，总量数字按等宽字体对齐。 */
-html[data-pk-glass] .overview-usage {
-  width: 224px;
-  padding-left: var(--glass-space-5);
-  border-left: 1px solid var(--glass-line);
-}
-
-html[data-pk-glass] .usage-total {
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: var(--glass-text-lg);
-  font-weight: var(--glass-weight-semibold);
-  line-height: 1.25;
-  font-variant-numeric: tabular-nums;
-}
-
-html[data-pk-glass] .overview-usage > .muted {
-  margin-bottom: var(--glass-space-2);
-  color: var(--text-3);
-  font-size: var(--glass-text-sm);
-}
-
-html[data-pk-glass] .usage-breakdown { gap: 3px; }
-
-html[data-pk-glass] .usage-row {
-  font-size: var(--glass-text-sm);
-  line-height: 1.6;
-}
-
-html[data-pk-glass] .usage-label { color: var(--text-2); }
-
-html[data-pk-glass] .usage-row.total {
-  margin-top: var(--glass-space-1);
-  padding-top: var(--glass-space-1);
-  border-top-color: var(--glass-line);
-}
-
-html[data-pk-glass] .usage-row.total .usage-label { color: var(--text); }
-
 /* ── 页签行 ───────────────────────────────────────────────── */
 
 html[data-pk-glass] .tabs-row {
   flex: none;
-  padding: var(--glass-space-3) var(--glass-space-5) 0;
+  padding: var(--glass-space-3) 0 0;
 }
 
 html[data-pk-glass] .panel {
-  padding: var(--glass-space-3) var(--glass-space-5) var(--glass-space-5);
+  padding: var(--glass-space-3) 0 var(--glass-space-3);
 }
 
 /* 分段控件：装进浅底胶囊，选中项浮起来。 */
@@ -381,12 +259,13 @@ html[data-pk-glass] .outdated-bar {
 
 html[data-pk-glass] .outdated-names { color: var(--text-2); font-size: var(--glass-text-sm); }
 
-html[data-pk-glass] .pm-usage {
-  margin-top: var(--glass-space-3);
-  padding: var(--glass-space-3) var(--glass-space-4);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: var(--pk-glass-panel);
+/* 窄窗下类型和升级状态可换行，避免挤到卸载按钮。 */
+html[data-pk-glass] .pm-panel .table-row .col-note { flex-wrap: wrap; }
+html[data-pk-glass] .pm-panel .col-note .badge { max-width: 100%; }
+html[data-pk-glass] .pm-panel .table-row .col-action { justify-self: end; }
+@media (max-height: 420px) {
+  html[data-pk-glass] .outdated-bar { margin-bottom: 6px; padding: 3px 8px; }
+  html[data-pk-glass] .pm-panel :is(.table-head, .table-row) { min-height: 28px; padding-block: 2px; }
 }
 
 html[data-pk-glass] .search-install { gap: var(--glass-space-2); margin: var(--glass-space-2) 0 var(--glass-space-3); }

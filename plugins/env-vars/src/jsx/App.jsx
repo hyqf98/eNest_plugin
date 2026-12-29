@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, MoreMenu, Segmented, Switch } from '../ui/index.jsx'
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, MoreMenu, Select, Segmented, Switch } from '../ui/index.jsx'
 import { backend, demoMode } from '../js/backend.js'
 import { formatSize, formatWhen, originLabel, scopeLabel, tildePath } from '../js/format.js'
 import { PathEditor } from './PathEditor.jsx'
@@ -53,7 +53,7 @@ function sameNameConflict(vars) {
 export function App() {
   const [snapshot, setSnapshot] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [status, setStatus] = useState({ text: '正在读取环境变量…', kind: 'busy' })
+  const [status, setStatus] = useState({ text: '', kind: '' })
   const [scope, setScope] = useState('')
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
@@ -63,6 +63,7 @@ export function App() {
   const [confirmState, setConfirmState] = useState(null) // {kind:'delete'|'restore', target, text, retryElevate}
   const [backups, setBackups] = useState([])
   const [pathParts, setPathParts] = useState(null)
+  const [pathEditing, setPathEditing] = useState({ dirty: false, saving: false })
   const busyRef = useRef(false)
 
   const report = (text, kind = '') => setStatus({ text, kind })
@@ -87,7 +88,7 @@ export function App() {
       const result = await backend.snapshot()
       setSnapshot(result)
       setScope(prev => (result.scopes.some(item => item.id === prev) ? prev : defaultScope(result)))
-      report(`${scopeLabel(defaultScope(result))}范围 · ${result.vars.length} 个变量`)
+      report('')
     } catch (error) {
       report(`读取失败：${error.message}`, 'error')
     } finally {
@@ -143,9 +144,11 @@ export function App() {
   // —— path 范围数据 ——
   useEffect(() => {
     if (scope !== 'path' || pathParts) return
+    let current = true
     void backend.pathParts(scope)
-      .then(setPathParts)
-      .catch(error => report(`读取 PATH 失败：${error.message}`, 'error'))
+      .then(parts => { if (current) setPathParts(parts) })
+      .catch(error => { if (current) report('读取 PATH 失败，' + error.message, 'error') })
+    return () => { current = false }
   }, [scope, pathParts])
 
   // —— 写操作 ——
@@ -177,7 +180,10 @@ export function App() {
   const deleteVar = useCallback(async (item, retryElevate) => {
     const targetScope = isPosix ? 'persistent' : item.scope
     try {
-      const result = await backend.deleteVar({ name: item.name, scope: targetScope, settings, elevate: retryElevate === true })
+      const result = await backend.deleteVar({
+        name: item.name, scope: targetScope, settings, elevate: retryElevate === true,
+        ...(isPosix ? { managed: item.managed, origin: item.origin } : {})
+      })
       if (result?.needsElevation) {
         setConfirmState({
           kind: 'elevate-delete', target: item,
@@ -203,6 +209,7 @@ export function App() {
 
   // —— 备份 ——
   const openBackups = useCallback(async () => {
+    setBackups([])
     setDialog({ kind: 'backups' })
     try {
       setBackups(await backend.listBackups())
@@ -213,8 +220,8 @@ export function App() {
 
   const restoreBackup = useCallback(async (file) => {
     try {
-      await backend.restoreBackup(file)
-      report(`已恢复 ${tildePath(file)}`)
+      const result = await backend.restoreBackup(file)
+      report(result.note || `已恢复 ${tildePath(file)}`)
       setConfirmState(null)
       setDialog(null)
       await loadSnapshot()
@@ -245,7 +252,9 @@ export function App() {
 
   const askDelete = (item) => setConfirmState({
     kind: 'delete', target: item,
-    text: `将删除变量 ${item.name}${item.scope === 'machine' ? '（系统变量）' : ''}${isPosix ? '，仅移除 eNest 受管块中的定义' : ''}。此操作写入前会自动备份${isMac ? '（macOS）' : isLinux ? '（Linux）' : ''}。`
+    text: isPosix
+      ? `将备份 ${managedTargetPath}，然后从 eNest 管理块中删除变量 ${item.name}。`
+      : `将删除${item.scope === 'machine' ? '系统' : '用户'}变量 ${item.name}。`
   })
 
   // —— 渲染 ——
@@ -262,10 +271,20 @@ export function App() {
   }, [snapshot, managedTargetPath, pathParts, pathVar])
 
   const moreItems = [
-    { key: 'refresh', label: '刷新变量', disabled: loading, onSelect: () => void loadSnapshot() },
+    { key: 'settings', label: '设置', onSelect: () => setDialog({ kind: 'settings' }) },
     { key: 'backups', label: '备份管理', onSelect: openBackups, hidden: !isPosix },
     { key: 'open-folder', label: '打开受管块所在文件夹', onSelect: openManagedFolder, hidden: !isPosix },
   ]
+
+  function selectScope(id) {
+    if (id === scope) return
+    if (scope === 'path' && pathEditing.saving) return
+    if (scope === 'path' && pathEditing.dirty && !window.confirm('切换范围会丢弃未保存的 PATH 修改，确认切换？')) return
+    report('')
+    setScope(id)
+    setExpanded(null)
+    setPathParts(null)
+  }
 
   return (
     <main className="app" data-wrap-values={settings.wrapValues || undefined}>
@@ -282,14 +301,9 @@ export function App() {
         </div>
         <div className="header-actions">
           {platformBadge && <span className="pill pill-platform" data-platform={snapshot.platform}>{platformBadge}</span>}
-          <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm pk-set-trigger" title="设置" aria-label="打开设置" onClick={() => setDialog({ kind: 'settings' })}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" disabled={loading} onClick={() => void loadSnapshot()}>刷新</button>
           <MoreMenu
-            label="更多" ariaLabel="插件更多操作" buttonClassName="header-more"
+            label="更多" ariaLabel="插件更多操作" buttonClassName="header-more pk-btn-sm"
             items={moreItems}
           />
         </div>
@@ -297,13 +311,17 @@ export function App() {
 
       <div className="workspace">
         <nav className="scopes" aria-label="变量范围">
+          {snapshot?.scopes.length > 0 && (
+            <Select className="scope-picker" value={scope} ariaLabel="选择变量范围" onChange={selectScope}
+              options={snapshot.scopes.map(item => ({ value: item.id, label: item.id === 'path' ? item.label : item.label + ' · ' + item.count }))} />
+          )}
           {(snapshot?.scopes ?? []).map((item) => (
             <button
               key={item.id} type="button"
               className={'scope-item' + (scope === item.id ? ' active' : '')}
               aria-pressed={scope === item.id}
               title={item.label}
-              onClick={() => { setScope(item.id); setExpanded(null); setPathParts(null) }}
+              onClick={() => selectScope(item.id)}
             >
               <span className="scope-icon" aria-hidden="true">{SCOPE_ICONS[item.id] ?? SCOPE_ICONS.process}</span>
               <span className="scope-copy">
@@ -315,9 +333,9 @@ export function App() {
               </span>
             </button>
           ))}
-          {loading && <div className="scope-loading">读取中…</div>}
+          {loading && snapshot && <div className="scope-loading pk-loading-state is-compact" role="status">刷新中…</div>}
           {canCreate && <button type="button" className="pk-btn pk-btn-primary scope-create" onClick={() => setDialog({ kind: 'create' })}>
-            <span className="ghost-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />新增变量
+            新增变量
           </button>}
         </nav>
 
@@ -326,15 +344,17 @@ export function App() {
             <div className="scope-hint">写入系统变量需要管理员权限，失败时会请求提权（弹出系统 UAC 确认）。</div>
           )}
           {isPosix && (scope === 'persistent' || scope === 'path') && (
-            <div className="scope-hint">持久写入落在 eNest 受管块（目标 {managedTargetPath}），其余内容一字不动。</div>
+            <div className="scope-hint">保存到 {managedTargetPath} 的 eNest 管理区。</div>
           )}
 
+          {scope === 'process' && <div className="scope-hint">当前进程的变量只读。</div>}
           {scope === 'path' ? (
             <PathEditor
               mac={isMac}
               entries={pathEntries}
               sources={isMac ? pathParts?.sources : undefined}
               loading={!pathParts && !pathVar}
+              onEditState={setPathEditing}
               onSave={savePath}
               status={status}
             />
@@ -347,9 +367,9 @@ export function App() {
                 <span className="col-actions" aria-hidden="true"></span>
               </div>
               <div className="table-body" role="rowgroup">
-                {loading && !filteredVars.length && <div className="pk-empty-state" role="status">正在读取环境变量…</div>}
+                {loading && !filteredVars.length && <div className="pk-loading-state" role="status">正在读取环境变量…</div>}
                 {!loading && !filteredVars.length && (
-                  <div className="pk-empty-state">{debouncedQuery ? '没有匹配的变量' : '该范围暂无变量'}</div>
+                  <div className="pk-empty-state" role="status"><span>{debouncedQuery ? '没有匹配的变量' : '该范围暂无变量'}</span></div>
                 )}
                 {filteredVars.map((item, index) => (
                   <div
@@ -374,6 +394,7 @@ export function App() {
                           title={`编辑 ${item.name}`} onClick={() => setDialog({ kind: 'edit', item })}
                           dangerouslySetInnerHTML={{ __html: pkIcon('edit') }} />
                         <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" aria-label={`删除 ${item.name}`}
+                          disabled={isPosix && (!item.managed || !item.origin?.endsWith(managedTargetPath.slice(1)))}
                           title={`删除 ${item.name}`} onClick={() => askDelete(item)}
                           dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                       </span>}
@@ -397,7 +418,11 @@ export function App() {
         </section>
       </div>
 
-      <div className="status" role="status" data-kind={status.kind}>{status.text}</div>
+      <div className="status" role="status" data-kind={status.kind}>
+        {status.text || (scope !== 'path' && scopeInfo && <>
+          {scopeInfo.label} · {debouncedQuery && '匹配 ' + filteredVars.length + ' 项 / '}共 {scopeVars.length} 项
+        </>)}
+      </div>
 
       <VarDialog
         dialog={dialog}
@@ -421,10 +446,11 @@ export function App() {
       <BackupsDialog
         open={dialog?.kind === 'backups'}
         backups={backups}
+        privateBackups={snapshot?.privateBackups}
         onRefresh={openBackups}
-        onRestore={(file) => setConfirmState({
+        onRestore={({ file, target }) => setConfirmState({
           kind: 'restore', target: file,
-          text: `将用备份 ${tildePath(file)} 覆盖当前文件（覆盖前会先备份当前版）。继续？`
+          text: `将用备份 ${tildePath(file)} 恢复 ${tildePath(target) || '原配置文件'}。如果已有配置，恢复前会先备份当前内容。`
         })}
         onClose={() => setDialog(null)}
       />

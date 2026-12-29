@@ -1,15 +1,12 @@
-/* 页面底色由宿主统一提供，插件只控制工作区留白。 */
-#root { padding: var(--glass-frame-inset); }
-
-.mm-app {
-  padding: 0;
-  gap: var(--glass-frame-gap);
+/* 画布延伸至窗口边缘，状态栏跟随宿主配色。 */
+#root { padding: 0; }
+.mm-app .mm-statusbar { padding-inline: var(--mm-edge); color: var(--text-2); }
+.mm-body .mm-canvas {
+  border-radius: 0;
+  background-color: var(--pk-glass-inset);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 13%, transparent) .85px, transparent 1px);
+  background-size: 20px 20px;
 }
-
-/* 工具条与状态栏沿画布对齐，目录和详情浮在节点上方。 */
-.mm-topbar { padding: var(--glass-space-1); }
-.mm-outline, .mm-inspector { padding: var(--glass-space-2); border: 0; }
-.mm-statusbar { padding-inline: var(--glass-space-2); color: var(--text-2); }
 
 /* ── 节点 ─────────────────────────────────────────────────── */
 
@@ -38,65 +35,62 @@
   border-color: color-mix(in srgb, var(--danger) 52%, transparent);
 }
 
-/* 窗口宽度优先留给画布。窄窗搜索时临时借用工具栏整行。 */
-.mm-app { --outline-w: clamp(152px, 20vw, 226px); --statusbar-h: var(--glass-status-h); }
-.mm-layout-controls { gap: 2px; padding: 2px; border-radius: var(--glass-radius-sm); background: var(--pk-action-bg); }
-.mm-layout-controls .pk-btn { background: transparent; }
-.mm-layout-controls .pk-btn:where(:hover:not(:disabled)) { background: var(--pk-action-hover); }
-.mm-layout-controls .pk-btn[aria-pressed=true], .mm-layout-controls .pk-btn-primary {
-  background: var(--glass-row-selected);
+/* 两角的文档工具、底部视图工具和面板共用浮层材质。 */
+.mm-app :is(.mm-topbar-group, .mm-zoom, .mm-outline, .mm-inspector) {
+  border: 1px solid var(--pk-glass-edge);
+  border-radius: 14px;
+  background: var(--pk-glass-popover);
+  box-shadow: var(--pk-glass-shadow);
+  backdrop-filter: var(--pk-glass-blur);
+}
+.mm-app :is(.mm-topbar, .mm-zoom) .pk-btn {
+  flex: none;
+  width: calc(var(--mm-tool-h) - 10px);
+  min-width: 0;
+  min-height: 0;
+  height: calc(var(--mm-tool-h) - 10px);
+  padding: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+.mm-app .mm-topbar .mm-file-tools .pk-btn,
+.mm-app .mm-layout-controls .pk-btn { width: auto; gap: 5px; padding-inline: 9px; white-space: nowrap; }
+.mm-app .mm-zoom .pk-btn:hover:not(:disabled) { background: var(--pk-action-hover); }
+.mm-app .mm-zoom .pk-btn[aria-pressed=true], .mm-app .mm-topbar .mm-outline-trigger[aria-expanded=true] {
   color: var(--glass-accent-ink);
-  border-color: transparent;
+  background: var(--glass-row-selected);
 }
-.mm-statusbar .mm-locate { flex: none; background: var(--glass-row-hover); border: 0; padding: 3px 6px; border-radius: 6px; font: inherit; color: var(--glass-accent-ink); }
-.mm-statusbar .mm-locate[aria-pressed=true] { background: var(--glass-row-selected); }
-.mm-statusbar .mm-locate:hover { background: var(--glass-row-selected); }
-@media (max-width: 900px) {
-  .mm-app .mm-statusbar-hint { display: none; }
-  .mm-topbar:has(.mm-search) > :not(.mm-search) { display: none; }
-  .mm-topbar .mm-search, .mm-topbar .mm-search input { flex: 1; min-width: 0; }
-}
-@media (max-width: 600px) {
-  .mm-map-switch-count, .mm-topbar-sep, .mm-outline-trigger span { display: none; }
-  .mm-app .mm-topbar { gap: 5px; padding-inline: 6px; }
-  .mm-topbar .mm-map-switch { padding-inline: 7px; }
-  .mm-topbar .pk-btn { padding-inline: 6px; }
-  .mm-app .mm-statusbar { padding-right: 46px; }
-}
-@media (max-height: 440px) {
-  #root:has(.mm-app) { padding: 6px; }
-  .mm-app { --topbar-h: 42px; --statusbar-h: 26px; gap: 5px; }
-  .mm-app .mm-topbar { min-height: 0; padding-block: 3px; }
-  .mm-app .mm-statusbar { min-height: 0; padding-block: 2px; }
-  .mm-app .mm-inspector, .mm-app .mm-outline { padding: 8px; }
-}
-
-/* 整块导图画布下方保留缩放工具，目录与属性从画布两侧浮出。 */
-#root .mm-app > .mm-body { position: relative; grid-template-columns: minmax(0, 1fr); }
-#root .mm-body .mm-canvas {
-  grid-area: 1 / 1;
-  background-color: var(--pk-glass-inset);
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 11%, transparent) .85px, transparent 1px);
-  background-size: 20px 20px;
-}
-#root .mm-body :is(.mm-outline, .mm-inspector) {
-  display: flex;
+.mm-app .mm-body :is(.mm-outline, .mm-inspector) {
+  --panel-offset: calc(var(--mm-edge) + var(--mm-tool-h) + 8px);
   position: absolute;
   z-index: 7;
-  top: 12px;
-  max-height: calc(100% - 24px);
-  width: min(260px, 72%);
-  background: var(--pk-glass-popover);
-  backdrop-filter: var(--pk-glass-blur);
-  box-shadow: var(--pk-glass-shadow);
-  border-radius: 14px;
+  top: var(--panel-offset);
+  max-height: calc(100% - 2 * var(--panel-offset));
+  padding: 6px;
   overflow: hidden;
 }
-#root .mm-body .mm-outline { left: 12px; }
-#root .mm-body .mm-inspector { right: 12px; width: min(292px, 75%); }
-#root .mm-outline-trigger[aria-expanded=true] { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
-#root .mm-app .mm-topbar { width: fit-content; max-width: 100%; margin-inline: auto; border-radius: 16px; }
-@media (max-width: 760px) {
-  #root .mm-app .mm-topbar { width: 100%; }
-  #root .mm-app .mm-map-switch { min-width: 48px; }
+.mm-body .mm-outline { left: var(--mm-edge); width: min(254px, 46%); }
+.mm-body .mm-inspector { right: var(--mm-edge); width: min(292px, 75%); }
+.mm-inspector-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-statusbar .mm-locate { flex: none; background: var(--glass-row-hover); border: 0; padding: 3px 6px; border-radius: 6px; font: inherit; color: var(--glass-accent-ink); }
+.mm-statusbar .mm-locate[aria-pressed=true], .mm-statusbar .mm-locate:hover { background: var(--glass-row-selected); }
+@media (max-width: 900px) {
+  .mm-app .mm-statusbar-hint { display: none; }
+}
+@media (max-height: 440px), (max-width: 600px) {
+  .mm-app { --mm-edge: 7px; --mm-tool-h: 36px; --statusbar-h: 28px; }
+  .mm-app .mm-statusbar { gap: 8px; }
+  .mm-app .mm-outline-head, .mm-app .mm-inspector-head { padding: 4px 8px 6px; }
+  .mm-app .mm-inspector-body { padding: 8px; }
+  .mm-app .mm-layout-controls .pk-btn { padding-inline: 7px; }
+}
+@media (max-width: 600px) {
+  .mm-map-switch-count, .mm-topbar:has(.mm-search) .mm-file-tools { display: none; }
+  .mm-topbar .mm-document-tools:has(.mm-search) { flex: 1; }
+  .mm-topbar .mm-map-switch { padding-inline: 5px; }
+  .mm-topbar .mm-search { gap: 3px; }
+}
+@media (max-width: 390px) {
+  .mm-layout-controls .pk-btn span, .mm-app .mm-statusbar > span:nth-child(2) { display: none; }
+  .mm-app .mm-layout-controls .pk-btn { padding-inline: 5px; }
 }

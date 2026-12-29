@@ -1,113 +1,52 @@
-/*
- * glass/rail.css — 页面导航、设置分区与服务状态。
- * 由 glass.css 聚合，级联顺序不可调换。
- */
-
+/* 照片和管理工具停靠在左侧，栏高只随入口数量变化。 */
 html[data-pk-glass] .pb-rail {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  min-width: 0;
-  padding: 8px 16px;
-  overflow: auto hidden;
-  background: var(--pk-glass-panel);
+  margin-block: auto;
+  padding: 6px;
+  display: grid;
+  gap: 10px;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
   scrollbar-width: none;
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
+  border-radius: 20px;
+  box-shadow: var(--glass-shadow-soft);
 }
-html[data-pk-glass] .pb-rail::-webkit-scrollbar { display: none; }
-
-/* ── 导航分组 ─────────────────────────────────────────────── */
-
-html[data-pk-glass] .pb-rail-group {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-}
-html[data-pk-glass] .pb-rail-heading { display: none; }
-html[data-pk-glass] .pb-rail-group--settings { margin-left: auto; }
-
-/* 页面与设置分区共用一排按钮。 */
+.pb-rail-group { display: grid; gap: 3px; }
+.pb-rail-group--settings { padding-top: 10px; border-top: 1px solid var(--glass-line); }
 html[data-pk-glass] #root .pb-rail-item {
+  position: relative;
   display: flex;
+  flex-direction: row;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 36px;
+  padding: 6px 1px;
   border: 0;
-  border-radius: var(--glass-radius-xs);
+  border-radius: 10px;
   background: transparent;
   color: var(--text-2);
-  font: inherit;
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-regular);
-  line-height: 1.3;
-  text-align: start;
+  font: 500 12px/1.2 var(--font, system-ui);
   white-space: nowrap;
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-html[data-pk-glass] #root .pb-rail-item:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
-}
-html[data-pk-glass] #root .pb-rail-item.is-active {
-  color: var(--accent-contrast);
-  background: var(--accent);
-  font-weight: var(--glass-weight-semibold);
-}
-html[data-pk-glass] #root .pb-rail-item:active:not(:disabled) { transform: scale(0.97); }
-html[data-pk-glass] #root .pb-rail-item:focus-visible {
-  outline: 2px solid transparent;
-  box-shadow: var(--glass-field-ring);
-}
-
-html[data-pk-glass] .pb-rail-glyph { display: grid; place-items: center; flex: none; line-height: 0; }
-html[data-pk-glass] .pb-rail-glyph svg { display: block; width: 16px; height: 16px; pointer-events: none; }
-html[data-pk-glass] .pb-rail-label { overflow: hidden; text-overflow: ellipsis; }
-
-/* 服务状态跟随设置入口，窄窗收起状态文字。 */
-html[data-pk-glass] .pb-rail-foot {
-  flex: none;
-  padding-inline-start: 10px;
-  border-left: 1px solid var(--glass-line);
-}
-html[data-pk-glass] .pb-rail-status {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  width: 100%;
-  min-height: var(--glass-control-md);
-  padding: var(--glass-space-1) var(--glass-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-xs);
-  background: transparent;
-  color: var(--text-3);
-  font: inherit;
-  font-size: var(--glass-text-sm);
-  text-align: start;
   cursor: pointer;
   transition: color 140ms ease, background 140ms ease;
 }
-html[data-pk-glass] .pb-rail-status:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
-}
-html[data-pk-glass] .pb-rail-status.is-on { color: var(--ok); }
-
-/* 状态点：运行时实心绿点带柔光，未开启时是空心灰点 */
-html[data-pk-glass] .pb-dot {
-  position: static;
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--text-3);
-  border-radius: 50%;
-  background: transparent;
-  opacity: 0.7;
-}
-html[data-pk-glass] .pb-rail-status.is-on .pb-dot {
-  border-color: var(--ok);
-  background: var(--ok);
-  opacity: 1;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
+html[data-pk-glass] #root .pb-rail-item:hover { color: var(--text); background: var(--glass-row-hover); }
+html[data-pk-glass] #root .pb-rail-item.is-active { color: var(--glass-accent-ink); background: var(--glass-row-selected); font-weight: 600; }
+#root .pb-rail-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#root .pb-rail-glyph svg { display: block; width: 22px; height: 22px; }
+.pb-rail-status, .pb-upload-count { position: absolute; top: 2px; right: 2px; }
+.pb-rail-status { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.pb-rail-status[data-state="running"] { background: var(--ok); }
+.pb-rail-status[data-state="failed"] { background: var(--danger); }
+.pb-upload-count { padding: 1px 4px; border-radius: 10px; color: var(--accent-contrast); background: var(--accent); }
+.pb-rail-more { display: none; }
+@media (max-width: 830px) {
+  html[data-pk-glass] .pb-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding: 0; }
+  html[data-pk-glass] .pb-rail { display: flex; justify-content: space-between; align-items: center; max-height: none; padding: 8px 12px 0; margin: 0; background: transparent; box-shadow: none; border-radius: 0; }
+  .pb-rail-group { display: flex; gap: 4px; }
+  .pb-rail-group--settings { display: none; }
+  .pb-rail-more { display: block; }
+  html[data-pk-glass] #root .pb-rail-item { min-height: 32px; padding: 0 16px; font-size: var(--glass-text-sm); }
 }

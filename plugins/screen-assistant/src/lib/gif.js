@@ -59,6 +59,8 @@ export async function convertToGif(blob, options = {}) {
   const waiters = []
   let firstThumb = ''
   let workerError = null
+  // 编码回调与解码交替到达，沿用最近一帧的进度，避免进度反复归零。
+  let ratio = 0
 
   const message = new Promise((resolve, reject) => {
     worker.onmessage = event => {
@@ -69,7 +71,7 @@ export async function convertToGif(blob, options = {}) {
         if (ack.pending < 2 && video.paused && !video.ended) void video.play().catch(() => {})
         return
       }
-      if (data?.type === 'progress') { options.onProgress?.({ phase: 'encoding', frames: data.frames }); return }
+      if (data?.type === 'progress') { options.onProgress?.({ phase: 'encoding', frames: data.frames, ratio }); return }
       if (data?.type === 'done') { resolve(data); return }
       if (data?.type === 'error') {
         workerError = new Error(data.message || 'GIF 编码失败')
@@ -141,7 +143,7 @@ export async function convertToGif(blob, options = {}) {
           worker.postMessage({ type: 'frame', buffer: image.data.buffer }, [image.data.buffer])
           if (ack.pending >= 5) video.pause()
           nextAt += stepMedia
-          const ratio = Math.max(0, Math.min(1, (time - start / 1000) / Math.max(0.001, endSeconds - start / 1000)))
+          ratio = Math.max(0, Math.min(1, (time - start / 1000) / Math.max(0.001, endSeconds - start / 1000)))
           options.onProgress?.({ phase: 'decoding', ratio })
         }
         if (time >= endSeconds || video.ended) { stop(); return }

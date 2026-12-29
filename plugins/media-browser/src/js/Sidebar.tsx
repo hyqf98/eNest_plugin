@@ -1,6 +1,6 @@
 /** 媒体库和文件树使用相同的数据源。记住目录必须由用户单独点击长期授权入口。 */
 import { useMemo, type DragEvent } from 'react'
-import { CaretRight, Clock, FolderOpen, Flag, Heart, Images, Plus, X, Folders, CalendarDots, Copy, UserCircle } from '@phosphor-icons/react'
+import { CaretRight, Clock, FolderOpen, Flag, Heart, Images, X, CalendarDots, Copy, UserCircle } from '@phosphor-icons/react'
 import type { MediaItem, FolderNode, RootEntry } from '../shared/contracts'
 import { Button } from '../ui/index'
 import { getApi } from './api'
@@ -55,11 +55,14 @@ export function Sidebar({ state, visible, close, newAlbum, albums, library, remo
       }
       const root = !node.depth
       window.PluginKit?.openMenu(event, [
-        ['open', '打开'], ...(root && !rootList.find(r => r.rootId === node.rootId)?.grantKey && supportsGrants
+        ['open', '打开'],
+        ...(state.gridSelected.length ? [['move', '移动所选到此目录'] as [string, string]] : []),
+        ...(root && !rootList.find(r => r.rootId === node.rootId)?.grantKey && supportsGrants
           ? [['remember', '长期关联…'] as [string, string]] : []),
         ['remove', root ? '取消关联' : '移到废纸篓', { danger: true, disabled: !root && current?.entryId === node.entryId }],
       ], key => {
         if (key === 'open') openFolder(node)
+        if (key === 'move') move(state.gridSelected, node)
         if (key === 'remember') add(true, rootList.find(r => r.rootId === node.rootId))
         if (key === 'remove') root ? forget(node.rootId) : remove([node])
       })
@@ -70,6 +73,7 @@ export function Sidebar({ state, visible, close, newAlbum, albums, library, remo
   return <aside className="mb-side" aria-label="媒体库" hidden={!visible}>
     <div className="mb-section-head"><strong>媒体库</strong><Button variant="ghost" aria-label="收起文件夹" onClick={close}><X /></Button></div>
     <div className="mb-side-body">
+      {state.gridSelected.length > 0 && <p>右键点击目标文件夹，选择「移动所选到此目录」。</p>}
       <div className="mb-links">
         <Button variant="ghost" onClick={navigate('全部媒体', {})}><Images />全部媒体</Button>
         <Button variant="ghost" onClick={navigate('最近添加', { status: 'recent', sort: 'added' })}><Clock />最近添加</Button>
@@ -80,15 +84,15 @@ export function Sidebar({ state, visible, close, newAlbum, albums, library, remo
         <Button variant="ghost" onClick={navigate('人物', {}, 'people')}><UserCircle />人物</Button>
         <Button variant="ghost" onClick={navigate('重复文件', {}, 'duplicates')}><Copy />重复文件</Button>
       </div>
-      <div className="mb-section-head"><strong>文件夹</strong><Button variant="ghost" title="临时关联文件夹" onClick={() => add()}><Plus /></Button></div>
-      {supportsGrants && <Button size="sm" variant="ghost" onClick={() => add(true)}><Folders />长期关联文件夹…</Button>}
+      <div className="mb-section-head"><strong>文件夹</strong><Button variant="ghost" title="临时关联文件夹" onClick={() => add()}>本次关联</Button></div>
+      {supportsGrants && <Button size="sm" variant="ghost" onClick={() => add(true)}>长期关联文件夹</Button>}
       <FolderTree roots={tree.map(row => row.node)} currentId={current?.entryId ?? null} selected={selected} lookup={lookup} actions={actions} />
       {rootList.filter(root => root.missing).map(root => <div key={root.rootId} className="mb-wrap mb-missing-row">
         <Button size="sm" variant="ghost" title={root.displayPath} onClick={() => library({}, root.name + ' · 离线', undefined, root.rootId)}>{root.name} · 离线</Button>
         <Button size="sm" onClick={() => add(!!root.grantKey, root)}>重新关联</Button>
         <Button variant="ghost" title="取消关联" onClick={() => forget(root.rootId)}><X /></Button>
       </div>)}
-      <div className="mb-section-head"><strong>相册</strong><Button variant="ghost" title="新建相册" onClick={newAlbum}><Plus /></Button></div>
+      <div className="mb-section-head"><strong>相册</strong><Button variant="ghost" title="新建相册" onClick={newAlbum}>建普通相册</Button></div>
       <div className="mb-links">{albums.map(album => <Button key={album.id} variant="ghost" onClick={navigate(album.name, album.rules ?? { album: album.id })}
         onContextMenu={event => { event.preventDefault(); window.PluginKit?.openMenu(event, [['delete', '移除相册，保留文件', { danger: true }]], () => deleteAlbum(album)) }}>
         {album.rules ? <CaretRight /> : <FolderOpen />}{album.name}{album.rules && <small>智能</small>}

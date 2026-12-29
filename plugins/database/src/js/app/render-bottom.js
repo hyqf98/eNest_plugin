@@ -155,7 +155,7 @@ export function applyBottomVisibility() {
   if (!show || rt.workbench?.mode !== 'quick') document.querySelector('#app').dataset.quickResults = ''
   document.querySelector('#app')?.classList.toggle('bottom-maximized', !!rt.bottomMaximized && show && page === 'query')
   if (rt.dom.bottom) rt.dom.bottom.hidden = !show
-  if (rt.dom.resizerBottom) rt.dom.resizerBottom.hidden = !show
+  if (rt.dom.resizerBottom) rt.dom.resizerBottom.hidden = !show || rt.workbench?.mode === 'quick'
   renderBottomHead()
 }
 
@@ -165,6 +165,8 @@ export function setResultsVisible(visible) {
 }
 
 export function renderQuickResultBar(tab) {
+  const showResults = document.getElementById('quick-show-results')
+  showResults.hidden = true
   rt.dom.results.querySelector('.wb-quick-results-bar')?.remove()
   rt.dom.results.querySelector('.wb-quick-filter')?.remove()
   if (!tab?.result) document.querySelector('#app').dataset.quickResults = ''
@@ -177,7 +179,8 @@ export function renderQuickResultBar(tab) {
   if (tab.result.truncated) resultMeta.push('已截断')
   bar.innerHTML = quickResultBarMarkup(resultMeta.join(' · '), remote, expanded)
   rt.dom.results.prepend(bar)
-  bar.querySelector('[data-expand-results]').onclick = () => { document.querySelector('#app').dataset.quickResults = expanded ? '' : 'expanded'; renderQuickResultBar(tab); rt.editor.instance?.layout() }
+  showResults.hidden = expanded || rt.workbench.page !== 'query'
+  showResults.onclick = bar.querySelector('[data-expand-results]').onclick = () => { document.querySelector('#app').dataset.quickResults = expanded ? '' : 'expanded'; renderQuickResultBar(tab); rt.editor.instance?.layout() }
   bar.querySelector('[data-copy-results]').onclick = async () => { const { cols, rows } = rt.grid.getExportData('all'); const stringify = (value) => value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value); await clipboardWrite([cols.map((col) => col.name || col), ...rows].map((row) => row.map(stringify).join('\t')).join('\n')); rt.ui.showLocalToast('已复制当前结果', 'success') }
   bar.querySelector('[data-export-results]').onclick = () => { const { cols, rows } = rt.grid.getExportData('all'); void exportResult('csv', cols, rows, rt.grid.tableRef, { ...state.ui, driver: currentConnection()?.driver }) }
   if (!expanded || !tab.result.columns?.length) return
@@ -187,9 +190,15 @@ export function renderQuickResultBar(tab) {
   const activeText = remote ? tab.quickFilter?.text || '' : Object.values(rt.grid.filters)[0] || ''
   filter.innerHTML = quickFilterMarkup({ names, activeColumn, remote, activeText })
   bar.after(filter)
+  const updateCount = () => {
+    const meta = bar.querySelector('.wb-quick-results-meta')
+    meta.textContent = resultMeta.join(' · ') + (Object.keys(rt.grid.filters).length ? ' · 筛选后 ' + rt.grid.viewIdxs.length + ' 行' : '')
+    meta.title = meta.textContent
+  }
+  if (!remote) updateCount()
   const apply = async () => {
     const column = filter.querySelector('select').value, text = filter.querySelector('input').value.trim()
-    if (!remote) { rt.grid.filterLoaded(names.indexOf(column), text); return }
+    if (!remote) { rt.grid.filterLoaded(names.indexOf(column), text); updateCount(); return }
     if (!text) return
     const filters = [...(tab.browse.request.filters || []).filter((item) => item.column !== column || item.operator !== 'contains'), { column, operator: 'contains', value: text }]
     tab.quickFilter = { column, text }
@@ -202,7 +211,7 @@ export function renderQuickResultBar(tab) {
   }
   filter.querySelector('[data-quick-filter-clear]').onclick = async () => {
     if (remote) { tab.quickFilter = null; await fetchTablePage(tab, { filters: [], offset: 0 }) }
-    else { filter.querySelector('input').value = ''; rt.grid.filterLoaded(0, ''); filter.querySelector('input').focus() }
+    else { filter.querySelector('input').value = ''; rt.grid.filterLoaded(0, ''); updateCount(); filter.querySelector('input').focus() }
   }
 }
 

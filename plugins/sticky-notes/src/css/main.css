@@ -259,6 +259,7 @@ h1 {
   gap: 8px;
   color: var(--muted);
 }
+.note-title + .note-meta { margin-top: 4px; }
 .note-meta > span {
   flex: 1;
   min-width: 0;
@@ -422,13 +423,22 @@ h1 {
 .library-command { min-width: 0; flex: none; }
 .quick-composer {
   min-width: 0;
-  padding: 7px 10px;
+  padding: var(--quick-record-padding) 10px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .quick-composer .pk-input { flex: 1 1 0; }
 .quick-composer .pk-btn { flex: none; }
+[data-mode='quick'] { --quick-record-height: 34px; --quick-record-padding: 7px; }
+#quick-form { flex: none; border-top: 1px solid var(--line); }
+#quick-form :is(.pk-input, .pk-btn) { height: var(--quick-record-height); }
+/* 提示留在输入栏上方，继续输入时仍能看清原文。 */
+[data-mode='quick'] body:has(#quick-form):not(:has(#editor.open)) #plugin-notice {
+  bottom: calc(var(--quick-record-height) + 2 * var(--quick-record-padding) + 9px);
+}
+.sn-active-filters { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sn-active-filters .pk-btn { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* —— quick 模式 —— */
 [data-mode='quick'] .app { grid-template-columns: 1fr; }
@@ -457,13 +467,13 @@ h1 {
 @media (min-width: 640px) {
   [data-mode='quick'] .library-command {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
     padding: 7px 10px;
   }
-  [data-mode='quick'] .library-command .quick-composer,
-  [data-mode='quick'] .library-command .tabs { padding: 0; }
+  [data-mode='quick'] .library-command .tabs { grid-row: 1; grid-column: 1; padding: 0; }
+  [data-mode='quick'] .sn-active-filters { grid-column: 2; max-width: 230px; }
 }
 
 @media (max-width: 750px) {

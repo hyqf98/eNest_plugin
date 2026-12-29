@@ -12,6 +12,8 @@ const INDEX_KEY = 'sa.library.v2'
 const MIGRATION_KEY = 'sa.migration.v1'
 const LEGACY_KEY = 'screen_workspace_v2'
 const ALLOWED_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'webm'])
+const PAGE_SIZE = 400
+const pageKey = page => `${INDEX_KEY}.page.${page}`
 
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
 const kindFor = ext => ext === 'webm' ? 'video' : ext === 'gif' ? 'gif' : 'image'
@@ -48,8 +50,35 @@ function sortItems(list) {
 async function readIndex() {
   // 读取失败要留给下一次保存重试，不能拿空列表覆盖已有索引。
   const stored = await host.storage.get(INDEX_KEY)
-  if (!stored || typeof stored !== 'object' || !Array.isArray(stored.items)) return null
-  return stored.items.map(normalizeItem).filter(Boolean)
+  if (stored == null) return null
+  const pages = stored.pages ?? 1
+  if (!Array.isArray(stored.items) || !Number.isInteger(pages) || pages < 1 || pages > 100) {
+    throw new Error('媒体库索引格式异常，已停止写入')
+  }
+  const items = [...stored.items]
+  for (let page = 1; page < pages; page++) {
+    const chunk = await host.storage.get(pageKey(page))
+    if (!Array.isArray(chunk)) throw new Error('媒体库索引缺页，已停止写入')
+    items.push(...chunk)
+  }
+  return { pages, items: items.map(normalizeItem).filter(Boolean) }
+}
+
+// 第一页仍可读旧版记录。用户可保留 500 张图片，录屏另计，多页索引随增删一起提交。
+async function writeIndex(items, previousPages, durable) {
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const index = { version: 2, items: items.slice(0, PAGE_SIZE), pages }
+  if (pages === 1 && previousPages === 1 && !durable) {
+    await host.storage.set(INDEX_KEY, index)
+    return pages
+  }
+  const operations = [{ op: 'set', key: INDEX_KEY, value: index }]
+  for (let page = 1; page < pages; page++) {
+    operations.push({ op: 'set', key: pageKey(page), value: items.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) })
+  }
+  for (let page = pages; page < previousPages; page++) operations.push({ op: 'remove', key: pageKey(page) })
+  await host.storage.commit(operations)
+  return pages
 }
 
 async function readLegacy() {
@@ -84,8 +113,8 @@ async function migrateHistory() {
     else if (thumbId) list.push({ ...base, kind: 'image', ext: 'png', legacyThumbOnly: true })
   }
   if (legacy.drafts && typeof legacy.drafts === 'object' && !Array.isArray(legacy.drafts)) {
-    const current = await host.storage.get('sa.drafts.v2').catch(() => null)
-    if (!current) await host.storage.set('sa.drafts.v2', legacy.drafts).catch(() => {})
+    const current = await host.storage.get('sa.drafts.v2')
+    if (!current) await host.storage.set('sa.drafts.v2', legacy.drafts)
   }
   return list
 }
@@ -128,7 +157,7 @@ async function recoverFiles(known, signal) {
 }
 
 /** 缩略图补全任务去重（同一 item 只跑一次）。 */
-function createThumbLoader(patch) {
+function createThumbLoader(items, patch) {
   const jobs = new Map()
   return function ensureThumb(item) {
     if (!item) return Promise.resolve('')
@@ -149,14 +178,20 @@ function createThumbLoader(patch) {
           thumb = thumbFromImage(image, { topCrop: image.naturalHeight > image.naturalWidth * 2.2 })
           meta = { width: image.naturalWidth, height: image.naturalHeight }
         }
+        if (!items.current.includes(item)) return ''
         const thumbId = thumb ? await putThumb(thumb, item.name).catch(() => '') : ''
+        // 生成缩略图期间可能删除了记录，或者补录项已被正式记录替换。
+        if (!items.current.includes(item)) {
+          if (thumbId) await removeThumb(thumbId)
+          return ''
+        }
         const changes = { thumbId }
         if (meta) {
           if (meta.width) changes.width = meta.width
           if (meta.height) changes.height = meta.height
           if (meta.durationMs) changes.durationMs = meta.durationMs
         }
-        patch(item.id, changes)
+        if (thumbId || meta) patch(item.id, changes)
         return thumb
       } catch {
         return ''
@@ -174,17 +209,30 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
   const [ready, setReady] = useState(false)
   const itemsRef = useRef([])
   const queue = useRef(Promise.resolve())
+  const indexPages = useRef(1)
   const indexTask = useRef(null)
   const recovering = useRef(null)
+  const reportError = useRef(onError)
+  reportError.current = onError
   const limitRef = useRef(imageLimit)
   limitRef.current = imageLimit
 
-  const publish = useCallback((next, changed = true) => {
+  const publish = useCallback((next, changed = true, durable = false) => {
+    const previous = itemsRef.current
     itemsRef.current = next
     setItems(next)
     if (!changed) return Promise.resolve()
-    const snapshot = { version: 2, items: next.slice(0, 400) }
-    queue.current = queue.current.catch(() => {}).then(() => host.storage.set(INDEX_KEY, snapshot))
+    queue.current = queue.current.catch(() => {}).then(async () => {
+      try {
+        indexPages.current = await writeIndex(next, indexPages.current, durable)
+      } catch (error) {
+        if (durable && itemsRef.current === next) {
+          itemsRef.current = previous
+          setItems(previous)
+        }
+        throw error
+      }
+    })
     queue.current.catch(() => {})
     return queue.current
   }, [])
@@ -193,21 +241,25 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
     const current = itemsRef.current
     const index = current.findIndex(item => item.id === id)
     if (index < 0) return null
+    if (Object.entries(changes).every(([key, value]) => current[index][key] === value)) return current[index]
     const next = current.slice()
     next[index] = { ...next[index], ...changes }
-    void publish(next)
+    void publish(next).catch(error => reportError.current?.(error))
     return next[index]
   }, [publish])
 
   const ensureThumb = useRef(null)
-  if (!ensureThumb.current) ensureThumb.current = createThumbLoader((id, changes) => patch(id, changes))
+  if (!ensureThumb.current) ensureThumb.current = createThumbLoader(itemsRef, patch)
 
   const discard = useCallback(async item => {
+    const retained = id => itemsRef.current.some(entry => entry.thumbId === id || entry.legacyBlobId === id)
+    if (item.fileId && !itemsRef.current.some(entry => entry.fileId === item.fileId)) {
+      await host.storage.files.remove(item.fileId)
+    }
+    if (item.legacyBlobId && !retained(item.legacyBlobId)) await host.storage.blobs.remove(item.legacyBlobId)
     await removeDraft(item.id).catch(() => {})
     releaseObjectUrl(item.id)
-    if (item.fileId) await host.storage.files.remove(item.fileId).catch(() => false)
-    if (item.legacyBlobId) await host.storage.blobs.remove(item.legacyBlobId).catch(() => false)
-    if (item.thumbId) await removeThumb(item.thumbId).catch(() => false)
+    if (item.thumbId && !retained(item.thumbId)) await removeThumb(item.thumbId)
   }, [])
 
   const publishLimited = useCallback(async (next, changed = true) => {
@@ -216,8 +268,16 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
     const pruned = images.slice(limitRef.current)
     const prunedIds = new Set(pruned.map(item => item.id))
     // 先同步替换内存中的列表，清理旧文件期间新到的截图会接在这份列表上。
-    await publish(next.filter(item => !prunedIds.has(item.id)))
-    for (const item of pruned) await discard(item)
+    await publish(next.filter(item => !prunedIds.has(item.id)), true, true)
+    const failed = []
+    for (const item of pruned) {
+      try { await discard(item) } catch (error) {
+        if (!failed.length) reportError.current?.(error)
+        failed.push(item)
+      }
+    }
+    const retry = failed.filter(item => !itemsRef.current.some(other => other.id === item.id || (item.fileId && item.fileId === other.fileId)))
+    if (retry.length) await publish(sortItems([...itemsRef.current, ...retry]), true, true)
   }, [discard, publish])
 
   // 首次打开界面与第一次快捷键保存共用同一份索引。隐藏命令在用户取消时无需读取媒体库。
@@ -225,7 +285,8 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
     if (!indexTask.current) {
       indexTask.current = readIndex().then(async indexed => {
         const migrated = indexed ? null : await migrateHistory()
-        await publishLimited(sortItems(indexed ?? migrated ?? []), !indexed)
+        indexPages.current = indexed?.pages ?? 1
+        await publishLimited(sortItems(indexed?.items ?? migrated ?? []), !indexed)
         // 索引写入失败时保留重试机会，避免下次读取把迁移当成已完成。
         if (migrated) await host.storage.set(MIGRATION_KEY, { done: true, at: Date.now(), from: LEGACY_KEY, items: migrated.length }).catch(() => {})
         setReady(true)
@@ -243,9 +304,17 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
     await ensureIndex()
     if (normalized.fileId) recovering.current?.add(normalized.fileId)
     // 文件落盘和补录并行时，以真正的保存记录替换已经补录的占位项。
+    const replaced = itemsRef.current.find(entry => normalized.fileId && entry.fileId === normalized.fileId)
     const previous = itemsRef.current.filter(entry => entry.id !== normalized.id
       && (!normalized.fileId || entry.fileId !== normalized.fileId))
+    if (replaced) {
+      normalized.id = replaced.id
+      normalized.thumbId ||= replaced.thumbId
+    }
     await publishLimited([normalized, ...previous])
+    if (replaced?.thumbId && !itemsRef.current.some(entry => entry.thumbId === replaced.thumbId || entry.legacyBlobId === replaced.thumbId)) {
+      await removeThumb(replaced.thumbId)
+    }
     return normalized
   }, [ensureIndex, publishLimited])
 
@@ -273,8 +342,17 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
     const item = itemsRef.current.find(entry => entry.id === id)
     if (!item) return false
     const next = itemsRef.current.filter(entry => entry.id !== id)
-    await publish(next)
-    await discard(item)
+    if (item.fileId) recovering.current?.add(item.fileId)
+    await publish(next, true, true)
+    try {
+      await discard(item)
+    } catch (error) {
+      // 原文件仍可能存在。恢复这条记录供重试，保留期间新增的截图。
+      if (!itemsRef.current.some(entry => entry.id === id || (item.fileId && entry.fileId === item.fileId))) {
+        await publish(sortItems([...itemsRef.current, item]), true, true)
+      }
+      throw error
+    }
     return true
   }, [discard, publish])
 

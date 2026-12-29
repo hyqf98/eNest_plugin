@@ -11,7 +11,7 @@ This private, dependency-free workspace package belongs to the plugin repository
 
 ## Data compatibility and boundaries
 
-Application config/session/pet paths are unchanged. Backup storage remains `<dirname(appDataPath)>/agent-config-backups/<app>/<id>`, including custom eNest data roots; old timestamp-only IDs remain readable. New IDs add a short collision-resistant suffix. Config updates keep the minimal-merge behavior and save all existing adapter files before writing. Restore validates all backup files and targets, then saves a safety snapshot before replacing any file.
+Application config/session/pet paths are unchanged. New snapshots use `<pluginDataPath>/backups/<app>/<id>` per plugin. Older hosts use `<dirname(appDataPath)>/agent-config-backups/<app>/<id>`. Existing shared snapshots and timestamp-only IDs remain readable. New IDs add a short collision-resistant suffix. Config updates keep the minimal-merge behavior and save all existing adapter files before writing. Restore validates all backup files and targets, then saves a safety snapshot before replacing any file.
 
 Read/write targets use application whitelists and checked filesystem anchors. Symlink components, traversal, encoded separators, non-regular files and whole `pets/` root deletion are rejected. File writes use a same-directory private temporary file, fsync and rename. This is defense against accidental path escapes, not isolation from a malicious fully trusted backend or all external filesystem races.
 

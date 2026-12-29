@@ -346,6 +346,7 @@ function secretChangesFor(app, p) {
      customKv?: [{ key, value }],
      secretRef?,            // vault 引用
      plainSecret?,          // 仅切换瞬间从 vault 取回（内存态）
+     needsCredential?,      // 从其他地址另存的独立记录，填写凭据后才能切换
      apps: ['claude-code', ...],
      extraEnv?,             // 旧高级字段：额外 env（JSON 应用）
      tomlExtra?,            // 高级：toml 片段（合并进 changes，仅 toml 应用）
@@ -705,6 +706,7 @@ function buildDiff(app, provider, snapshot) {
 
 /** 执行切换：构造 changes → 插件后端写入（原生确认）→ 返回 backup 列表 */
 async function applyProvider(app, provider) {
+  if (provider.needsCredential) throw new Error('请先填写新地址的凭据')
   const builder = CHANGES_BUILDERS[app]
   if (!builder) throw new Error('该应用不支持供应商切换')
   const changes = builder(provider)
@@ -801,6 +803,7 @@ function cleanProviderFields(p) {
     quotaEndpoint: p.quotaEndpoint || '',
     universal: Boolean(p.universal)
   }
+  if (p.needsCredential === true) item.needsCredential = true
   const meta = normalizeModelMeta(p.modelMeta)
   item.modelMeta = meta
   const fetch = compactModelFetch(p.modelFetch)

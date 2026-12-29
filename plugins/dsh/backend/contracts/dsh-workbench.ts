@@ -16,7 +16,7 @@ export interface DshRuntimeInfo {
   root?: string
   /** 运行引擎：electron-runas = 复用 eNest Electron（ELECTRON_RUN_AS_NODE）；node = 捆绑/系统 Node */
   engine: 'electron-runas' | 'node'
-  /** 插件专属 Harness home（DSH_HOME），缺省 ~/.eNest/dsh-home */
+  /** 插件私有目录下的 dsh-home，传给内核作为 DSH_HOME */
   dshHome: string
   error?: string
 }
@@ -175,6 +175,8 @@ export interface DshBackupEntry {
   scope: 'profile' | 'home'
   name?: string
   target?: string
+  /** 方案编辑产生的自动副本随方案删除，手动创建及全量备份独立保留。 */
+  automatic?: boolean
   sizeBytes: number
   createdAt: number
   runtimeVersion?: string
@@ -221,6 +223,7 @@ export type DshWorkbenchRequest =
   | { action: 'settings.get'; input?: Record<string, never> }
   | { action: 'profiles.list'; input?: Record<string, never> }
   | { action: 'backup.list'; input?: Record<string, never> }
+  | { action: 'backup.legacy.list'; input?: Record<string, never> }
   | { action: 'runtime.versions.list'; input?: Record<string, never> }
   | { action: 'runtime.versions.available'; input?: { limit?: number } }
   | { action: 'rpc.call'; input: { method: 'session/wait' | 'session/working-directory/get'; params: Record<string, unknown> } }
@@ -245,17 +248,18 @@ export type DshWorkbenchRequest =
   | { action: 'profiles.backup'; input: { name: string } }
   | { action: 'profiles.restore'; input: { backupId: string } }
   | { action: 'backup.create'; input?: { label?: string } }
+  | { action: 'backup.legacy.import'; input: { id: string } }
   | { action: 'backup.restore'; input: { backupId: string } }
   | { action: 'backup.delete'; input: { backupId: string } }
   | { action: 'runtime.download'; input: { version: string } }
   | { action: 'runtime.activate'; input: { version: string; source?: 'data' | 'bundled' | 'system' } }
-  | { action: 'runtime.remove'; input: { version: string } }
+  | { action: 'runtime.remove'; input: { version: string; expectedActive?: boolean } }
   | { action: 'upgrade.oneClick'; input: { version: string } }
 
 /** 连接读取类 action；插件后端仍逐项校验 RPC 方法和参数。 */
 export const DSH_CONNECT_ACTIONS: readonly string[] = [
   'runtime.detect', 'runtime.status', 'settings.get', 'profiles.list',
-  'sessions.list', 'sessions.read', 'backup.list', 'runtime.versions.list',
+  'sessions.list', 'sessions.read', 'backup.list', 'backup.legacy.list', 'runtime.versions.list',
   'runtime.versions.available', 'rpc.call', 'logs.tail'
 ]
 
@@ -267,7 +271,7 @@ export const DSH_ADMIN_ACTIONS: readonly string[] = [
   'web.start', 'web.stop', 'web.restart', 'sdk.restart', 'settings.update',
   'profiles.read', 'profiles.create', 'profiles.update', 'profiles.sync', 'profiles.delete', 'profiles.backup', 'profiles.restore',
   'environment.reset',
-  'backup.create', 'backup.restore', 'backup.delete',
+  'backup.create', 'backup.legacy.import', 'backup.restore', 'backup.delete',
   'runtime.download', 'runtime.activate', 'runtime.remove',
   'upgrade.oneClick'
 ]

@@ -24,6 +24,11 @@ export function InstallProgress({ progress, pending, title }) {
         <strong>{title || (pending ? '操作进度' : '最近一次安装进度')}</strong>
         {percent != null && <span className="dsh-settings-mono">{percent}%</span>}
       </div>
+      {(pending || percent != null) && <div
+        className="enest-progress" role="progressbar" aria-label={title || '内核安装进度'}
+        aria-valuenow={percent ?? undefined} data-indeterminate={percent == null} data-paused={!pending}
+        style={percent == null ? undefined : { '--enest-progress': percent + '%' }}
+      />}
       <ol className="dsh-settings-stages" aria-label="宿主报告的当前阶段">
         {INSTALL_STAGES.map((stage) => <li key={stage.label} aria-current={stage.phases.includes(progress?.phase) ? 'step' : undefined}>{stage.label}</li>)}
       </ol>
@@ -82,20 +87,14 @@ export function InlineMessage({ kind = 'error', children, actions }) {
 }
 
 export function LoadingBlock({ label = '正在读取…' }) {
-  return (
-    <div className="dsh-settings-loading" role="status" aria-label={label}>
-      <span>{label}</span>
-      <div className="dsh-settings-skeleton" aria-hidden="true" />
-      <div className="dsh-settings-skeleton dsh-settings-skeleton-short" aria-hidden="true" />
-    </div>
-  )
+  return <div className="pk-loading-state" role="status">{label}</div>
 }
 
 export function EmptyState({ title, children, action }) {
   return (
-    <div className="dsh-settings-empty">
-      <strong>{title}</strong>
-      {children && <p>{children}</p>}
+    <div className="pk-empty-state is-compact dsh-settings-empty">
+      <strong className="pk-empty-title">{title}</strong>
+      {children && <p className="pk-empty-hint">{children}</p>}
       {action && <div className="dsh-settings-actions">{action}</div>}
     </div>
   )
@@ -144,7 +143,7 @@ export function ConfirmAction({ confirmation, phrase, setPhrase, pending, error,
                 variant={confirmation.danger ? 'danger' : 'primary'}
                 disabled={pending || Boolean(confirmation.phrase && phrase !== confirmation.phrase)}
                 onClick={onConfirm}
-              >{pending ? '正在处理…' : confirmation.label || '确认'}</Button>
+              >{pending ? <><span className="enest-runner" aria-hidden="true" />正在处理…</> : confirmation.label || '确认'}</Button>
             </div>
           </DialogContent>
         </>

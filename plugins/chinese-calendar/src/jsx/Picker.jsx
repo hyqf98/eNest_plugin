@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight } from './icons.jsx'
 const PAGE = 6
 
 /** 锚点定位的浮层壳：Portal 到 body，自动避开视口边缘，点击外部 / Esc 关闭 */
-export function AnchorPopup({ anchor, onClose, children, className = '', align = 'left' }) {
+export function AnchorPopup({ anchor, onClose, children, className = '', align = 'left', childOpen = false }) {
   const ref = useRef(null)
   const [pos, setPos] = useState(null)
   useLayoutEffect(() => {
@@ -22,12 +22,14 @@ export function AnchorPopup({ anchor, onClose, children, className = '', align =
     setPos({ top: Math.max(8, top), left })
   }, [anchor, align])
   useEffect(() => {
+    // 详情由独立浮层接收点击和退出键，关闭后再恢复上一层监听。
+    if (childOpen) return
     const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } }
     const onDown = event => { if (ref.current && !ref.current.contains(event.target) && !anchor?.contains(event.target)) onClose() }
     document.addEventListener('keydown', onKey, true)
     document.addEventListener('pointerdown', onDown, true)
     return () => { document.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', onDown, true) }
-  }, [anchor, onClose])
+  }, [anchor, onClose, childOpen])
   return createPortal(
     <div ref={ref} className={`picker-pop ${className}`} role="dialog" data-input-context="overlay" style={pos ?? { opacity: 0 }}>{children}</div>,
     document.body,

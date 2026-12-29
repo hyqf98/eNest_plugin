@@ -1,11 +1,11 @@
 /**
  * settings.js — 插件设置页：驱动管理 / 快捷键录制 / 补全规则编辑 / AI 供应商，按设置分类目录切换
  */
-import { el, helpDisclosure } from '@mw/components.js'
+import { el, runner, emptyState, helpDisclosure } from '@mw/components.js'
 import { COMMANDS, commands, displayShortcut, shortcutFor, shortcutFromEvent, isComposing, validateBindings } from '@mw/commands.js'
 import { RULE_KINDS } from '@mw/completionRules.js'
 import { createWorkbenchPaperChoices, createSettingsNotice } from '@enest/plugin-kit/paper-settings'
-import { exportLegacyRedisConnection, renderDriverSettingsList } from '@enest/workbench-market'
+import { exportLegacyRedisConnection, hasDriverSettings, renderDriverSettingsList } from '@enest/workbench-market'
 import { mountProviderSettings } from '@enest/ai-assistant'
 import { confirmDanger } from '@mw/components/dialogs.js'
 import { readProductivity, validateProductivity } from '@mw/preferences.js'
@@ -32,7 +32,10 @@ export default {
     const title = el('h1', { class: 'wb-prefs-title', tabindex: '-1' })
     const status = el('p', { class: 'mw-settings-status', role: 'status', 'data-settings-status': '' })
     const save = el('button', { class: 'btn primary', 'data-save-settings': '', onclick: saveDraft }, '保存设置')
-    const discard = el('button', { class: 'btn', 'data-discard-settings': '', onclick: () => {
+    const discard = el('button', { class: 'btn', 'data-discard-settings': '', onclick: async () => {
+      const current = JSON.stringify(draft)
+      if (!await confirmDanger({ title: '放弃修改？', message: draftSummary(), confirmLabel: '放弃修改' })) return
+      if (saving || JSON.stringify(draft) !== current || !root.isConnected) return
       draft = JSON.parse(baseline)
       if (!draft.completion.rules.some(rule => rule.id === selectedRule)) selectedRule = draft.completion.rules[0]?.id
       title.focus({ preventScroll: true })
@@ -44,8 +47,13 @@ export default {
     const marketButton = el('button', {
       type: 'button', class: 'btn', 'aria-haspopup': 'dialog', 'data-open-driver-market': '', onclick: () => { void drivers.openMarket().catch(feedback) }
     }, '驱动市场')
+    const importButton = el('button', {
+      type: 'button', class: 'btn', onclick: () => void drivers.importLocal(importButton).catch(feedback)
+    }, '导入本地包')
+    let directoryGeneration = 0
     const driverDirectory = el('div', { class: 'mw-driver-list' })
-    const driversCard = prefsCard('驱动设置', [prefsCardHead('驱动设置', marketButton), driverDirectory])
+    const driverTools = el('div', { class: 'mw-settings-tools' }, [marketButton, importButton])
+    const driversCard = prefsCard('已装驱动', [prefsCardHead('已装驱动', driverTools), driverDirectory])
     const header = el('header', { class: 'mw-settings-header' }, [el('div', { class: 'wb-prefs-heading' }, [title, actions]), status])
     const scroll = el('div', { class: 'wb-prefs-content wb-prefs-canvas' }, [el('div', { class: 'mw-settings-stack' }, [header, content])])
     nav.replaceChildren(...Array.from(sections, ([id, name]) => el('button', { type: 'button', 'data-settings-section': id, onclick: () => selectSection(id) }, name)))
@@ -56,11 +64,38 @@ export default {
       actions.hidden = !hasDraft && !saving
       discard.disabled = save.disabled = !hasDraft || saving
     }
+    function draftSummary() {
+      if (!dirty()) return ''
+      const previous = JSON.parse(baseline)
+      const areas = []
+      if (JSON.stringify(previous.shortcuts) !== JSON.stringify(draft.shortcuts)) areas.push('快捷键')
+      if (JSON.stringify(previous.completion) !== JSON.stringify(draft.completion)) {
+        const scopes = new Set()
+        const before = new Map(previous.completion.rules.map(rule => [rule.id, rule]))
+        function addScope(rule) {
+          const protocol = rule.protocol ? drivers.find(rule.protocol)?.label || rule.protocol : '全部协议'
+          const connection = rule.connectionId ? store.getConnection(rule.connectionId)?.name || '已删除连接' : '全部连接'
+          scopes.add(protocol + ' · ' + connection)
+        }
+        for (const rule of draft.completion.rules) {
+          const old = before.get(rule.id)
+          if (JSON.stringify(old) !== JSON.stringify(rule)) {
+            if (old) addScope(old)
+            addScope(rule)
+          }
+          before.delete(rule.id)
+        }
+        for (const rule of before.values()) addScope(rule)
+        areas.push(scopes.size ? '输入提示规则（' + [...scopes].join('、') + '）' : '输入提示规则')
+      }
+      return '未保存：' + areas.join('、')
+    }
     function changed(message) {
-      status.textContent = message || (saving ? '正在保存…' : '')
+      status.textContent = [message || (saving ? '正在保存…' : ''), draftSummary()].filter(Boolean).join(' · ')
+      if (saving) status.prepend(runner())
       status.dataset.state = 'idle'; updateActions()
     }
-    function feedback(error) { status.textContent = error.message || String(error); status.dataset.state = 'error' }
+    function feedback(error) { status.textContent = [error.message || String(error), draftSummary()].filter(Boolean).join(' · '); status.dataset.state = 'error' }
     async function saveDraft() {
       if (saving) return
       let next
@@ -79,7 +114,7 @@ export default {
         }
         commands.configure(saved.shortcuts)
         document.dispatchEvent(new CustomEvent('mw-productivity-changed'))
-        saving = false; changed(dirty() ? '已保存；还有未保存修改' : '已保存并应用')
+        saving = false; changed(dirty() ? '已保存提交时的设置' : '已保存并应用')
         if (startedIn === section && (actions.contains(document.activeElement) || document.activeElement === document.body)) title.focus({ preventScroll: true })
       } catch (error) { saving = false; changed(); feedback(new Error(`保存失败：${error.message}。输入已保留，可重试。`)) }
     }
@@ -139,14 +174,15 @@ export default {
       content.append(driversCard)
       renderDriverDirectory()
     }
-    function renderDriverDirectory() {
+    async function renderDriverDirectory() {
+      const generation = ++directoryGeneration
       const issue = drivers.issue()
       if (issue) {
         const retry = el('button', {
           type: 'button', disabled: refreshingDrivers, 'data-retry-drivers': '', onclick: async () => {
             if (refreshingDrivers) return
             refreshingDrivers = retry.disabled = true
-            retry.textContent = '正在读取…'
+            retry.replaceChildren(runner(), '正在读取…')
             try { await drivers.refresh() }
             catch (error) { if (!drivers.issue()) feedback(error) }
             finally {
@@ -158,13 +194,36 @@ export default {
               }
             }
           }
-        }, refreshingDrivers ? '正在读取…' : '重试读取')
+        }, refreshingDrivers ? [runner(), '正在读取…'] : '重试读取')
         driverDirectory.replaceChildren(createSettingsNotice({ title: issue.title, detail: issue.hint, icon: issue.code === 'PERM' ? 'lock' : 'info', action: retry }))
         return
       }
-      renderDriverSettingsList(driverDirectory, drivers.list(), (driver, viewId) => {
-        void drivers.openSettings(driver, viewId).catch(feedback)
-      })
+      // 可用协议只包含已启用驱动，另读市场本机清单，保留停用和等待信任的条目。
+      driverDirectory.replaceChildren(runner())
+      let installed = []
+      let readError = ''
+      try { installed = await drivers.installed() }
+      catch (error) { readError = error.message || '未能读取已装驱动，请在驱动市场重试' }
+      if (generation !== directoryGeneration || !driverDirectory.isConnected) return
+      const active = drivers.list()
+      driverDirectory.replaceChildren()
+      if (active.some(hasDriverSettings)) {
+        renderDriverSettingsList(driverDirectory, active, (driver, viewId) => {
+          void drivers.openSettings(driver, viewId).catch(feedback)
+        })
+      }
+      function row(name, state) {
+        driverDirectory.append(el('div', { class: 'wb-prefs-row' }, [el('span', {}, name), el('span', {}, state)]))
+      }
+      for (const driver of active) {
+        if (!hasDriverSettings(driver)) row(driver.label || driver.kind, '已启用 · 无配置项')
+      }
+      for (const driver of installed) {
+        if (!driver?.id || drivers.find(driver.id)) continue
+        row(driver.name || driver.id, !driver.trusted ? '等待信任' : driver.enabled ? '暂不可用' : '已停用')
+      }
+      if (readError) driverDirectory.append(createSettingsNotice({ title: '读取已装驱动失败', detail: readError }))
+      else if (!driverDirectory.childElementCount) driverDirectory.append(emptyState('尚未安装驱动', { class: 'pk-empty-state is-compact' }))
     }
     function renderLegacy() {
       const entries = []
@@ -232,7 +291,7 @@ export default {
             el('div', { class: 'mw-shortcut-controls' }, [input, el('div', { class: 'mw-shortcut-actions' }, [clear, reset])])
           ]))
         }
-        if (!list.childElementCount) list.append(el('p', { class: 'mw-settings-help' }, '没有匹配的快捷键'))
+        if (!list.childElementCount) list.append(emptyState('没有匹配的快捷键', { class: 'pk-empty-state is-compact' }))
       }
       filter.addEventListener('input', () => { search = filter.value; renderList() })
       content.append(prefsCard('命令', [
@@ -274,7 +333,7 @@ export default {
             el('strong', {}, rule.label || '未命名规则'), el('small', {}, [RULE_KINDS[rule.kind], rule.protocol || '全部协议', connection?.name || (rule.connectionId ? '已删除连接' : '全部连接'), rule.enabled ? '' : '已停用'].filter(Boolean).join(' · '))
           ]))
         }
-        if (!draft.completion.rules.length) list.append(el('p', { class: 'mw-settings-help' }, '暂无自定义规则'))
+        if (!draft.completion.rules.length) list.append(emptyState('暂无自定义规则', { class: 'pk-empty-state is-compact' }))
       }
       function renderEditor() {
         editor.replaceChildren()

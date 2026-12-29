@@ -1,8 +1,8 @@
 /* 远程桌面窗口、连接库和会话画布的布局。 */
 :root {
   --side-w: 264px;
-  --topbar-h: 40px;
-  --status-h: 28px;
+  --topbar-h: 48px;
+  --status-h: 48px;
   --radius: 8px;
   --ease: cubic-bezier(0.25, 0.8, 0.35, 1);
   /* 颜色一律直读宿主 token（var(--token, fallback)），本插件不再自建 --surface-1/--text-1 别名层；
@@ -163,7 +163,6 @@ button:disabled { cursor: default; opacity: 0.45; }
 
 .welcome { flex: 1; overflow-y: auto; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 24px; }
 .hero { text-align: center; width: 100%; max-width: 520px; }
-.hero.pk-empty-state { padding-inline: 0; }
 .quick-connect-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 8px; text-align: start; }
 .quick-connect-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .quick-uri { display: flex; gap: 8px; width: 100%; }
@@ -245,12 +244,12 @@ button:disabled { cursor: default; opacity: 0.45; }
   position: relative;
 }
 .canvas-viewport { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.canvas-wrap canvas { display: block; max-width: 100%; max-height: 100%; }
-.canvas-wrap[data-zoom="fit"] canvas { width: 100%; height: 100%; object-fit: contain; }
+.canvas-viewport > canvas { display: block; max-width: 100%; max-height: 100%; }
+.canvas-wrap[data-zoom="fit"] .canvas-viewport > canvas { width: 100%; height: 100%; object-fit: contain; }
 .canvas-wrap[data-zoom="1:1"] .canvas-viewport { overflow: auto; overscroll-behavior: contain; align-items: flex-start; justify-content: flex-start; }
 /* Auto margins center a small desktop, but resolve to zero on overflowing axes. */
-.canvas-wrap[data-zoom="1:1"] canvas { flex: none; max-width: none; max-height: none; margin: auto; }
-.canvas-wrap[data-zoom="stretch"] canvas { width: 100%; height: 100%; object-fit: fill; }
+.canvas-wrap[data-zoom="1:1"] .canvas-viewport > canvas { flex: none; max-width: none; max-height: none; margin: auto; }
+.canvas-wrap[data-zoom="stretch"] .canvas-viewport > canvas { width: 100%; height: 100%; object-fit: fill; }
 
 .session-overlay {
   position: absolute;
@@ -267,20 +266,12 @@ button:disabled { cursor: default; opacity: 0.45; }
   padding: 16px;
 }
 .session-overlay[hidden] { display: none; }
-.session-overlay > div:not(.skeleton, .session-actions) { min-height: 0; max-width: 100%; overflow: auto; overflow-wrap: anywhere; }
+.session-overlay > .pk-loading-state { flex: 0 1 auto; padding: 0; }
+.session-overlay > div:not(.pk-loading-state, .session-actions) { min-height: 0; max-width: 100%; overflow: auto; overflow-wrap: anywhere; }
 .session-overlay > button, .session-actions { flex: none; }
 .session-actions { display: flex; align-items: center; gap: 8px; }
 .session-overlay .reason { color: var(--danger, #b44c50); width: min(420px, 100%); }
 .session-overlay .hint { color: var(--text-3, #9aa2ac); font-size: 12px; }
-.skeleton {
-  width: min(480px, 60%);
-  height: 8px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--surface-2, #eef0f3) 25%, var(--surface-3, #e3e6ea) 50%, var(--surface-2, #eef0f3) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.2s ease infinite;
-}
-@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 /* 会话覆盖层需在任意远程画面上保持可读。 */
 .info-pop, .notice, dialog {
@@ -349,8 +340,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
    不要在菜单打开期间把 dialog / .dlg-body 改成 overflow: visible：那样表单本身也不再裁剪，
    字段会画到底部按钮上、提示文字会溢出到对话框外，圆角边框也会被撑开。 */
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.form-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.form-check input { accent-color: var(--accent, #3579dd); }
+.form-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.form-check input { margin: 4px 0 0; accent-color: var(--accent, #3579dd); }
 .form-hint { font-size: 12px; color: var(--text-3, #9aa2ac); }
 
 
@@ -370,7 +361,6 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 .notice[data-type="error"] { border-color: color-mix(in srgb, var(--danger, #b44c50) 50%, var(--border, #d9dfe6)); }
 
 /* ── quick 模式：单列、无侧栏 ───────────── */
-.app[data-mode="quick"] .side { display: none; }
 .app[data-mode="quick"] .workspace { flex-direction: column; }
 .app[data-mode="quick"] .welcome { padding: 16px; }
 .app[data-mode="quick"] .recent { max-width: none; }
@@ -410,6 +400,5 @@ dialog > form { container-type: inline-size; container-name: remote-dialog; }
 }
 
 /* 动效低档：关闭非必要动效 */
-:root[data-anim="low"] .skeleton { animation: none; }
 :root[data-anim="low"] .session,
 :root[data-anim="low"] .info-pop { transition-duration: 0ms; }

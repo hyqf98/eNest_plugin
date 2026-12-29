@@ -71,7 +71,7 @@ export function PlanSidebar({ state, activePlan, api, onExport, askText }) {
         aria-expanded={pinned || open} aria-label={pinned ? '收起计划列表' : '展开计划列表'}
         title={pinned ? '收起计划列表' : '展开计划列表（点击固定）'}
         onClick={() => { setPinned(!pinned); setOpen(false) }}>
-        <span className="plan-handle-glyph">▤</span>
+        <span>计划</span>
         <span className="plan-handle-badge">{state.plans.length}</span>
       </button>
       <div className="plan-side-panel gt-panel">
@@ -90,9 +90,9 @@ export function PlanSidebar({ state, activePlan, api, onExport, askText }) {
                 className={`plan-item${plan.id === activePlan?.id ? ' is-active' : ''}`}
                 onClick={() => api.setActivePlan(plan.id)}
                 onContextMenu={(e) => planMenu(plan, e)}
-                title={`${plan.name} · ${s.leaves} 项 · ${s.progress}%`}>
+                title={`${plan.name} · 共 ${s.total} 项 · ${s.leaves} 个末级项 · ${s.progress}%`}>
                 <span className="plan-name">{plan.name}</span>
-                <span className="plan-count">{s.leaves}项 · {s.progress}%</span>
+                <span className="plan-count">共 {s.total} 项 · {s.progress}%</span>
                 <span className="plan-bar" aria-hidden="true">
                   <span style={{ width: `${s.progress}%` }} />
                 </span>
@@ -100,7 +100,7 @@ export function PlanSidebar({ state, activePlan, api, onExport, askText }) {
               </button>
             )
           })}
-          {filtered.length === 0 && <div className="pk-empty-state">{query.trim() ? '没有匹配的计划' : '暂无计划'}</div>}
+          {filtered.length === 0 && <div className="pk-empty-state is-compact"><span>{query.trim() ? '没有匹配的计划' : '暂无计划'}</span></div>}
         </div>
         <button className="plan-add" onClick={() => api.createPlan()}>+ 新建计划</button>
       </div>

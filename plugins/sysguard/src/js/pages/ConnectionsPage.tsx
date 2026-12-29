@@ -31,7 +31,7 @@ interface PortRow {
 
 export function ConnectionsPage({ search, platform, onKill }: ConnectionsPageProps) {
   const [connections, setConnections] = useState<ConnectionInfo[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [view, setView] = useState<ViewMode>('ports')
@@ -117,6 +117,7 @@ export function ConnectionsPage({ search, platform, onKill }: ConnectionsPagePro
     }
   }, [load])
 
+  const empty = view === 'ports' ? !ports.length : !filtered.length
   return (
     <div className="tm-page" style={{ gridTemplateRows: 'auto minmax(0, 1fr)' }}>
       <div className="tm-toolbar">
@@ -160,7 +161,7 @@ export function ConnectionsPage({ search, platform, onKill }: ConnectionsPagePro
                               disabled={busy !== null}
                               title={`结束 ${entry.name}（PID ${entry.pid}）`}
                               onClick={() => { setBusy(`kill:${entry.pid}`); void kill(entry).finally(() => setBusy(null)) }}
-                            >{busy === `kill:${entry.pid}` ? '结束中…' : '结束进程'}</button>
+                            >{busy === `kill:${entry.pid}` ? <><span className="enest-runner" aria-hidden="true" />结束中…</> : '结束进程'}</button>
                           </span>
                         ))}
                         {!row.processes.length ? <span className="tm-card-meta">未识别到进程</span> : null}
@@ -222,8 +223,9 @@ export function ConnectionsPage({ search, platform, onKill }: ConnectionsPagePro
             </tbody>
           </table>
           )}
-          {!loading && (view === 'ports' ? !ports.length : !filtered.length) ? (
-            <div className="tm-empty">
+          {empty && loading && <div className="pk-loading-state" role="status">{view === 'ports' ? '正在读取端口…' : '正在读取连接…'}</div>}
+          {empty && !loading && !error ? (
+            <div className="pk-empty-state" role="status">
               <span className="tm-empty-title">{view === 'ports' ? '没有匹配的端口' : '没有匹配的连接'}</span>
             </div>
           ) : null}

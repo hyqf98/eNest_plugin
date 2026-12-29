@@ -1,5 +1,5 @@
 import type { SourcePage, WallpaperItem, SourceQuery } from '@backend/contracts'
-import { fetchJson, RateLimiter } from '@backend/net'
+import { fetchCatalogJson, RateLimiter } from '@backend/net'
 import { fail } from '@backend/util'
 import type { SourceAdapter, SourceContext } from './types'
 import { buildUrl, filterList, filterString, pageNumber } from './types'
@@ -145,7 +145,7 @@ export const wallhavenSource: SourceAdapter = {
       page,
       apikey: context.key || undefined,
     })
-    const payload = await fetchJson<WallhavenResponse>(url, { signal: context.signal, maxBytes: 4 * 1024 * 1024 })
+    const payload = await fetchCatalogJson<WallhavenResponse>(url, context.signal)
     const rawItems = Array.isArray(payload.data) ? payload.data : payload.data ? [payload.data] : []
     const items = rawItems.map(toItem).filter((item): item is WallpaperItem => Boolean(item))
     const current = Number(payload.meta?.current_page) || page
@@ -163,7 +163,7 @@ export const wallhavenSource: SourceAdapter = {
     const url = buildUrl(`https://wallhaven.cc/api/v1/w/${encodeURIComponent(remoteId)}`, {
       apikey: context.key || undefined,
     })
-    const payload = await fetchJson<WallhavenResponse>(url, { signal: context.signal, maxBytes: 4 * 1024 * 1024 })
+    const payload = await fetchCatalogJson<WallhavenResponse>(url, context.signal)
     const item = Array.isArray(payload.data) ? payload.data[0] : payload.data
     return item ? toItem(item) : null
   },

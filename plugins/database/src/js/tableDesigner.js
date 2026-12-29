@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 /**
  * tableDesigner.js — 表设计器对话框：新建表 / 增删改字段 / 索引等结构操作预览并交给宿主编译执行。
  */
@@ -114,7 +115,7 @@ export function mountTableDesigner(root, { sessionKey, table = {}, detail, readO
     previewedDesign = null; previewedPreview = null; apply.disabled = true
     root.querySelector('[data-preview-output]').innerHTML = ''
     previewButton.disabled = true
-    status.textContent = '正在生成 DDL…'
+    showLoading(status, '正在生成 DDL…')
     try {
       if (isCurrent?.() === false) throw new Error('来源连接已断开，请重新打开表设计')
       const design = read()
@@ -142,7 +143,7 @@ export function mountTableDesigner(root, { sessionKey, table = {}, detail, readO
       if (!closed) status.textContent = '设计已变化或预览已失效，请重新预览后再执行。'
       return
     }
-    applying = true; root.querySelectorAll('input,select,button').forEach(element => { element.disabled = true }); status.textContent = '正在执行表设计…'
+    applying = true; root.querySelectorAll('input,select,button').forEach(element => { element.disabled = true }); showLoading(status, '正在执行表设计…')
     try {
       if (isCurrent?.() === false) throw new Error('来源连接已断开，请重新打开表设计')
       await runDatabaseTask({ ...taskContext, kind: 'tableDesign', sessionKey }, () => DbHost.workbench('table.design.apply', { sessionKey, design, previewToken: preview.previewToken, confirmed: true }))
@@ -196,7 +197,7 @@ export function mountTableDesigner(root, { sessionKey, table = {}, detail, readO
   dirty = false
   const beforeClose = async () => {
     if (closed) return
-    if (applying) { status.textContent = '正在执行表设计，请等待完成'; return false }
+    if (applying) { showLoading(status, '正在执行表设计，请等待完成'); return false }
     if (dirty) {
       const discard = await rt.ui.requestDialog({
         title: '放弃表设计草稿？',

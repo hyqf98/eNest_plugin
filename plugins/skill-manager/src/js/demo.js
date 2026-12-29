@@ -92,24 +92,33 @@ const demoText = path => {
   return DEMO_DOC
 }
 
+const drafts = new Map()
+const readDraft = (dir, path) => drafts.get(dir + '/' + path) ?? demoText(path)
+
 export const demo = {
   'settings.get': () => settings,
   'settings.patch': patch => Object.assign(settings, patch),
   'installed.scan': () => ({ home: '/Users/demo', settings, tools, skills, errors: [] }),
   'skill.tree': () => ({ tree, count: 7 }),
   // 读取和保存：真实后端收 { dir, path, ... } 对象、返回带 path，这里照同样的形状给
-  'skill.read': ({ path = '' } = {}) => ({ path, text: demoText(path), size: demoText(path).length, truncated: false }),
-  'skill.readForEdit': ({ path = '' } = {}) => {
+  'skill.read': ({ dir, path = '' } = {}) => ({ path, text: readDraft(dir, path), size: readDraft(dir, path).length, truncated: false }),
+  'skill.readForEdit': ({ dir, path = '' } = {}) => {
     const binary = path.endsWith('.pyc')
-    const text = binary ? '' : demoText(path)
+    const text = binary ? '' : readDraft(dir, path)
     const kind = binary ? 'binary' : /\.(sh|py)$/.test(path) ? 'code' : 'markdown'
     return { path, text, size: text.length, mtime: Date.now(), hash: fakeHash(text), kind, editable: !binary, truncated: false }
   },
   // 演示里改了只记在内存里，不落盘
-  'skill.save': ({ path = '', text = '' } = {}) => ({ ok: true, path, hash: fakeHash(text), size: text.length }),
+  'skill.save': ({ dir, path, text, hash }) => {
+    const latest = demo['skill.readForEdit']({ dir, path })
+    if (latest.hash !== hash) return { ok: false, stale: true, latest }
+    drafts.set(dir + '/' + path, text)
+    return { ok: true, path, hash: fakeHash(text), size: text.length }
+  },
   // 翻译：原文按块切开、左右一一对应。形状和后端 translate() 的返回一致
   // window.__demoTranslateFail 填块序号数组，这些块就当翻译失败返回，用来检查失败后的重试入口。不填全部成功
-  'skill.translate': ({ dir: _dir }) => {
+  'skill.translate': ({ dir }) => {
+    if (drafts.has(dir + '/SKILL.md')) return { failed: 0, blocks: null }
     const fail = new Set(globalThis.__demoTranslateFail ?? [])
     const blocks = DEMO_BLOCKS.map((b, i) => ({ kind: b.kind, translatable: b.kind !== 'frontmatter', original: b.original, translated: fail.has(i) ? '' : b.translated, failed: fail.has(i) }))
     return { failed: fail.size, blocks }

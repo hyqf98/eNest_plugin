@@ -78,16 +78,22 @@ export class EnvStore {
     this.current = this.names[0] ?? 'dev'
   }
   varsOf(name) {
-    return this.vars[name] ?? {}
+    return Object.assign(Object.create(null), Object.fromEntries(this.rowsOf(name)
+      .filter(row => row.enabled !== false).map(row => [row.key, row.value])))
+  }
+  rowsOf(name) {
+    const value = this.vars[name]
+    if (Array.isArray(value)) return value.map(row => ({ ...row }))
+    return Object.entries(value ?? {}).map(([key, item]) => ({ key, value: String(item ?? ''), enabled: true }))
   }
   pick(name) {
     if (this.vars[name]) this.current = name
     return this.varsOf(this.current)
   }
   setVar(env, key, value) {
-    if (!this.vars[env]) this.vars[env] = {}
-    if (value === '') delete this.vars[env][key]
-    else this.vars[env][key] = String(value)
+    const rows = this.rowsOf(env).filter(row => row.key !== key)
+    if (value !== '') rows.push({ key, value: String(value), enabled: true })
+    this.vars[env] = rows
     this.names = Object.keys(this.vars)
   }
   toJSON() {

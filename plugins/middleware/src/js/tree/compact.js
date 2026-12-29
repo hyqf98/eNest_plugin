@@ -15,8 +15,8 @@ export { isSettingsActive, updateNavigation, closeNavigation }
 
 export function focusConnectionNavigation(search = false) {
   if (isSettingsActive()) return
-  const toggle = document.getElementById('nav-toggle')
-  if (!toggle.hidden && toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
+  const toggle = document.querySelector('#nav-toggle:not([hidden])') || document.getElementById('nav-connections')
+  if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
   const tree = document.getElementById('tree')
   const input = tree.querySelector('#connection-search')
   if (input && (search || !tree.querySelector('[data-connection-group]'))) {
@@ -83,14 +83,7 @@ export function initializeNavigation(mode) {
       updateNavigation()
     }
   }
-  const onConnections = () => {
-    if (document.querySelector('.mw-connection-home')) {
-      const target = document.querySelector('#workspace-empty #connection-search') || document.querySelector('#workspace-empty button')
-      target?.focus()
-      return
-    }
-    selectNavigation(connectionsButton, isSettingsActive(), showConnections)
-  }
+  const onConnections = () => selectNavigation(connectionsButton, isSettingsActive(), showConnections)
   const onSettings = () => selectNavigation(settingsButton, !isSettingsActive(), openSettings)
   const onToggle = () => {
     flyout.hide()

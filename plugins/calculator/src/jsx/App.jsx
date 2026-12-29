@@ -1,10 +1,9 @@
 /** 快捷窗口和工作区共用计算、记忆与历史；小窗从键盘直接跳到记录。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { calculate, formatNumber, parseAssignment, isVariableName } from '../js/core.mjs'
-import { TooltipProvider, MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, TooltipProvider, MoreMenu } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { logDebug, errorText } from '@enest/plugin-kit/log'
-import { pkIcon } from '@enest/plugin-kit/icons'
 
 const VARS_KEY = 'calculator.vars.v1'
 const KEYS = [
@@ -27,6 +26,20 @@ export function App() {
   const listRef = useRef(null)
 
   const [expr, setExpr] = useState('')
+  const latestExpr = useRef('')
+  const [useHostInput, setUseHostInput] = useState(false)
+  const [activePane, setActivePane] = useState('calculate')
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  const clearingRef = useRef(false)
+  const historyReady = useRef(false)
+  const writes = useRef(Promise.resolve())
+  const updateExpression = useCallback((value, fromHost = false) => {
+    latestExpr.current = value
+    setExpr(value)
+    setSelected(-1)
+    if (!fromHost) kitRef.current?.setQuery(value)
+  }, [])
   const [result, setResult] = useState({ text: '即输即算', error: false, value: null })
   const [memoryText, setMemoryText] = useState('M = 0')
   const [history, setHistory] = useState([])
@@ -89,41 +102,63 @@ export function App() {
     return value
   }, [computeText, fmt])
 
-  const persist = useCallback(async (rows) => {
+  const persist = useCallback(rows => {
     const kit = kitRef.current
-    if (!kit) return
-    await kit.save('calculator.history.v1', rows).catch((e) => kit.toast('记录保存失败：' + e.message, 'error'))
+    if (!kit || !historyReady.current) return Promise.reject(new Error('原计算记录尚未成功读取'))
+    const task = writes.current.catch(() => {}).then(() => kit.api.storage.commit([{ op: 'set', key: "calculator.history.v1", value: rows }]))
+    writes.current = task
+    return task
   }, [])
+
+  const saveRecords = (rows) => {
+    historyRef.current = rows
+    setHistory(rows)
+    void persist(rows).catch(error => kitRef.current?.toast('记录保存失败：' + error.message, 'error'))
+  }
+
+  async function clearRecords() {
+    if (clearingRef.current) return
+    clearingRef.current = true
+    setClearing(true)
+    try {
+      const rows = historyRef.current.filter(row => row.favorite)
+      await persist(rows)
+      historyRef.current = rows
+      setHistory(rows)
+      setSelected(-1)
+      setConfirmClear(false)
+    } catch (error) { kitRef.current?.toast(error.message, 'error') }
+    finally { clearingRef.current = false; setClearing(false) }
+  }
 
   /** Enter 记录（等价原 confirmEntry()） */
   const confirmEntry = useCallback(() => {
-    const value = recompute(exprRef.current ? exprRef.current.value : expr)
+    if (clearingRef.current) return
+    const source = latestExpr.current.trim()
+    const value = recompute(source)
     if (value == null) return
-    const source = (exprRef.current ? exprRef.current.value : expr).trim()
     const assign = parseAssignment(source)
     const resultText = fmt(value)
-    setHistory((prev) => {
-      const previous = prev.find((r) => r.expr === source && r.result === resultText)
-      let rows = prev.filter((r) => r !== previous)
-      rows.unshift({ id: previous?.id || crypto.randomUUID(), expr: source, result: resultText, favorite: previous?.favorite || false, at: Date.now() })
-      const limit = Math.max(20, Math.min(500, Number(settingsRef.current.historyLimit) || 100))
-      let kept = 0
-      rows = rows.filter((r) => r.favorite || ++kept <= limit)
-      void persist(rows)
-      return rows
-    })
+    const previous = historyRef.current.find(row => row.expr === source && row.result === resultText)
+    let rows = historyRef.current.filter(row => row !== previous)
+    rows.unshift({ id: previous?.id || crypto.randomUUID(), expr: source, result: resultText, favorite: previous?.favorite || false, at: Date.now() })
+    const limit = Math.max(20, Math.min(500, Number(settingsRef.current.historyLimit) || 100))
+    let kept = 0
+    rows = rows.filter(row => row.favorite || ++kept <= limit)
+    if (historyReady.current) {
+      historyRef.current = rows
+      setHistory(rows)
+      void persist(rows).catch(error => kitRef.current?.toast('记录保存失败：' + error.message, 'error'))
+    }
     ansRef.current = value
     if (assign) {
       varsRef.current[assign.name] = value
-      kitRef.current?.save(VARS_KEY, varsRef.current).catch((e) => logDebug('vars', `变量保存失败，重启后变量会丢失：${errorText(e)}`))
+      kitRef.current?.save(VARS_KEY, varsRef.current).catch(error => logDebug('vars', '变量保存失败：' + errorText(error)))
     }
-    // Group separators are presentation only; continuation must remain a valid expression.
     const nextExpression = formatNumber(value, settingsRef.current.precision, { group: false })
-    setExpr(nextExpression)
-    kitRef.current?.setQuery(nextExpression)
-    setSelected(-1)
+    updateExpression(nextExpression)
     recompute(nextExpression)
-  }, [expr, fmt, persist, recompute])
+  }, [fmt, persist, recompute, updateExpression])
 
   const historySearch = quickMode ? '' : search.trim().toLowerCase()
   const records = useMemo(() => history.filter((record) =>
@@ -151,45 +186,41 @@ export function App() {
   /** 键区插入（受控光标管理，等价原 insert()） */
   const insert = useCallback((text) => {
     const input = exprRef.current
-    if (!input) return
-    const start = input.selectionStart ?? input.value.length
-    const end = input.selectionEnd ?? start
-    const next = input.value.slice(0, start) + text + input.value.slice(end)
-    setExpr(next)
-    setSelected(-1)
-    requestAnimationFrame(() => { input.focus(); input.setSelectionRange(start + text.length, start + text.length) })
-  }, [])
+    const source = latestExpr.current
+    const start = input?.selectionStart ?? source.length
+    const end = input?.selectionEnd ?? start
+    updateExpression(source.slice(0, start) + text + source.slice(end))
+    if (input) requestAnimationFrame(() => { input.focus(); input.setSelectionRange(start + text.length, start + text.length) })
+  }, [updateExpression])
 
-  const applyKey = useCallback((key) => {
+  const applyKey = useCallback(key => {
     const input = exprRef.current
     if (key === '=') { confirmEntry(); input?.focus(); return }
-    if (key === 'AC') { setExpr(''); setSelected(-1); input?.focus(); return }
+    if (key === 'AC') { updateExpression(''); input?.focus(); return }
     if (key === '⌫') {
-      if (!input) return
-      const start = input.selectionStart ?? input.value.length
-      const end = input.selectionEnd ?? start
+      const source = latestExpr.current
+      const start = input?.selectionStart ?? source.length
+      const end = input?.selectionEnd ?? start
       const from = start === end ? Math.max(0, start - 1) : start
-      const next = input.value.slice(0, from) + input.value.slice(end)
-      setExpr(next)
-      setSelected(-1)
-      requestAnimationFrame(() => { input.focus(); input.setSelectionRange(from, from) })
+      updateExpression(source.slice(0, from) + source.slice(end))
+      if (input) requestAnimationFrame(() => { input.focus(); input.setSelectionRange(from, from) })
       return
     }
     insert(key)
-  }, [confirmEntry, insert])
+  }, [confirmEntry, insert, updateExpression])
 
   const focusExpression = () => {
+    setActivePane('calculate')
     setSelected(-1)
-    exprRef.current?.closest('.workbench')?.scrollTo(0, 0)
-    exprRef.current?.focus()
+    requestAnimationFrame(() => exprRef.current?.focus())
   }
 
   const onExprKeyDown = (event) => {
-    if (event.nativeEvent.isComposing) return
+    if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return
     if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
       event.preventDefault()
       if (selectedClamped >= 0 && records[selectedClamped]) {
-        setExpr(records[selectedClamped].expr)
+        updateExpression(records[selectedClamped].expr)
         focusExpression()
       } else confirmEntry()
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -218,30 +249,41 @@ export function App() {
   confirmRef.current = confirmEntry
   const recomputeRef = useRef(recompute)
   recomputeRef.current = recompute
-  const insertRef = useRef(insert)
-  insertRef.current = insert
+  const selectedRecord = useRef(null)
+  selectedRecord.current = records[selectedClamped] ?? null
+  const selectedMatch = useRef('')
+  selectedMatch.current = expr
 
   useEffect(() => {
     const kit = PluginKit.create({
       title: '计算器',
-      quickPlaceholder: '输入表达式记录',
+      quickPlaceholder: '输入算式，回车保存结果',
       height: 470,
       prefs: true,
       defaults: { precision: 12, historyLimit: 100, angleUnit: 'rad' },
-      onQuery: (value) => { setExpr(value); setSelected(-1) },
+      onQuery: value => updateExpression(value, true),
       onAction: (action) => {
-        if (action === 'submit') confirmRef.current()
-        else if (action === 'clear') { setExpr(''); setSelected(-1) }
-        else moveRef.current(action === 'next' ? 1 : -1)
+        if (document.querySelector('[role="dialog"], [role="menu"]')) return
+        if (action === 'submit') {
+          const item = selectedRecord.current
+          if (item && latestExpr.current === selectedMatch.current) updateExpression(item.expr)
+          else confirmRef.current()
+        } else if (action === 'clear') updateExpression('', true)
+        else if (action === 'next' || action === 'previous') moveRef.current(action === 'next' ? 1 : -1)
       },
     })
     kitRef.current = kit
     setQuickMode(kit.mode === 'quick')
-    kit.onMode((mode) => setQuickMode(mode === 'quick'))
-    kit.onSettings(() => { setSettings({ ...kit.settings }) })
-    api?.onEnter?.(({ payload }) => {
+    const offMode = kit.onMode(mode => { setQuickMode(mode === 'quick'); setActivePane('calculate') })
+    const offSettings = kit.onSettings((values, key) => {
+      setSettings({ ...values })
+      if (key === 'angleUnit') setDegrees(values.angleUnit === 'deg')
+    })
+    const offClose = api?.onBeforeClose?.(() => writes.current.catch(() => {}))
+    const offSuspend = api?.onBeforeSuspend?.(() => writes.current.catch(() => {}))
+    const offEnter = api?.onEnter?.(({ payload }) => {
       const text = typeof payload === 'string' ? payload : payload?.text
-      if (typeof text === 'string' && text) setExpr(text)
+      if (typeof text === 'string' && text) updateExpression(text)
       exprRef.current?.focus()
     })
     let alive = true
@@ -250,68 +292,76 @@ export function App() {
       if (!alive) return
       setSettings({ ...kit.settings })
       setDegrees(kit.settings.angleUnit === 'deg')
-      const loaded = await kit.load('calculator.history.v1', [])
+      const loaded = await kit.load('calculator.history.v1', []).catch(error => { kit.toast(error.message, 'error'); return null })
       if (!alive) return
+      historyReady.current = Array.isArray(loaded)
       setHistory(
         Array.isArray(loaded)
           ? loaded.filter((r) => r && typeof r.expr === 'string' && typeof r.result === 'string').slice(0, 1000)
           : []
       )
-      const savedVars = await kit.load(VARS_KEY, {})
+      const savedVars = await kit.load(VARS_KEY, {}).catch(() => ({}))
       if (!alive) return
       if (savedVars && typeof savedVars === 'object' && !Array.isArray(savedVars)) {
         for (const [k, v] of Object.entries(savedVars)) {
           if (isVariableName(k) && Number.isFinite(Number(v))) varsRef.current[k] = Number(v)
         }
-        recomputeRef.current(exprRef.current?.value ?? '')
+        recomputeRef.current(latestExpr.current)
       }
     })()
-    return () => { alive = false; kit.destroy() }
-  }, [])
+    return () => { alive = false; offMode(); offSettings(); offEnter?.(); offClose?.(); offSuspend?.(); kit.destroy() }
+  }, [updateExpression])
+  useEffect(() => {
+    if (!quickMode || !api?.quickInput?.configure) return
+    let current = true
+    void api.quickInput.configure({ placeholder: '输入算式，回车保存结果', value: latestExpr.current }).then(ok => {
+      if (current) setUseHostInput(ok === true && Boolean(api.quickInput.onChange && api.quickInput.onAction))
+    }).catch(() => { if (current) setUseHostInput(false) })
+    return () => { current = false }
+  }, [quickMode])
+
   const moveRef = useRef(move)
   moveRef.current = move
 
   return (
     <TooltipProvider>
-      <main className="calculator">
+      <main className="calculator" data-pane={activePane}>
         <section className="workbench">
           <div className="calculation">
             <div className="expression-head">
-              <label htmlFor="expr" className="caption">表达式</label>
+              {quickMode && useHostInput ? <span className="caption">计算选项</span> : <label htmlFor="expr" className="caption">表达式</label>}
               <div className="toolbar pk-float-tools" role="group" aria-label="计算选项">
                 <button id="angle" type="button" aria-pressed={degrees}
-                  onClick={() => setDegrees((d) => !d)}>{degrees ? 'DEG' : 'RAD'}</button>
+                  onClick={() => { const angle = !degrees; setDegrees(angle); void kitRef.current?.setPref('angleUnit', angle ? 'deg' : 'rad') }}>{degrees ? 'DEG' : 'RAD'}</button>
                 <button id="group-toggle" type="button" aria-pressed={group} title="结果千分位分组"
                   onClick={() => setGroup((g) => !g)}>{group ? '千分位' : '原始'}</button>
                 <button id="toggle-pad" type="button" aria-expanded={padOpen}
                   onClick={() => setPadOpen((p) => !p)}>键盘</button>
                 <button className="jump-history shell-only" type="button" title="查看计算记录" onClick={() => {
-                  historySearchRef.current?.closest('.history')?.scrollIntoView({ block: 'start' })
-                  historySearchRef.current?.focus()
+                  setActivePane('history')
+                  requestAnimationFrame(() => historySearchRef.current?.focus())
                 }}>记录</button>
-                <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+                <Button size="sm" onClick={() => setSettingsOpen(true)}>设置</Button>
               </div>
             </div>
-            <input
+            {(!quickMode || !useHostInput) && <input
               id="expr" ref={exprRef} spellCheck="false" autoComplete="off"
               placeholder="输入算式，如 200 × 10%" title="输入算式，或输入 x = 5 给变量赋值"
               aria-label="计算表达式"
               value={expr}
-              onChange={(e) => { setExpr(e.target.value); setSelected(-1) }}
+              onChange={event => updateExpression(event.target.value)}
               onKeyDown={onExprKeyDown}
-            />
+            />}
             <div className="answer">
               <output id="result" aria-live="polite" title={result.text} className={result.error ? 'error' : ''}>{result.text}</output>
-              <button id="copy" type="button" className="pk-iconbtn" disabled={result.value == null}
-                aria-label="复制结果" title="复制结果"
-                onClick={() => result.value != null && copy(fmt(result.value))}
-                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+              <Button id="copy" size="sm" disabled={result.value == null}
+                onClick={() => { const { value } = computeText(latestExpr.current); if (value != null) void copy(fmt(value)) }}>复制结果</Button>
             </div>
             <nav className="memory" aria-label="记忆操作">
               <button type="button" onClick={() => insert('Ans')}>Ans</button>
               <button type="button" onClick={() => insert('M')}>MR</button>
               <button id="memory-add" type="button" onClick={() => {
-                const source = exprRef.current?.value ?? expr
+                const source = latestExpr.current
                 const { value } = computeText(source)
                 if (value != null) {
                   memoryRef.current += value
@@ -320,7 +370,7 @@ export function App() {
               }}>M+</button>
               <button id="memory-clear" type="button" onClick={() => {
                 memoryRef.current = 0
-                recompute(exprRef.current?.value ?? expr)
+                recompute(latestExpr.current)
               }}>MC</button>
               <span id="memory-value" title={memoryText}>{memoryText}</span>
             </nav>
@@ -333,25 +383,19 @@ export function App() {
               ))}
             </div>
           </div>
-          <aside className="history">
+          <aside className="history" hidden={quickMode && padOpen}>
             <div className="history-head">
               <h2 title="↑ ↓ 选择历史">计算记录</h2>
-              <span id="history-count">{history.length ? String(history.length) : ''}</span>
+              <span id="history-count">{history.length ? '匹配 ' + records.length + ' · 全部 ' + history.length : ''}</span>
               <button className="jump-history shell-only" type="button" onClick={focusExpression}>返回计算</button>
-              <button id="favorites" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-pressed={onlyFavorites}
-                aria-label="收藏" title="收藏"
-                onClick={() => { setOnlyFavorites((favorite) => !favorite); setSelected(-1) }}
-                dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
+              <Button id="favorites" size="sm" pressed={onlyFavorites}
+                onClick={() => { setOnlyFavorites(value => !value); setSelected(-1) }}>只看收藏</Button>
               <MoreMenu
-                ariaLabel="历史记录操作"
+                label="更多" ariaLabel="历史记录操作"
                 buttonClassName="pk-btn-sm"
                 items={[
-                  { key: 'export', label: '导出全部可见记录', disabled: !records.length, onSelect: () => saveText('calculations.txt', records.map((r) => r.expr + ' = ' + r.result).join('\n')) },
-                  { key: 'clear', label: '清空未收藏', danger: true, disabled: !history.some((r) => !r.favorite), onSelect: () => {
-                    const rows = history.filter((r) => r.favorite)
-                    setHistory(rows)
-                    void persist(rows)
-                  } },
+                  { key: 'export', label: '导出匹配记录', disabled: !records.length, onSelect: () => saveText('calculations.txt', records.map((r) => r.expr + ' = ' + r.result).join('\n')) },
+                  { key: 'clear', label: '清空未收藏', danger: true, disabled: !history.some(row => !row.favorite), onSelect: () => setConfirmClear(true) },
                 ]}
               />
             </div>
@@ -361,38 +405,29 @@ export function App() {
             </div>
             <div id="history-list" className="history-list" ref={listRef}>
               {records.length === 0 ? (
-                <div className="pk-empty-state">
+                <div className="pk-empty-state is-compact">
                   <strong className="pk-empty-title">{!history.length ? '暂无计算记录' : historySearch ? '没有匹配的记录' : '暂无收藏'}</strong>
-                  <p className="pk-empty-hint">{!history.length ? '输入表达式并按 Enter 保存结果。' : historySearch ? '试试更短的表达式或结果。' : '收藏一条计算记录后，就能在这里找到。'}</p>
-                  {!history.length && !quickMode && !expr && EXAMPLES.map(example => (
-                    <button type="button" key={example} className="example" onClick={() => { setExpr(example); focusExpression() }}>{example}</button>
-                  ))}
-                  {historySearch && history.length > 0 && <button type="button" className="pk-iconbtn pk-iconbtn--sm"
-                    aria-label="清除搜索" title="清除搜索"
-                    onClick={() => { setSearch(''); setSelected(-1) }}
-                    dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />}
+                  <p className="pk-empty-hint">{!history.length ? '按 Enter 保存计算结果。' : historySearch ? '试试更短的表达式或结果。' : '收藏的计算记录会显示在这里。'}</p>
+                  {!history.length && !quickMode && !expr && <div className="calc-examples">
+                    <span>试算示例</span>
+                    {EXAMPLES.map(example => <button type="button" key={example} className="example" onClick={() => {
+                      updateExpression(example); focusExpression()
+                    }}>{example}</button>)}
+                  </div>}
+                  {historySearch && history.length > 0 && <Button size="sm" onClick={() => { setSearch(''); setSelected(-1) }}>清除搜索</Button>}
                 </div>
               ) : (
                 records.map((r, i) => (
                   <article key={r.id} data-row-actions className={'record' + (i === selectedClamped ? ' selected' : '')}>
                     <button type="button" className="recall" title={`回填 ${r.expr}`}
-                      onClick={() => { setExpr(r.expr); focusExpression() }}>
+                      onClick={() => { updateExpression(r.expr); focusExpression() }}>
                       <span className="expression">{r.expr} =</span>
                       <span className="value" title={r.result}>{r.result}</span>
                     </button>
                     <span className="pk-row-actions">
-                      <button type="button" className="pk-iconbtn pk-iconbtn--sm star" aria-pressed={r.favorite}
-                        aria-label={r.favorite ? '已收藏' : '收藏'} title={r.favorite ? '已收藏' : '收藏'}
-                        onClick={() => {
-                          const rows = historyRef.current.map((row) => row.id === r.id ? { ...row, favorite: !row.favorite } : row)
-                          setHistory(rows)
-                          void persist(rows)
-                        }}
-                        dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
-                      <button type="button" className="pk-iconbtn pk-iconbtn--sm"
-                        aria-label="复制" title="复制"
-                        onClick={() => copy(r.result)}
-                        dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+                      <Button size="sm" pressed={Boolean(r.favorite)} onClick={() => saveRecords(historyRef.current.map(row =>
+                        row.id === r.id ? { ...row, favorite: !row.favorite } : row))}>{r.favorite ? '取消收藏' : '收藏'}</Button>
+                      <Button size="sm" onClick={() => void copy(r.result)}>复制</Button>
                     </span>
                   </article>
                 ))
@@ -400,6 +435,17 @@ export function App() {
             </div>
           </aside>
         </section>
+        {confirmClear && <Dialog open onOpenChange={open => { if (!open && !clearingRef.current) setConfirmClear(false) }}>
+          <DialogOverlay />
+          <DialogContent className="calc-clear-dialog" data-input-context="overlay">
+            <DialogTitle>清空未收藏记录</DialogTitle>
+            <DialogDescription>{'将删除整个历史中的 ' + history.filter(row => !row.favorite).length + ' 条未收藏记录。已收藏记录会保留。'}</DialogDescription>
+            <div className="calc-dialog-actions">
+              <Button disabled={clearing} onClick={() => setConfirmClear(false)}>取消</Button>
+              <Button variant="danger" disabled={clearing} onClick={() => void clearRecords()}>{clearing ? '清空中…' : '确认清空'}</Button>
+            </div>
+          </DialogContent>
+        </Dialog>}
         <SettingsDialog
           open={settingsOpen}
           onClose={() => setSettingsOpen(false)}

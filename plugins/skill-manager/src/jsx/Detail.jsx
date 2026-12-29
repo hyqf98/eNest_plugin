@@ -17,7 +17,7 @@ const KIND_ICON = { markdown: 'file', code: 'code', image: 'image', text: 'file'
 const OPENABLE = new Set(['markdown', 'code', 'text', 'image'])
 
 /** 递归展开的文件树节点渲染。 */
-function TreeNode({ node, depth, onPick, filesOpen, toggle }) {
+export function TreeNode({ node, depth, onPick, filesOpen, toggle }) {
   const pad = { paddingLeft: `calc(var(--sp-4) + ${depth * 16}px)` }
   if (node.kind === 'dir') {
     const open = filesOpen.has(node.path)
@@ -39,7 +39,7 @@ function TreeNode({ node, depth, onPick, filesOpen, toggle }) {
   )
 }
 
-export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettings, notify }) {
+export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettings, onChanged, running, favorite, toggleFav, notify }) {
   const [doc, setDoc] = useState(null)            // { text } 原文
   const [blocks, setBlocks] = useState(null)      // 翻译结果 [{ kind, original, translated, failed }]
   const [translating, setTranslating] = useState(false)
@@ -50,7 +50,8 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettin
   const [tree, setTree] = useState(null)
   const [filesOpen, setFilesOpen] = useState(() => new Set(['references', 'scripts']))
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [favs, setFavs] = useState(() => new Set())
+  const [updating, setUpdating] = useState(false)
+  const [revision, setRevision] = useState(0)
   const leftRef = useRef(null)
   const rightRef = useRef(null)
   const lock = useRef(null)
@@ -79,7 +80,7 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettin
       }
     })()
     return () => { alive = false }
-  }, [dir, installed])
+  }, [dir, installed, revision])
 
   // 翻译：设置里开着才翻
   useEffect(() => {
@@ -150,7 +151,7 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettin
     return blocks.map((b, i) => (
       <div data-b={i} key={i} className={b.failed ? 'sm-block-failed' : ''}>
         {b.failed
-          ? <div className="sm-trans-missing">这一段没有译出来</div>
+          ? <div className="pk-empty-state is-compact"><span>这一段没有译出来</span></div>
           : <div className="sm-doc" dangerouslySetInnerHTML={{ __html: renderMarkdown(b.translated) }} />}
       </div>
     ))
@@ -158,48 +159,61 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettin
 
   const toggleDir = p => setFilesOpen(prev => { const n = new Set(prev); n.has(p) ? n.delete(p) : n.add(p); return n })
 
+  const author = entry?.clawhub?.ownerHandle || entry?.repo?.owner || entry?.author
+  const canUpdate = !skill?.isLink && skill?.origin?.repo && skill?.origin?.source !== 'skillssh' && dir === data?.settings?.mainPath + '/' + skill?.dir
+  const update = async () => {
+    setUpdating(true)
+    try {
+      const result = await backend.update({ dir })
+      if (!result?.ok) return
+      setRevision(previous => previous + 1)
+      void onChanged()
+      notify('已更新，原文件已备份')
+    } catch (error) { notify('更新失败：' + error.message) }
+    finally { setUpdating(false) }
+  }
+
   return (
     <div className="sm-detail">
       <header className="sm-detail-head">
-        <button type="button" className="sm-icon-btn" onClick={onBack} aria-label="返回" title="返回">{icon('back')}</button>
+        <button type="button" className="sm-btn" onClick={onBack} disabled={updating}>返回</button>
         <div className="sm-detail-title">
-          <span className="sm-detail-icon">{icon('grid')}</span>
-          <span className="sm-detail-name">{name}</span>
-          <span className="sm-detail-sub">{skill ? `${data?.tools?.find(t => t.id === skill.toolId)?.name ?? ''}${skill.meta?.version ? ` · v${skill.meta.version}` : ''}` : `${SOURCE_LABEL[entry?.source]}${entry?.downloads ? ` · ${entry.downloads} 次安装` : ''}`}</span>
+          <span className="sm-detail-name" title={name}>{name}</span>
+          {skill && <span className="sm-detail-sub">已安装 · {data?.tools?.find(t => t.id === skill.toolId)?.name}{skill.meta?.version && ' · v' + skill.meta.version}</span>}
         </div>
         <div className="sm-detail-tools">
           {canCompare && compact && <Segmented value={reading} onChange={setReading} ariaLabel="阅读内容"
             options={[{ value: 'original', label: '原文' }, { value: 'translated', label: '译文' }]} />}
-          {canCompare && !compact && <button type="button" className="sm-icon-btn" onClick={() => setSingle(s => !s)} aria-label={single ? '显示对照' : '只看原文'} title={single ? '显示对照' : '只看原文'} aria-pressed={single} data-on={single ? '' : undefined}>{icon(single ? 'columns' : 'eye')}</button>}
-          <button type="button" className="sm-icon-btn" onClick={onSettings} aria-label="技能设置" title="技能设置">{icon('settings')}</button>
-          <span className="sm-sep" />
-          {installed ? <span className="sm-tag sm-tag-ok">{icon('success')}已安装</span> : <button type="button" className="sm-btn sm-btn-primary" onClick={() => onInstall(entry)}>{icon('download')}安装</button>}
-          <span className="sm-sep" />
-          <button type="button" className={`sm-icon-btn${favs.has(name) ? ' sm-star-on' : ''}`} aria-label="收藏" aria-pressed={favs.has(name)} title="收藏" onClick={() => setFavs(prev => { const n = new Set(prev); n.has(name) ? n.delete(name) : n.add(name); return n })}>{icon('star')}</button>
+          {canCompare && !compact && <button type="button" className="sm-btn" onClick={() => setSingle(s => !s)}>{single ? '显示对照' : '只看原文'}</button>}
+          <button type="button" className="sm-btn" aria-pressed={favorite} onClick={toggleFav}>{favorite ? '取消收藏' : '收藏'}</button>
+          {installed && <button type="button" className="sm-btn" onClick={onSettings}>设置</button>}
+          {canUpdate && <button type="button" className="sm-btn" disabled={updating} onClick={update}>{updating ? '更新中' : '更新'}</button>}
+          {installed
+            ? <button type="button" className="sm-btn sm-btn-primary" disabled={updating} onClick={() => onEdit('SKILL.md')}>编辑</button>
+            : <button type="button" className="sm-btn sm-btn-primary" onClick={() => onInstall(entry)}>{running ? '本次安装' : '选择安装位置'}</button>}
         </div>
       </header>
 
       <div className={`sm-split${showOriginal && showTranslation ? '' : ' sm-split-single'}`}>
         {showOriginal && <section className="sm-col">
-          <div className="sm-pane-label">原文</div>
+          {installed && <div className="sm-pane-label">原文</div>}
           <div className="sm-pane" ref={leftRef} onScroll={() => sync(leftRef.current)}>
             {!installed ? (
-              <div className="sm-empty sm-empty-detail">
-                {icon('download')}
-                <div className="sm-empty-title">{name}</div>
-                <div className="sm-empty-desc">{desc}</div>
-                <div className="sm-empty-meta">{SOURCE_LABEL[entry?.source]}{entry?.downloads ? ` · ${entry.downloads} 次安装` : ''}{entry?.category ? ` · ${entry.category}` : ''}</div>
-                <button type="button" className="sm-btn sm-btn-primary" onClick={() => onInstall(entry)}>{icon('download')}安装后可阅读和对照</button>
-              </div>
-            ) : readFailed ? <div className="sm-loading" role="alert">无法读取技能文件，请检查目录权限后重新打开。</div>
-              : !doc ? <div className="sm-loading">正在读取…</div> : rendered}
+              <article className="sm-summary">
+                <h1>{name}</h1>
+                <p>{SOURCE_LABEL[entry?.source] ?? entry.source} · {author ? '作者 ' + author : '来源未提供作者'}{entry?.downloads ? ' · ' + entry.downloads + ' 次安装' : ''}{entry?.category && ' · ' + entry.category}</p>
+                <div>{desc}</div>
+                <p>安装后可阅读完整文件、编辑内容和对照译文。</p>
+              </article>
+            ) : readFailed ? <div className="pk-empty-state" role="alert"><span>无法读取技能文件，请检查目录权限后重新打开。</span></div>
+              : !doc ? <div className="pk-loading-state" role="status">正在读取…</div> : rendered}
           </div>
         </section>}
         {showTranslation && (
           <section className="sm-col sm-col-trans">
-            <div className="sm-pane-label">{translating ? '正在翻译…' : '译文'}</div>
+            <div className="sm-pane-label">{translating && renderedRight ? <span className="pk-loading-state is-compact" role="status">正在翻译…</span> : '译文'}</div>
             <div className="sm-pane" ref={rightRef} onScroll={() => sync(rightRef.current)}>
-              {renderedRight ?? <div className="sm-loading">正在翻译…</div>}
+              {renderedRight ?? <div className="pk-loading-state" role="status">正在翻译…</div>}
             </div>
           </section>
         )}
@@ -210,8 +224,8 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettin
           <button type="button" className="sm-files-toggle" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(o => !o)}>
             {icon('folderOpen')}<span>文件</span><span className="sm-n">{tree?.count ?? '…'} 个</span><span className={`sm-chev${drawerOpen ? ' sm-chev-open' : ''}`}>{icon('chevronUp')}</span>
           </button>
-          <button type="button" className="sm-chip sm-chip-primary" onClick={() => onEdit('SKILL.md')}>{icon('file')}SKILL.md{icon('edit')}</button>
-          {drawerOpen && (
+          <span className="sm-mono">SKILL.md</span>
+          {drawerOpen && !updating && (
             <div className="sm-files-tree">
               {tree?.tree?.map(n => <TreeNode key={n.path} node={n} depth={0} filesOpen={filesOpen} toggle={toggleDir} onPick={p => onEdit(p)} />)}
             </div>

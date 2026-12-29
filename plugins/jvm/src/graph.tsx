@@ -5,7 +5,7 @@ import { decimal, percent, stackName } from './format'
 export const Plot = lazy(() => import('./plots'))
 export const AreaMap = lazy(() => import('./plots').then((m) => ({ default: m.AreaMap })))
 export function GraphLoading() {
-  return <Empty>正在绘制…</Empty>
+  return <Empty busy>正在绘制…</Empty>
 }
 interface Branch {
   name: string

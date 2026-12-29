@@ -1,3 +1,5 @@
+import { readPickedFile } from '@enest/plugin-kit/file-inputs'
+
 const format = 'enest.redis-connection.v1'
 const allowed = new Set(['format', 'name', 'host', 'port', 'database', 'username', 'tls'])
 function address(value) {
@@ -42,7 +44,7 @@ export async function importLegacyRedisConnection() {
   const files = window.enest.localFiles
   const [selected] = await files.pick({ kind: 'file', access: 'read' })
   if (!selected) return null
-  const data = JSON.parse(await files.read({ handleId: selected.id, maxBytes: 8192, encoding: 'text' }))
+  const data = JSON.parse(await readPickedFile(files, selected, { maxBytes: 8192 }))
   if (data?.format !== format || Object.keys(data).some(key => !allowed.has(key)) || typeof data.tls !== 'boolean') throw new Error('请选择中间件导出的脱敏 Redis 连接文件。')
   return { name: cleanLabel(data.name, 'Redis'), driver: 'redis', host: address(data.host), port: integer(data.port, 1, 65535), database: String(integer(data.database, 0, 2147483647)), username: cleanLabel(data.username), readOnly: true, options: { ssl: data.tls } }
 }

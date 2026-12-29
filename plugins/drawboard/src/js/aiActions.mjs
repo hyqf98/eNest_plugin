@@ -75,7 +75,7 @@ export function createAiActions(deps) {
     objectsRef, draftsRef, activeIdRef, selectionRef, imagesRef, settingsRef, vpRef,
     undoRef, redoRef, kitRef, persistRef,
     setDrafts, setSelection, setActiveId, setVp, setImages, setUndoTick,
-    notifyObjects, persistNow,
+    notifyObjects, persistNow, draftWrite,
   } = deps
 
   const currentTheme = () => THEMES[settingsRef.current?.theme] || THEMES.paper
@@ -125,6 +125,7 @@ export function createAiActions(deps) {
 
   /** 对目标草稿应用对象数组变换（活动走 commitActive，其它就地同步改写其 objects 并落盘） */
   function applyToList(draftId, mutator, { snapshot: snap = true } = {}) {
+    if (draftWrite.current) fail('草稿正在删除，请稍后重试')
     const target = resolveTarget(draftId)
     if (target.active) {
       commitActive((objects) => mutator(objects), { snapshot: snap })
@@ -454,6 +455,7 @@ export function createAiActions(deps) {
   }
 
   function createDraft({ name, copyFrom, switchActive }) {
+    if (draftWrite.current) fail('草稿正在删除，请稍后重试')
     let source = null
     if (copyFrom !== undefined && copyFrom !== null) source = requireDraft(copyFrom)
     const draft = makeDraft(name ? String(name).slice(0, 60) : `草稿 ${draftsRef.current.length + 1}`)
@@ -468,6 +470,7 @@ export function createAiActions(deps) {
   }
 
   function renameDraft({ draftId, name }) {
+    if (draftWrite.current) fail('草稿正在删除，请稍后重试')
     const target = requireDraft(draftId ?? activeIdRef.current)
     const nextName = String(name || '').slice(0, 60)
     if (!nextName.trim()) fail('name 不能为空')
@@ -480,6 +483,7 @@ export function createAiActions(deps) {
 
   /** 切换活动草稿（与 App.switchDraft 同语义） */
   function activateDraft(id, knownDraft) {
+    if (draftWrite.current) fail('草稿正在删除，请稍后重试')
     const target = knownDraft || findDraft(id)
     if (!target) fail(`草稿不存在：${String(id)}`)
     if (id === activeIdRef.current) return { activeId: id, unchanged: true }
@@ -508,6 +512,7 @@ export function createAiActions(deps) {
   /* ---------- 撤销 / 重做（只作用于活动草稿） ---------- */
 
   function undo() {
+    if (draftWrite.current) fail('草稿正在删除，请稍后重试')
     const snap = undoRef.current.pop()
     if (!snap) return { undone: false, note: '无可撤销操作（仅活动草稿维护撤销栈）' }
     redoRef.current.push({ objects: JSON.parse(JSON.stringify(objectsRef.current)), selection: [...(selectionRef.current || [])] })
@@ -524,6 +529,7 @@ export function createAiActions(deps) {
   }
 
   function redo() {
+    if (draftWrite.current) fail('草稿正在删除，请稍后重试')
     const snap = redoRef.current.pop()
     if (!snap) return { redone: false, note: '无可重做操作' }
     undoRef.current.push({ objects: JSON.parse(JSON.stringify(objectsRef.current)), selection: [...(selectionRef.current || [])] })

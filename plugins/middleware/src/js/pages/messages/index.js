@@ -49,6 +49,8 @@ export default {
     }).catch(() => {})
     viewer.renderEmptyDetail()
 
+    // 失效会话的订阅不能跟随重连，用户已填好的查询条件留在原面板。
+    this.onDisconnect = () => { void tail.stopTail(false) }
     this.__stop = () => {
       s.destroyed = true
       s.queryGeneration++; s.partitionGeneration++

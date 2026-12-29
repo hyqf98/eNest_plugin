@@ -1,5 +1,5 @@
 /**
- * ChatView — 会话流视图：顶栏 + 消息列表 + Composer。
+ * ChatView — 会话流视图：消息列表 + Composer。
  * 用户消息靠右（复制/重新编辑）；AI 消息靠左（running 占位 / 图片网格 / 失败卡）。
  * 自动滚动：新内容贴底，上滚 >120px 暂停并显示「回到最新」。
  */
@@ -9,7 +9,7 @@ import { usageLabel } from '../js/params.mjs'
 import { assetPreviewUrl } from '../js/assets.mjs'
 import {
   AlertIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon,
-  PencilIcon, RotateIcon, SparklesIcon, SquareIcon, TrashIcon
+  PencilIcon, RotateIcon, SparklesIcon, TrashIcon
 } from '../ui/icons.jsx'
 
 import { STARTERS } from '../js/starters.mjs'
@@ -56,7 +56,7 @@ function AttThumb({ assetId }) {
   return url ? <img src={url} alt="附件" draggable={false} /> : null
 }
 
-function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry, onContinue, onDownloadAll, onStop, onCopyPrompt }) {
+function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry, onContinue, onDownloadAll, onCopyPrompt }) {
   const [revisedOpen, setRevisedOpen] = useState(false)
   const [errorOpen, setErrorOpen] = useState(false)
   /* 「复制提示词」复制实际发给模型的那条：模型改写过（revised）就是改写后的，否则是用户原话 */
@@ -67,14 +67,11 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
     return <div className="ig-msg ig-msg-assistant">
       <div className="ig-assistant-block">
         <div className="ig-running">
-          <span className="ig-shimmer" aria-hidden="true" />
-          <span className="ig-running-info">
+          <div className="ig-running-info" role="status">
             <span className="ig-running-title">{message.requestOptions?.outputFormat === 'gif' ? '正在生成 GIF 动图' : '正在生成'}</span>
             <span className="ig-running-sub" aria-live="polite">{kb > 0 ? `${kb} KB` : '等待响应'}</span>
-          </span>
-          <button type="button" className="ig-stop-btn ig-stop-btn--icon" onClick={onStop} title="停止生成" aria-label="停止">
-            <SquareIcon size={11} strokeWidth={2.4} />
-          </button>
+            <div className="enest-progress" role="progressbar" aria-label="生成进度" data-indeterminate="true" />
+          </div>
         </div>
       </div>
     </div>
@@ -84,7 +81,7 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
     return <div className="ig-msg ig-msg-assistant">
       <div className="ig-assistant-block">
         <div className="ig-cancelled">
-          <span>已取消</span>
+          <span>已停止等待</span>
           <button type="button" className="ig-act-btn" onClick={onRetry}>
             <RotateIcon size={12} />重试
           </button>
@@ -200,7 +197,7 @@ function ImageCellWrap({ assetId, mime, count, onOpen, onImageAction }) {
   const isGif = mime === 'image/gif'
   useEffect(() => {
     let alive = true
-    assetPreviewUrl(assetId).then(u => { if (alive) setUrl(u) }).catch(() => { if (alive) setFailed(true) })
+    assetPreviewUrl(assetId).then(u => { if (alive) { if (u) setUrl(u); else setFailed(true) } }).catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
   }, [assetId])
 
@@ -209,7 +206,7 @@ function ImageCellWrap({ assetId, mime, count, onOpen, onImageAction }) {
       ? <img src={url} alt={isGif ? '生成的 GIF 动图' : '生成图'} draggable={false} onError={() => setFailed(true)} />
       : failed
         ? <span className="ig-cell-failed">图片无法读取</span>
-        : <span className="ig-lib-skel" aria-hidden="true" />}
+        : null}
     {url && isGif && <span className="ig-gif-badge" aria-hidden="true">GIF</span>}
     {url && (
       <span className="ig-cell-bar" onClick={e => e.stopPropagation()}>
@@ -232,7 +229,7 @@ function ImageCellWrap({ assetId, mime, count, onOpen, onImageAction }) {
 function Welcome({ onUsePrompt, onOpenSettings, hasProvider, hasContextTools }) {
   return (
     <div className="ig-welcome">
-      <span className="ig-welcome-mark" aria-hidden="true"><SparklesIcon size={22} /></span>
+      <span className="ig-welcome-mark" aria-hidden="true"><SparklesIcon size={32} /></span>
       <h1 className="ig-welcome-title">描述画面，生成图片</h1>
       <p className="ig-welcome-desc">
         写清构图、光线和质感效果最好。
@@ -248,7 +245,7 @@ function Welcome({ onUsePrompt, onOpenSettings, hasProvider, hasContextTools }) 
         <div className="ig-welcome-list">
           {STARTERS.map(item => (
             <button key={item.key} type="button" className="ig-welcome-item" title={item.text} onClick={() => onUsePrompt(item.text)}>
-              <img className="ig-welcome-cover" src={'./assets/vendor/dsh-images-recipes/covers/' + item.cover + '.webp'} alt="" />
+              <img className="ig-welcome-cover" data-starter={item.key} src={'./assets/vendor/dsh-images-recipes/covers/' + item.cover + '.webp'} alt="" />
               <span className="ig-welcome-item-label">{item.label}</span>
               <span className="ig-welcome-item-text">{item.text}</span>
               <ChevronRightIcon size={14} className="ig-welcome-item-arrow" />
@@ -262,7 +259,7 @@ function Welcome({ onUsePrompt, onOpenSettings, hasProvider, hasContextTools }) 
 
 export function ChatView({
   messages, onOpenImage, onImageAction, onRetry, onContinue, onDownloadAll, onCopyPrompt,
-  composerProps, topbar, running
+  composerProps, running
 }) {
   const streamRef = useRef(null)
   const [showJump, setShowJump] = useState(false)
@@ -351,9 +348,8 @@ export function ChatView({
 
   return (
     <div className="ig-stage">
-      {topbar}
       <div className="ig-stream-wrap" data-empty={empty ? '' : undefined}>
-        {empty ? (
+        {empty && !composerProps.value && !composerProps.attachments.length ? (
           <Welcome onUsePrompt={composerProps.onUsePrompt} onOpenSettings={composerProps.onOpenSettings}
             hasProvider={composerProps.hasProvider} hasContextTools={Boolean(composerProps.contextTools)} />
         ) : (
@@ -367,7 +363,6 @@ export function ChatView({
                   onRetry={() => onRetry(i)}
                   onContinue={onContinue}
                   onDownloadAll={() => onDownloadAll(m)}
-                  onStop={() => composerProps.onStop?.()}
                   onCopyPrompt={onCopyPrompt} />)}
             </div>
           </div>

@@ -76,7 +76,7 @@ export function VarDialog({ dialog, isMac, isLinux, targetPath, existing, onClos
         </div>
         <div className="dialog-actions">
           <Button disabled={saving} onClick={onClose}>取消</Button>
-          <Button variant="primary" disabled={saving} onClick={() => void submit()}>{saving ? '保存中…' : '保存'}</Button>
+          <Button variant="primary" disabled={saving} onClick={() => void submit()}>{saving ? <><span className="enest-runner" aria-hidden="true" />保存中…</> : '保存'}</Button>
         </div>
       </DialogContent>
     </Dialog>

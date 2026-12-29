@@ -57,8 +57,11 @@
   window.FreeDesktopSurface = (root, send, native) => {
     root.className = `desk${native ? ' native' : ''}`
     const area = element('main', 'area'), tools = element('div','studio-tools'), dock = element('nav','dock'), empty = element('div','empty'), picker = element('div','picker'), toast = element('div','notice')
+    empty.classList.add('pk-empty-state')
     area.setAttribute('aria-label','桌面收纳区域'); dock.setAttribute('aria-label','程序栏'); toast.setAttribute('role','status')
-    picker.hidden = toast.hidden = true; root.append(area, empty, tools, dock, picker, toast)
+    // 首份布局返回后再决定是否展示空态和程序栏。
+    empty.hidden = dock.hidden = picker.hidden = toast.hidden = true
+    root.append(area, empty, tools, dock, picker, toast)
     const preferences = element('dialog', 'desk-preferences'), prefsHead = element('header'), prefsTitle = element('h2', '', '自由桌面设置'), prefsBody = element('div', 'desk-preferences-body'), prefsStatus = element('p', 'desk-preferences-status')
     prefsTitle.id = 'desktop-preferences-title'; preferences.setAttribute('aria-labelledby', prefsTitle.id)
     prefsHead.append(prefsTitle, button('完成', '关闭桌面设置', () => preferences.close()))
@@ -123,10 +126,9 @@
     function inStudio(action,fields={}) { if(native) dispatch('workspace',{hint:action,...fields}); else dispatch(action,fields) }
     function menu(node, options) { const bounds = node.getBoundingClientRect(); choose(bounds.left,bounds.bottom+3,options,node) }
     const heading = element('strong')
-    const add = button('＋ 区域','选一种区域（也可在空白处拖动）',()=>menu(add,Object.entries(labels).map(([kind,label])=>[label,()=>dispatch('create',{kind,rect:defaultRegionRect(area,blocks,[tools,dock])})])))
-    add.className = 'add-region'
-    const take = button('', '', () => dispatch(state.running ? 'stop' : 'start'))
-    take.className = 'primary'
+    const add = button('添加区域','添加区域（也可在空白处拖动）',()=>menu(add,Object.entries(labels).map(([kind,label])=>[label,()=>dispatch('create',{kind,rect:defaultRegionRect(area,blocks,[tools,dock])})])))
+    add.className = 'add-region primary'
+    const stop = button('退出接管', '退出接管并恢复系统桌面', () => dispatch('stop'))
     const options = button('桌面设置','桌面设置',()=>preferences.showModal())
     options.className = 'settings-toggle'
     function geometryControl(mode, block, title) {
@@ -162,7 +164,13 @@
       }
       else {
         const listing=state.listings?.[block.id], entries=block.kind==='collection' ? block.refs : (listing?.entries || [])
-        if(!entries.length) body.append(element('small','',block.kind==='collection' ? '拖入或添加文件，仅保存引用' : (!block.binding?'尚未绑定目录':listing?.error || (listing?'此文件夹为空':'点击刷新载入文件夹'))))
+        if (!entries.length) {
+          const hint = block.kind === 'collection' ? '拖入或添加文件，仅保存引用'
+            : !block.binding ? '尚未绑定目录' : listing?.error || (listing ? '此文件夹为空' : '点击刷新载入文件夹')
+          const message = element('small', 'card-empty pk-empty-state is-compact')
+          message.append(element('span', '', hint))
+          body.append(message)
+        }
         for(const entry of entries){ const row=element('div','file-row');row.append(button(`${entry.kind==='directory'?'▸':'·'} ${entry.name}`,`在系统中打开或显示 ${entry.name}`,()=>dispatch('open',{id:block.id,ref:entry.id}))); if(block.kind==='collection') row.append(button('×','移除引用',()=>dispatch('unref',{id:block.id,ref:entry.id})));body.append(row) }
         if(state.compact) body.append(element('small','','大型布局采用精简显示；打开工作区可查看全部。'))
         else if(listing?.truncated) body.append(element('small','','仅显示前 150 项'))
@@ -205,14 +213,9 @@
       if (pickerControl) pickerReturn = cardControl(pickerControl)
       empty.hidden=!!blocks.length;empty.replaceChildren(element('strong','','在空白处拖出一个区域'),element('small','','放置文件、文件夹、时钟或便签'))
       const focusedSetting = prefsBody.contains(active) ? active.getAttribute('aria-label') : null
-      if (!tools.hasChildNodes()) tools.append(heading, add, native ? button('打开工作区','在 eNest 中打开本插件工作区',()=>inStudio('workspace')) : take, options)
+      if (!tools.hasChildNodes()) tools.append(heading, add, native ? button('打开工作区','在 eNest 中打开本插件工作区',()=>inStudio('workspace')) : stop, options)
       heading.textContent = native ? '自由桌面' : running ? '自由桌面 · 接管中' : '普通工作区'
-      if (!native) {
-        take.hidden = !running && !state.canTakeDesktop
-        take.textContent = running ? '退出接管' : '接管系统桌面'
-        take.title = running ? '恢复系统桌面' : '选择并确认桌面托管'
-        take.setAttribute('aria-label', take.title)
-      }
+      stop.hidden = !running
       const dockSettings=element('section'), deskSettings=element('section')
       dockSettings.append(element('h3','','程序栏'),
         setting('停靠位置','程序栏在屏幕上的停靠边缘。',select([['bottom','底部'],['top','顶部'],['left','左侧'],['right','右侧']],layout.dock.side,side=>dispatch('dockSide',{side}),'程序栏边缘')),
@@ -223,14 +226,28 @@
       if(!native)wallActions.append(button('恢复默认','恢复默认壁纸',()=>dispatch('clearWallpaper')))
       deskSettings.append(element('h3','','工作区'),setting('壁纸','设置此桌面工作区的背景。',wallActions))
       if(!native){
+        if (!running && state.canTakeDesktop) {
+          const start = button('接管系统桌面', '接管系统桌面', () => {
+            preferences.close()
+            dispatch('start')
+          })
+          deskSettings.append(setting('系统桌面', '确认后在系统桌面显示当前布局。', start))
+        }
         deskSettings.append(setting('原桌面文件区','按需绑定目录，不移动原文件。',button('选择目录…','绑定原桌面目录',()=>dispatch('desktopFolder'))))
         if(screens.length>1)deskSettings.append(setting('编辑显示器','选择管理页正在编辑的屏幕。',select(screens.map(item=>[item.id,item.label]),screen,value=>dispatch('editScreen',{value}),'工作区预览屏幕')))
       }else deskSettings.append(setting('系统桌面','结束接管并恢复系统桌面。',button('退出接管','恢复系统桌面',()=>dispatch('stop'))))
       prefsBody.replaceChildren(dockSettings,deskSettings)
       if(focusedSetting)Array.from(prefsBody.querySelectorAll('[aria-label]')).find(control=>control.getAttribute('aria-label')===focusedSetting)?.focus({preventScroll:true})
-      dock.hidden=effective(layout.dock.screen)!==screen;dock.dataset.side=layout.dock.side;dock.replaceChildren(button('⌕','打开 eNest 搜索',()=>dispatch('quick')),element('div','divider'))
+      dock.hidden=effective(layout.dock.screen)!==screen;dock.dataset.side=layout.dock.side
+      const search = button('搜索', '打开 eNest 搜索', () => dispatch('quick'))
+      search.className = 'dock-action'
+      dock.replaceChildren(search, element('div', 'divider'))
       for(const entry of layout.dock.targets){const app=button('',entry.title,()=>dispatch('launch',{id:entry.id}));if(/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(entry.icon||'')){const image=element('img');image.src=entry.icon;image.alt='';app.append(image)}else app.append(element('span','letter',Array.from(entry.title)[0]||'·'));app.draggable=true;app.ondragstart=event=>{draggedApp=entry.id;event.dataTransfer.setData('text/plain','dock-item')};app.ondragover=event=>{if(draggedApp)event.preventDefault()};app.ondrop=event=>{event.preventDefault();if(draggedApp)dispatch('reorder',{id:draggedApp,before:entry.id});draggedApp=null};app.ondragend=()=>{draggedApp=null};app.oncontextmenu=event=>{event.preventDefault();choose(event.clientX,event.clientY,[['移至首位',()=>dispatch('reorder',{id:entry.id,before:layout.dock.targets[0].id})],['从程序栏移除',()=>dispatch('unpin',{id:entry.id})]])};dock.append(app)}
-      if(!layout.dock.targets.length) dock.append(button('＋','添加系统应用或 eNest 插件',()=>inStudio('pickTarget')))
+      if (!layout.dock.targets.length) {
+        const pin = button('添加启动项', '添加启动项（系统应用或 eNest 插件）', () => inStudio('pickTarget'))
+        pin.className = 'dock-action'
+        dock.append(pin)
+      }
     }
     return {render,notice,focusRegion(id){const item=Array.from(area.querySelectorAll('.card')).find(node=>node.dataset.id===id);item?.querySelector('footer button,textarea,[data-control="move"]')?.focus({preventScroll:true})},wallpaper(data){if(typeof data==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(data))root.style.setProperty('--wallpaper',`url("${data}")`);else root.style.removeProperty('--wallpaper')}}
   }

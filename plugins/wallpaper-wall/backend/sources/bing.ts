@@ -1,5 +1,6 @@
 import type { SourcePage, WallpaperItem, SourceQuery } from '@backend/contracts'
-import { fetchJson, RateLimiter } from '@backend/net'
+import { wallpaperCredit } from '@backend/contracts'
+import { fetchCatalogJson, RateLimiter } from '@backend/net'
 import type { SourceAdapter, SourceContext } from './types'
 import { filterString, stripHtml } from './types'
 
@@ -56,9 +57,9 @@ export const bingSource: SourceAdapter = {
   async search(query: SourceQuery, context: SourceContext): Promise<SourcePage> {
     await limiter.wait(context.signal)
     const mkt = filterString(query.filters ?? {}, 'mkt', 'zh-CN')
-    const payload = await fetchJson<BingResponse>(
+    const payload = await fetchCatalogJson<BingResponse>(
       `https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=${encodeURIComponent(mkt)}`,
-      { signal: context.signal, maxBytes: 2 * 1024 * 1024 },
+      context.signal, 2 * 1024 * 1024,
     )
     const items = (payload.images ?? []).map((image, index) => toItem(image, index, mkt)).filter((item): item is WallpaperItem => Boolean(item))
     return { items, page: 1, hasMore: false, total: items.length }
@@ -73,8 +74,9 @@ function toItem(raw: BingImage, index: number, mkt: string): WallpaperItem | nul
   const previewUrl = `https://www.bing.com${base}_1920x1080.jpg`
   const fullUrl = `https://www.bing.com${base}_UHD.jpg`
   const copyright = stripHtml(raw.copyright || '')
-  const title = copyright.split('©')[0]?.trim() || raw.title || `Bing 每日一图 ${raw.startdate ?? ''}`
-  const author = copyright.includes('©') ? copyright.split('©').slice(1).join('©').trim() : copyright || undefined
+  const credit = wallpaperCredit(copyright)
+  const title = credit.title || raw.title || `Bing 每日一图 ${raw.startdate ?? ''}`
+  const author = credit.author
   return {
     sourceId: 'bing-daily',
     remoteId: `${raw.startdate ?? 'today'}-${index}-${mkt}`,

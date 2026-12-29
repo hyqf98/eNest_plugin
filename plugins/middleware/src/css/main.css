@@ -20,6 +20,8 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { block-size: 100%; }
+/* 恢复连接和任务时保留真实尺寸，供导航和标签栏测量。 */
+#workbench-loading + #root[inert] { opacity: 0; }
 body { font: var(--font-size-base, 13px)/1.5 var(--font); color: var(--text); overflow: hidden; user-select: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 input, select, textarea { font: inherit; color: var(--text); }
@@ -78,10 +80,7 @@ input, textarea { user-select: text; }
 .page-host { position: relative; container: mw-workspace / inline-size; }
 .page { overflow: auto; }
 
-#workspace-empty, .page > .pk-empty-state:only-child { min-block-size: 0; overflow: auto; }
-#workspace-empty { gap: 7px; }
-#workspace-empty .pk-empty-title { font-size: 1.23em; font-weight: 650; }
-#workspace-empty .pk-empty-hint { text-wrap: pretty; }
+.page > .pk-empty-state:only-child { min-block-size: 0; overflow: auto; }
 #nav-scrim { position: absolute; inset: 0; z-index: 80; background: rgb(10 18 20 / 24%); }
 /* 仅在抽屉打开时把工具栏抬到遮罩上方，首页要让出右上角的「在桌面打开」。 */
 .navigation-open #mw-nav-rail { position: relative; z-index: 91; }

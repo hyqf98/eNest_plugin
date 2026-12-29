@@ -8,18 +8,27 @@
 .code-block, .code-render { background: transparent; border: 0; box-shadow: none; }
 .diff-row { min-height: var(--glass-row-h); }
 
-/* 窄窗口优先给代码留高度，视图切换独立横向滚动。 */
-.json-workspace .source-pane { background: var(--glass-surface-1); border-radius: var(--glass-radius-sm); overflow: hidden; }
+/* 原文操作在工作区上方，结果视图选择器嵌入对应编辑器。 */
+.json-workspace .editors { background: var(--glass-surface-1); border-radius: var(--glass-radius-sm); overflow: hidden; }
+.json-workspace .source-pane, .json-workspace .result-pane { background: transparent; overflow: hidden; }
 .json-workspace .toolbar { background: transparent; border: 0; box-shadow: none; }
 .json-workspace .pane-head { align-items: center; min-height: 38px; gap: 4px; }
-.json-workspace #view-switch { min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
-.json-workspace #view-switch button { flex: none; }
+.json-workspace .pane-head .result-view {
+  min-width: 0;
+  border-color: transparent;
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  font-weight: 600;
+}
 .json-workspace .pane-actions { flex-shrink: 0; }
-.json-workspace .code-tools .pk-btn { min-height: 26px; padding: 2px 8px; }
+.json-workspace .pane-head .pk-btn { min-height: 26px; padding: 2px 8px; }
+.json-workspace .pane-head .pk-select-trigger { min-height: 26px; height: 26px; }
+@container json-pane (max-width: 395px) {
+  .json-workspace .pane-head .pk-btn { padding-inline: 4px; }
+  .json-workspace .pane-actions { gap: 2px; }
+}
 @media (max-width: 740px), (max-height: 480px) {
   .json-workspace .app-head { padding-bottom: var(--glass-space-1); }
   .json-workspace .pane-head { padding: 2px 6px; }
-  .json-workspace .code-tools { padding: 3px 6px; column-gap: 3px; }
-  .json-workspace .code-tools .pk-btn { padding-inline: 6px; }
   .json-workspace .toolbar { gap: 2px; }
 }

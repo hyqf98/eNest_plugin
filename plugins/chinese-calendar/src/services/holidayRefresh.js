@@ -90,13 +90,14 @@ export function mergeIntoCache(cache, result) {
   return next
 }
 
-/** 取宿主存储桥（插件私有 KV）；没有桥时退回 localStorage，浏览器预览也能用。 */
+/** 只有宿主保存节假日缓存。浏览器预览沿用本次页面刷新得到的内存数据。 */
 function storageBridge() {
   const host = globalThis.enest?.storage || globalThis.zapi?.storage
-  if (host?.get && host?.set) return { get: key => host.get(key), set: (key, value) => host.set(key, value) }
   return {
-    get: async key => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null } catch { return null } },
-    set: async (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* 配额满或隐私模式 */ } }
+    get: key => host?.get?.(key),
+    set: (key, value) => host?.commit
+      ? host.commit([{ op: 'set', key, value }])
+      : host?.set?.(key, value)
   }
 }
 

@@ -16,12 +16,14 @@ import type {
   RotationState,
   SourceListEntry,
   SourcePage,
+  SourceQuery,
   SourceScriptInfo,
   ThumbResult,
   WallpaperCapabilities,
   WallpaperFit,
   WallpaperItem,
 } from '../shared/contracts'
+import { ThumbnailCache } from '../shared/thumbnailCache'
 
 type BackendEvent = { event: string; data: unknown }
 type Listener = (payload: BackendEvent) => void
@@ -33,7 +35,13 @@ export function getApi() {
 }
 
 export async function flushStorage(): Promise<void> {
-  try { await getApi().storage.flush() } catch { /* 宿主不支持显式提交时不影响业务 */ }
+  await getApi().storage.flush?.()
+}
+
+/** 导入完成后，后端已保存副本或目录记录，释放本次选择用的短期句柄。 */
+async function withPickedHandle<T>(handleId: string, action: Promise<T>): Promise<T> {
+  try { return await action }
+  finally { await getApi().localFiles.release?.([handleId]).catch(() => {}) }
 }
 
 export async function call<T>(method: string, args: unknown[] = [], timeoutMs = 60_000): Promise<T> {
@@ -55,7 +63,7 @@ export const settings = {
 
 export const sources = {
   list: () => call<SourceListEntry[]>('sources.list'),
-  search: (request: { sourceId: string; query?: string; page?: number; perPage?: number; filters?: Record<string, unknown>; requestId: string }) =>
+  search: (request: SourceQuery) =>
     call<SourcePage>('sources.search', [request], 45_000),
   cancel: (sourceId: string) => call<{ ok: boolean }>('sources.cancel', [{ sourceId }], 5_000),
   setEnabled: (sourceId: string, enabled: boolean) => call<SourceListEntry[]>('sources.setEnabled', [{ sourceId, enabled }]),
@@ -66,9 +74,44 @@ export const thumbs = {
     call<ThumbResult>('thumbs.get', [{ url, headers }], 30_000),
 }
 
+// 首页与详情共用预览。只在当前实例内保留最近使用的 6 张，且限制编码后的总大小。
+const previews = new ThumbnailCache<MediaPreviewResult>(6, 24 * 1024 * 1024)
+const pendingPreviews = new Map<string, Promise<MediaPreviewResult>>()
+
+function previewKey(target: WallpaperItem | string): string {
+  if (typeof target === 'string') return 'library:' + target
+  return JSON.stringify([target.sourceId, target.remoteId, target.previewUrl || target.thumbUrl, target.thumbHeaders])
+}
+
+async function readPreview(target: WallpaperItem | string): Promise<MediaPreviewResult> {
+  const key = previewKey(target)
+  const cached = previews.get(key) ?? pendingPreviews.get(key)
+  if (cached) return cached
+  const params = typeof target === 'string' ? { libraryId: target } : { item: target }
+  const request = call<MediaPreviewResult>('media.preview', [params], 45_000)
+  pendingPreviews.set(key, request)
+  try {
+    const result = await request
+    // 删除后重建的库项目即使同名，也不能接收上一次读取的结果。
+    if (result.dataUrl && pendingPreviews.get(key) === request) previews.set(key, result)
+    return result
+  } finally {
+    if (pendingPreviews.get(key) === request) pendingPreviews.delete(key)
+  }
+}
+
 export const media = {
-  preview: (item: WallpaperItem) => call<MediaPreviewResult>('media.preview', [{ item }], 45_000),
-  libraryPreview: (libraryId: string) => call<MediaPreviewResult>('media.preview', [{ libraryId }], 45_000),
+  cachedPreview: (target: WallpaperItem | string) => previews.get(previewKey(target))?.dataUrl,
+  preview: readPreview,
+  async preload(target: WallpaperItem | string) {
+    // 后台最多预取一张，不给快速翻页积压等待队列。
+    if (!pendingPreviews.size) await readPreview(target)
+  },
+  invalidateLibraryPreview(id: string) {
+    const key = previewKey(id)
+    pendingPreviews.delete(key)
+    previews.delete(key)
+  },
   video: (input: { item?: WallpaperItem; libraryId?: string }) => call<VideoPreviewResult>('media.video', [input], 60_000),
   releaseVideo: (token: string) => call<{ ok: boolean }>('media.releaseVideo', [{ token }], 5_000),
 }
@@ -81,16 +124,16 @@ export const library = {
   favorite: (id: string, favorite: boolean) => call<LibraryItem | null>('library.favorite', [{ id, favorite }]),
   thumbnail: (id: string) => call<ThumbResult>('library.thumb', [{ id }], 30_000),
   preview: (id: string) => call<MediaPreviewResult>('library.preview', [{ id }], 45_000),
-  importLocal: (handleId: string, title?: string) => call<LibraryItem>('library.importLocal', [{ handleId, title }], 120_000),
+  importLocal: (handleId: string, title?: string) => withPickedHandle(handleId, call<LibraryItem>('library.importLocal', [{ handleId, title }], 120_000)),
   importUrl: (url: string, title?: string) => call<LibraryItem>('library.importUrl', [{ url, title }], 120_000),
-  setFolder: (handleId: string) => call<LibraryFolderResult>('library.folder.set', [{ handleId }], 30_000),
+  setFolder: (handleId: string) => withPickedHandle(handleId, call<LibraryFolderResult>('library.folder.set', [{ handleId }], 30_000)),
   useDefaultFolder: () => call<LibraryFolderResult>('library.folder.useDefault', [], 30_000),
 }
 
 export const wallpaper = {
   capabilities: () => call<WallpaperCapabilities>('wallpaper.capabilities', [], 60_000),
-  setStatic: (libraryId: string, fit: WallpaperFit, displayIds?: string[]) =>
-    call<{ ok: boolean; applied: Array<{ displayId: string; path: string }>; message?: string }>('wallpaper.setStatic', [{ libraryId, fit, displayIds }], 60_000),
+  setStatic: (libraryId: string, fit: WallpaperFit, displayIds: string[], confirmedDisplayIds?: string[]) =>
+    call<{ ok: boolean; applied: Array<{ displayId: string; path: string }>; message?: string }>('wallpaper.setStatic', [{ libraryId, fit, displayIds, confirmedDisplayIds }], 60_000),
   current: () => call<Array<{ displayId: string; path: string }>>('wallpaper.current', [], 30_000),
 }
 
@@ -121,10 +164,10 @@ export const background = {
 
 export const scripts = {
   list: () => call<SourceScriptInfo[]>('scripts.list'),
-  installFromFile: (handleId: string) => call<SourceScriptInfo>('scripts.install', [{ source: 'file', handleId }], 60_000),
+  installFromFile: (handleId: string) => withPickedHandle(handleId, call<SourceScriptInfo>('scripts.install', [{ source: 'file', handleId }], 60_000)),
   installFromUrl: (url: string) => call<SourceScriptInfo>('scripts.install', [{ source: 'url', url }], 60_000),
-  uninstall: (id: string) => call<{ ok: boolean }>('scripts.uninstall', [{ id }]),
-  setEnabled: (id: string, enabled: boolean) => call<{ ok: boolean }>('scripts.setEnabled', [{ id, enabled }]),
+  uninstall: (id: string) => call<{ ok: boolean; unusedKey?: string }>('scripts.uninstall', [{ id }]),
+  setEnabled: (id: string, enabled: boolean) => call<{ ok: boolean }>('scripts.setEnabled', [{ id, enabled }], 110_000),
 }
 
 export const host = {
@@ -138,7 +181,10 @@ export const host = {
     if (!handle) return null
     if (extensions.length) {
       const lower = handle.name.toLowerCase()
-      if (!extensions.some(extension => lower.endsWith(extension))) throw new Error(`请选择 ${extensions.join(' / ')} 文件`)
+      if (!extensions.some(extension => lower.endsWith(extension))) {
+        await getApi().localFiles.release?.([handle.id]).catch(() => {})
+        throw new Error(`请选择 ${extensions.join(' / ')} 文件`)
+      }
     }
     return { handleId: handle.id, name: handle.name }
   },

@@ -23,12 +23,13 @@ export function CleanPanel({ selected, say, runTask }) {
   }, [family, selected.id, selected.kind, say])
 
   const openPreview = useCallback(async (action) => {
-    setPreview({ action, lines: null })
+    const request = { action, lines: null }
+    setPreview(request)
     try {
       const result = await backend.cleanDryRun(family, selected.id, action.id)
-      setPreview({ action, lines: result.lines ?? [] })
+      setPreview(current => current === request ? { action, lines: result.lines ?? [] } : current)
     } catch (error) {
-      setPreview({ action, lines: ['（该项不支持预览）', String(error.message)] })
+      setPreview(current => current === request ? { action, lines: ['预览失败', String(error.message)] } : current)
     }
   }, [family, selected.id])
 
@@ -36,17 +37,17 @@ export function CleanPanel({ selected, say, runTask }) {
     setConfirmAction(null)
     say(`正在执行：${action.label}…`, 'busy')
     try {
-      // 长任务走 task 通道（流式输出 + 可取消）；同步 fallback 在 task 不可用时直接执行
+      // 启动回执失败时无法确认清理是否已开始，避免再次执行。
       const spec = { kind: 'clean.run', family, id: selected.id, actionId: action.id, __label: action.label }
-      const result = await runTask(spec).catch(async () => backend.cleanRun(family, selected.id, action.id))
+      const result = await runTask(spec)
       if (result?.taskId) return // 进度走任务条与 task.end 事件
       if (result && result.ok !== false) say([result.note, result.freedBytes ? `释放 ${formatBytes(result.freedBytes)}` : null].filter(Boolean).join(' · '))
       else say(result?.note ?? '清理失败', 'error')
     } catch (error) { say(error.message, 'error') }
   }, [family, runTask, say, selected.id])
 
-  if (actions === null) return <div className="empty">正在加载清理项…</div>
-  if (actions.length === 0) return <div className="empty">该环境没有可清理项</div>
+  if (actions === null) return <div className="pk-loading-state" role="status">正在加载清理项…</div>
+  if (actions.length === 0) return <div className="pk-empty-state is-compact"><span>该环境没有可清理项</span></div>
 
   return (
     <div className="clean-list">
@@ -68,10 +69,12 @@ export function CleanPanel({ selected, say, runTask }) {
         <DialogContent className="dev-dialog wide">
           <DialogTitle>预览 · {preview?.action?.label}</DialogTitle>
           <DialogDescription>以下是将要执行/删除的内容（未真正执行）：</DialogDescription>
-          <pre className="preview-pre">{preview?.lines === null ? '正在生成预览…' : (preview?.lines ?? []).join('\n')}</pre>
+          {preview?.lines === null
+            ? <div className="pk-loading-state" role="status">正在生成预览…</div>
+            : <pre className="preview-pre">{(preview?.lines ?? []).join('\n')}</pre>}
           <div className="dialog-actions">
             <Button onClick={() => setPreview(null)}>关闭</Button>
-            {preview?.action && <Button variant="primary" onClick={() => { const action = preview.action; setPreview(null); setConfirmAction(action) }}>去执行</Button>}
+            {preview?.action && <Button variant="primary" onClick={() => { const action = preview.action; setPreview(null); setConfirmAction(action) }}>核对并执行</Button>}
           </div>
         </DialogContent>
       </Dialog>

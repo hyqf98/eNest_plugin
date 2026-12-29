@@ -87,7 +87,7 @@ export function createWorkbenchCommands(ctx) {
       const snippets = kind === 'history' ? [] : store.state.snippets.filter(s => `${s.title} ${s.command}`.toLowerCase().includes(q)).map(s => ({ label: s.title || s.command, detail: s.command, run: () => ctx.fillCommand(s.command) }))
       const history = store.state.history.filter(h => (!profileId || h.profileId === profileId) && h.command.toLowerCase().includes(q)).slice(0, 60).map(h => ({ label: h.command, detail: new Date(h.ts).toLocaleString(), run: () => ctx.fillCommand(h.command) }))
       items = [...commands, ...snippets, ...history]; current = Math.min(current, Math.max(0, items.length - 1))
-      list.innerHTML = items.length ? items.map((x, i) => `<button role="option" aria-selected="${i === current}" data-index="${i}" class="${i === current ? 'selected' : ''}"><span>${esc(x.label)}</span><small>${esc(x.detail)}</small></button>`).join('') : '<div class="wb-empty">没有匹配的命令</div>'
+      list.innerHTML = items.length ? items.map((x, i) => `<button role="option" aria-selected="${i === current}" data-index="${i}" class="${i === current ? 'selected' : ''}"><span>${esc(x.label)}</span><small>${esc(x.detail)}</small></button>`).join('') : '<div class="pk-empty-state is-compact" role="status"><span>没有匹配的命令</span></div>'
       list.querySelectorAll('button').forEach(button => button.onclick = () => choose(Number(button.dataset.index)))
       list.querySelector('.selected')?.scrollIntoView({ block: 'nearest' })
     }

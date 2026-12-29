@@ -1,7 +1,7 @@
 /*
  * 图床管理布局样式。约定：
  * - 颜色、圆角、间距、字体、阴影全部读宿主主题变量，只有与宿主默认主题一致的兜底值；
- * - 顶栏放导航与服务状态，主区承载当前视图；
+ * - 侧栏放导航与服务状态，主区承载当前视图；
  * - 视觉主体由 src/css/glass/ 下的玻璃层提供，这里只留结构骨架与兜底值；
  * - 控件视觉由 src/ui/pk-ui.css 提供，这里只写布局与少量组件外观。
  */
@@ -98,82 +98,9 @@ html, body, #root {
   min-height: 0;
 }
 
-/* 服务状态指示点：运行中才点亮 */
-.pb-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-3, #82888b);
-  opacity: .5;
-}
-
-.pb-dot.is-on {
-  background: var(--ok, #318469);
-  opacity: 1;
-  box-shadow: 0 0 0 2px var(--surface, #fff);
-}
-
-/* ---------------- 通用：加载与空态 ---------------- */
-
-.pb-spinner {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text-2, #666c70);
-  font-size: var(--fs-secondary);
-}
-
-.pb-spinner-ring {
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--border-strong, rgba(41, 44, 46, .16));
-  border-top-color: var(--accent, #bd542b);
-  border-radius: 50%;
-  animation: pb-spin .8s linear infinite;
-}
-
-@keyframes pb-spin { to { transform: rotate(360deg); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .pb-spinner-ring { animation-duration: 1.6s; }
-}
-
 /* 空白视图或相册占据实际可用空间，内容过长时可以滚动。 */
 .pb-empty {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: safe center;
   min-height: 0;
   max-height: 100%;
   overflow: auto;
-  overflow-wrap: anywhere;
-  padding: var(--pb-pad);
-  text-align: center;
-  color: var(--text-2, #666c70);
 }
-
-.pb-empty-icon {
-  display: grid;
-  place-items: center;
-  margin-bottom: 10px;
-  color: var(--accent, #bd542b);
-}
-
-.pb-empty-title {
-  margin: 0 0 6px;
-  color: var(--text, #292c2e);
-  font-size: var(--fs-card-title);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -.02em;
-}
-
-.pb-empty-body {
-  margin: 0;
-  max-width: 420px;
-  font-size: var(--fs-secondary);
-  line-height: 1.6;
-}
-
-.pb-empty-action { margin-top: 16px; }

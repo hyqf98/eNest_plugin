@@ -8,7 +8,7 @@ import { SettingsProfileEditor } from './SettingsProfileEditor.jsx'
 const TEMPLATES = ['web', 'headless', 'sdk', 'sdk-minimal', 'acp'].map((value) => ({ value, label: value }))
 
 export function SettingsProfiles({ state, controller, editorDirty, setEditorDirty }) {
-  const { resources, pending, run, ask, call, requireLoad } = controller
+  const { resources, pending, run, ask, apply, requireLoad } = controller
   const profiles = listData(resources.profiles.data)
   const settings = resources.settings.data
   const [selected, setSelected] = useState('')
@@ -23,8 +23,8 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
   const onDirtyChange = useCallback((dirty) => setEditorDirty(dirty), [setEditorDirty])
   const selectedSummary = profiles.find((profile) => profile.name === selected)
   const profile = resources.profile.data?.name === selected ? resources.profile.data : null
-  const selectedForRole = (profileName) => settings?.webProfile === profileName || settings?.sdkProfile === profileName
-  const runningProfile = (profileName) => ['web', 'sdk'].some((kind) => state.status?.[kind]?.running && state.status[kind].profile === profileName)
+  const selectedForRole = (profileName) => [settings?.webProfile, settings?.sdkProfile].some((name) => name?.toLowerCase() === profileName.toLowerCase())
+  const runningProfile = (profileName) => ['web', 'sdk'].some((kind) => state.status?.[kind]?.running && state.status[kind].profile?.toLowerCase() === profileName.toLowerCase())
 
   const refresh = () => run('刷新 Profiles', async () => {
     await requireLoad(controller.loadProfiles())
@@ -50,13 +50,17 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
     event.preventDefault()
     setValidation('')
     const nextName = name.trim()
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(nextName) || nextName === 'desktop') return setValidation('名称须以字母或数字开头，限 64 字符，可含 . _ -；desktop 为保留名。')
-    if (profiles.some((item) => item.name === nextName)) return setValidation('这个名称已存在，请使用其他名称。')
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(nextName) || nextName.endsWith('.')) {
+      return setValidation('名称以字母或数字开头，最多 64 个字符。可以包含点、下划线和短横线，末尾不能用点。')
+    }
+    if (/^(?:desktop|node_modules)$/i.test(nextName) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:[.]|$)/i.test(nextName)) {
+      return setValidation('这个名称由系统保留，请换一个名称。')
+    }
+    if (profiles.some((item) => item.name.toLowerCase() === nextName.toLowerCase())) return setValidation('这个名称已存在，请使用其他名称。')
     const task = async () => {
-      await call('profiles.create', { name: nextName, template })
-      await requireLoad(controller.loadProfiles())
+      await apply('profiles.create', { name: nextName, template })
       setName('')
-      await read(nextName)
+      await Promise.all([requireLoad(controller.loadProfiles()), read(nextName)])
     }
     if (editorDirty) return ask({ title: '放弃未保存更改并创建？', description: '当前 Profile 的更改不会保存。新 Profile 会从所选模板创建，不会启动 Web 或 SDK。', label: '新建方案', task, success: 'Profile 已创建，尚未用于运行。' })
     void run('新建方案', task, 'Profile 已创建，尚未用于运行。')
@@ -66,7 +70,7 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
     description: '为保证配置快照一致，宿主会停止 Web 与 SDK。正在进行的对话可能中断，会话文件不会删除。',
     label: '停止并备份', operation: '备份 Profile',
     task: async () => {
-      await call('profiles.backup', { name: profileName })
+      await apply('profiles.backup', { name: profileName })
       await controller.refreshHost()
       await requireLoad(controller.loadBackups())
     },
@@ -74,18 +78,23 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
   })
   const remove = (profileName) => ask({
     title: `删除 ${profileName}？`,
-    description: '宿主会停止 Web 与 SDK，备份此方案后移除配置目录。会话文件保留。已被选为启动角色的 Profile 不可删除。',
-    detail: `profiles/${profileName}`,
-    label: '备份并删除', danger: true,
+    description: '将删除该方案的配置、凭据、依赖和自动备份。手动备份、全量备份和共用会话会保留。需要保留副本时，请先选择「备份此方案」。',
+    detail: `profiles/${profileName}${editorDirty ? '，未保存的修改也会丢失。' : ''}`,
+    label: '删除方案', danger: true,
     task: async () => {
-      await call('profiles.delete', { name: profileName, backupFirst: true })
-      await controller.refreshHost()
+      await apply('profiles.delete', { name: profileName, backupFirst: false })
+      controller.clearProfile()
       setSelected('')
+      if (source === profileName) setSource('')
+      if (target === profileName) setTarget('')
       setEditorDirty(false)
-      await requireLoad(controller.loadProfiles())
-      await requireLoad(controller.loadBackups())
+      await Promise.all([
+        controller.refreshHost(),
+        requireLoad(controller.loadProfiles()),
+        requireLoad(controller.loadBackups()),
+      ])
     },
-    success: 'Profile 已删除，删除前备份保留。',
+    success: '方案和专属自动备份已删除。',
   })
   const sync = (event) => {
     event.preventDefault()
@@ -97,19 +106,19 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
       detail: `${source} → ${target}${editorDirty && selected === target ? '；目标编辑器内尚未保存的更改也将放弃。' : ''}`,
       label: '备份目标并同步', danger: true,
       task: async () => {
-        await call('profiles.sync', { source, target })
-        await controller.refreshHost({ settings: true })
-        await requireLoad(controller.loadProfiles())
-        await requireLoad(controller.loadBackups())
-        if (selected === target) {
-          setEditorDirty(false)
-          await requireLoad(controller.loadProfile(target))
-        }
+        await apply('profiles.sync', { source, target })
+        if (selected === target) setEditorDirty(false)
+        await Promise.all([
+          selected === target && requireLoad(controller.loadProfile(target)),
+          controller.refreshHost({ settings: true }),
+          requireLoad(controller.loadProfiles()),
+          requireLoad(controller.loadBackups()),
+        ])
       },
       success: '目标环境已备份并同步，组合层、补丁与依赖保留。Web 与 SDK 已停止，请按需手动启动。',
     })
   }
-  const mutableProfiles = profiles.filter((item) => !item.reserved)
+  const mutableProfiles = profiles.filter((item) => !item.reserved && !item.error)
   const sourceOptions = mutableProfiles.map((item) => ({ value: item.name, label: item.name }))
   const targetOptions = mutableProfiles.filter((item) => item.name !== source).map((item) => ({ value: item.name, label: item.name }))
 

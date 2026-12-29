@@ -71,9 +71,10 @@ export function Duplicates({ items, roots, visual, remove, compare, close }: {
         { label: '保留高分辨率', value: 'resolution' }, { label: '保留相机原片', value: 'raw' }, { label: '保留较早文件', value: 'earliest' },
         ...roots.map(root => ({ label: '保留 ' + root.name, value: root.rootId })),
       ]} onChange={setRule} />
-      <Button size="sm" onClick={recommend}>勾选其余文件</Button>
+      <Button size="sm" disabled={!groups.length} onClick={recommend}>勾选其余文件</Button>
       <Button size="sm" disabled={!candidates.length} onClick={() => remove(candidates)}>清理 {candidates.length} 项 · {formatSize(candidates.reduce((sum, i) => sum + i.size, 0))}</Button>
       <Button size="sm" onClick={close}>返回</Button></div>
+    {!groups.length && <div className="pk-empty-state"><span>{visual ? '没有找到相似照片' : '没有找到重复文件'}</span></div>}
     {groups.slice(0, limit).map(rows => <div className="mb-match" key={rows[0].entryId}>
       {rows.map(item => <label key={item.entryId}>
         <Photo src={item.thumbUrl} alt={item.name} />

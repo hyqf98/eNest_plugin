@@ -165,12 +165,15 @@ select.pk-select-native { display: none !important; }
 .pk-select-caret { flex: 0 0 auto; color: var(--text-2, #747c88); display: inline-flex; transition: transform 0.15s; }
 .pk-select-trigger[data-state='open'] .pk-select-caret { transform: rotate(180deg); }
 .pk-select-pop {
+  --option-space: min(256px, calc(var(--radix-select-content-available-height, 100dvh - 24px) - 10px));
   box-sizing: border-box;
   z-index: var(--pk-z-menu, 200);
   width: max(var(--radix-select-trigger-width, 180px), 180px);
   max-width: calc(100vw - 24px);
-  max-height: min(280px, var(--radix-select-content-available-height, calc(100dvh - 24px)));
-  overflow-y: auto;
+  /* 边框和内边距共 10px，剩余空间按完整行取整，滚动交给 Radix 的列表。 */
+  max-height: calc(var(--option-space) + 10px);
+  max-height: calc(round(down, var(--option-space), 32px) + 10px);
+  overflow: hidden;
   overscroll-behavior: contain;
   padding: 4px;
   border-radius: calc(var(--pk-radius, 8px) + 4px);
@@ -196,7 +199,12 @@ select.pk-select-native { display: none !important; }
   text-align: left;
   cursor: pointer;
 }
+.pk-select-pop [data-radix-select-viewport] { overscroll-behavior: contain; scroll-snap-type: y proximity; }
+.pk-select-pop .pk-select-option { box-sizing: border-box; scroll-snap-align: start; line-height: 1.5; }
+.pk-select-pop .pk-select-option > span:first-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .pk-select-option[data-highlighted] { background: var(--wash, var(--surface-2, #f0f2f5)); }
+/* 焦点环画在选项内部，贴近滚动视口的四条边也能完整显示。 */
+.pk-select-pop .pk-select-option:focus-visible { outline: 2px solid var(--accent, #3579dd); outline-offset: -2px; }
 .pk-select-option[data-state='checked'] { color: var(--accent, #3579dd); }
 .pk-select-option:disabled { color: var(--text-2, #747c88); opacity: 0.55; cursor: not-allowed; }
 .pk-select-check { flex: 0 0 16px; text-align: center; font-size: 11px; }

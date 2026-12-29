@@ -1,132 +1,135 @@
-/* 导航和配色列表共用宿主背景，辨色详情单独铺底。 */
+/* 分类侧栏按色典显示小色样，色相选择器与分类一起滚动。 */
 html[data-pk-glass] body { overflow: hidden; }
-html[data-pk-glass] #root {
-  position: relative;
-  z-index: 1;
-  isolation: isolate;
-  overflow: hidden;
-}
-
-/* ── 侧栏：导航卡 ─────────────────────────────────────────── */
-
-html[data-pk-glass] .cc-nav { padding: 12px 10px 10px; }
-html[data-pk-glass] .cc-nav-list { gap: 2px; }
-html[data-pk-glass] .cc-nav-item {
-  min-height: 34px;
-  padding: var(--glass-space-1) var(--glass-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-xs);
-  color: var(--text-2);
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-regular);
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-html[data-pk-glass] .cc-nav-item:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
-}
-html[data-pk-glass] .cc-nav-item:active:not(:disabled) { transform: scale(0.97); }
-html[data-pk-glass] .cc-nav-item.is-active {
-  color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
-  background:
-    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
-    var(--glass-row-selected);
-  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
-  font-weight: var(--glass-weight-semibold);
-}
-html[data-pk-glass] .cc-nav-count {
-  font: var(--glass-text-sm)/1 var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-html[data-pk-glass] .cc-nav-item.is-active .cc-nav-count { color: var(--glass-accent-ink); }
-
-/* 图标位：8px 的方块看着像开关，改成 4px 宽的竖条，只在选中时变强调色。
-   收藏与联网两项没有分类色，保持空心圆，和上面五个分类区分开。 */
-html[data-pk-glass] .cc-nav-mark { width: 8px; }
-html[data-pk-glass] .cc-nav-dot {
-  width: 4px;
-  height: 16px;
-  border-radius: var(--glass-radius-pill);
-  background: var(--glass-line-strong);
-}
-html[data-pk-glass] .cc-nav-item-favorites .cc-nav-dot,
-html[data-pk-glass] .cc-nav-item-online .cc-nav-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--glass-line-strong);
-}
-html[data-pk-glass] .cc-nav-item-favorites.is-active .cc-nav-dot,
-html[data-pk-glass] .cc-nav-item-online.is-active .cc-nav-dot {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-/* 紧凑导航把分类短标识放入 34px 的方形按钮中。 */
-@media (max-width: 860px) {
-  html[data-pk-glass] .cc-nav { padding: 10px 6px; align-items: center; }
-  html[data-pk-glass] .cc-nav-glyph {
-    border-radius: var(--glass-radius-xs);
-    background: color-mix(in srgb, var(--surface) 54%, transparent);
-    color: var(--text-2);
-  }
-  html[data-pk-glass] .cc-nav-item.is-active { background: transparent; box-shadow: none; }
-  html[data-pk-glass] .cc-nav-item.is-active .cc-nav-glyph {
-    color: var(--accent-contrast, #fff);
-    background: var(--accent);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 32%, transparent);
-  }
-  html[data-pk-glass] .cc-nav-mark { width: 24px; }
-}
-
-/* 分类置顶，色相带和检索并排。展开检查器时仅右侧占列，窄窗继续使用抽屉。 */
-#root .cc-app { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); grid-auto-flow: row; padding: 0; gap: 0; }
-#root .cc-app .cc-nav {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  flex-direction: row;
-  min-width: 0;
-  width: 100%;
-  padding: 10px 16px;
-  overflow: hidden;
+html[data-pk-glass] #root { position: relative; isolation: isolate; overflow: hidden; }
+#root .cc-app { padding: 0; gap: 0; }
+#root .cc-nav {
+  overflow: auto;
+  padding: 20px 12px;
   background: var(--pk-glass-panel);
   border: 0;
+  border-right: 1px solid var(--glass-line);
   border-radius: 0;
-  box-shadow: none;
+  scrollbar-width: thin;
 }
-#root .cc-nav-list { flex: 1; flex-direction: row; min-width: 0; padding: 0; overflow: auto hidden; align-items: center; gap: 4px; scrollbar-width: thin; }
-#root .cc-nav-list > li { flex: none; }
-#root .cc-nav-gap { width: 1px; height: 18px; background: var(--glass-line); }
-#root .cc-nav .cc-nav-item { display: flex; align-items: center; width: auto; gap: 6px; padding: 0 10px; min-height: 32px; border-radius: 10px; white-space: nowrap; }
-#root .cc-nav-item .cc-nav-label { display: inline; }
-#root .cc-nav-item .cc-nav-mark { display: none; }
-#root .cc-nav .cc-nav-item.is-active, #root .cc-inspect-toggle[aria-pressed="true"] { color: var(--surface); background: var(--text); box-shadow: none; border-color: transparent; }
-#root .cc-nav-item.is-active .cc-nav-count { color: inherit; opacity: .8; }
-#root .cc-app .cc-main { grid-column: 1; grid-row: 2; grid-template-rows: auto minmax(0,1fr); border: 0; border-radius: 0; box-shadow: none; }
-#root .cc-main .cc-toolbar { display: flex; min-height: 52px; padding: 8px 16px; justify-content: space-between; gap: 12px; align-items: center; }
-#root .cc-main .cc-hues { flex: none; padding: 0; gap: 5px; }
-#root .cc-main .cc-hues button { min-height: 28px; height: 28px; }
-#root .cc-main .cc-hues button:not(:first-child)::before { width: 21px; height: 21px; }
-#root .cc-toolbar .pk-input { flex: 1; margin-left: auto; max-width: 420px; }
-#root .cc-toolbar-actions { margin-left: 0; gap: 8px; align-items: center; }
-#root .cc-main .cc-scroll { overflow: auto; padding: 14px 16px; }
+#root .cc-book-title {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 0 8px 22px;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 680;
+  letter-spacing: .05em;
+}
+#root .cc-book-title span {
+  width: 21px;
+  height: 30px;
+  margin-inline: 4px;
+  border-radius: 4px;
+  background: linear-gradient(#ee916e 0 70%, #ffe5c6 70%);
+  transform: rotate(9deg);
+  box-shadow: -3px 2px #a0c6bd, -6px 4px #374562;
+}
+#root .cc-nav-list { flex: none; overflow: visible; gap: 4px; }
+#root .cc-nav .cc-nav-gap { height: 1px; background: var(--glass-line); margin: 10px 8px; }
+#root .cc-nav-item { min-height: 38px; border-radius: 10px; }
+#root .cc-nav-item:hover { background: var(--glass-row-hover); }
+#root .cc-nav-item.is-active { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+#root .cc-nav-count { font-size: 11px; color: var(--text-2); }
+#root .cc-nav-dot { width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1px #21273e12; }
+#root [data-category="all"] .cc-nav-dot { background: conic-gradient(#eb6264, #ffcb50, #6cbe79, #52a8e6, #a782d5, #eb6264); border-radius: 50%; }
+#root [data-category="classic"] .cc-nav-dot { background: linear-gradient(90deg,#002945 33%,#25b69c 33% 66%,#ecc887 66%); }
+#root [data-category="gradients"] .cc-nav-dot { background: linear-gradient(145deg,#f0a7c6,#6c65e0); }
+#root [data-category="trad-cn"] .cc-nav-dot { background: linear-gradient(135deg,#ebcc91 50%,#b23d36 50%); }
+#root [data-category="trad-jp"] .cc-nav-dot { background: linear-gradient(135deg,#edb6b7 50%,#376a88 50%); }
+#root [data-category="brands"] .cc-nav-dot { background: conic-gradient(#5087eb 25%,#fcda47 25% 50%,#ed6a4c 50% 75%,#51b690 75%); }
+#root [data-category="favorites"] .cc-nav-dot::before { content: '♥'; font-size: 19px; line-height: 1; color: #e47086; }
+#root [data-category="online"] .cc-nav-dot::before { content: '↗'; font-size: 19px; line-height: 1; }
+#root .cc-nav :is(.cc-nav-item-favorites,.cc-nav-item-online) .cc-nav-dot { text-align: center; box-shadow: none; }
+
+/* 色谱用连续的色带筛选，重复点击当前颜色即可清除。 */
+#root .cc-hues {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(9,minmax(0, 1fr));
+  gap: 2px;
+  margin: 26px 8px 4px;
+}
+#root .cc-hues button {
+  min-width: 0;
+  height: 36px;
+  background: var(--hue);
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+#root .cc-hues button:first-child {
+  grid-column: 1 / -1;
+  text-align: start;
+  background: transparent;
+  font-size: 12px;
+  color: var(--text-2);
+}
+#root .cc-hues button:first-child:hover { color: var(--accent); }
+#root .cc-hues button:not(:first-child):is(:hover, [aria-pressed="true"]) { transform: translateY(-4px); }
+#root .cc-hues button:not(:first-child)[aria-pressed="true"] { box-shadow: 0 3px 0 var(--surface), 0 6px 0 var(--hue); }
+#root .cc-hues button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+#root .cc-main { border: 0; border-radius: 0; --cc-inset: clamp(16px, 2vw, 32px); }
+#root .cc-main .cc-toolbar { padding: 18px var(--cc-inset) 10px; gap: 12px; }
+#root .cc-current-name { margin: 0 auto 0 0; flex: none; font-size: 19px; font-weight: 650; }
+#root .cc-toolbar .pk-input { flex: 1; max-width: 310px; }
+#root .cc-toolbar-actions { margin: 0; gap: 6px; }
+#root .cc-main .cc-scroll { padding: 12px var(--cc-inset) var(--cc-inset); }
+#root .cc-main .cc-scroll:has(> .pk-loading-state) { padding-block: 0; }
 #root .cc-app .cc-detail-close { display: inline-grid; }
 @media (min-width: 1081px) {
-  #root .cc-app[data-inspecting="true"] { grid-template-columns: minmax(0,1fr) var(--detail-w); }
-  #root .cc-app .cc-detail { grid-column: 2; grid-row: 2; border-radius: 0; box-shadow: none; border: 0; background: var(--pk-glass-panel); }
-  #root .cc-app .cc-detail:not(.is-open) { display: none; }
+  #root .cc-detail { border: 0; border-radius: 0; background: var(--pk-glass-panel); }
 }
-@media (max-width: 1130px) { #root .cc-app .cc-nav-count { display: none; } }
-@media (max-width: 740px) {
-  #root .cc-app .cc-nav { padding: 5px 8px; }
-  #root .cc-nav .cc-nav-item { padding-inline: 9px; min-height: 28px; font-size: 12px; }
-  #root .cc-main .cc-toolbar { padding: 6px 9px; gap: 6px; flex-wrap: wrap; }
-  #root .cc-main .cc-hues { order: 3; flex: 1 0 100%; justify-content: space-between; }
-  #root .cc-main .cc-scroll { padding: 8px; }
+@media (max-width: 860px) {
+  #root .cc-nav { padding: 8px; }
+  #root .cc-book-title { display: none; }
+  #root .cc-hues { grid-template-columns: repeat(2, 16px); margin: 8px auto; gap: 4px; }
+  #root .cc-hues button { height: 24px; }
+  #root .cc-hues button:first-child { height: auto; margin-block: 4px; font-size: 11px; text-align: center; }
+  #root .cc-hues button:not(:first-child):is(:hover, [aria-pressed="true"]) { outline: 2px solid var(--text); transform: none; box-shadow: none; }
 }
-@media (max-height: 380px) {
-  #root .cc-main .cc-hues { gap: 3px; justify-content: flex-start; }
-  #root .cc-main .cc-hues button:not(:first-child)::before { width: 17px; height: 17px; }
+@media (max-width: 650px), (max-height: 420px) {
+  #root .cc-main { --cc-inset: 10px; }
+  #root .cc-main .cc-toolbar { padding: 8px var(--cc-inset) 0; gap: 6px; }
+  #root .cc-current-name { font-size: 14px; }
+  #root .cc-nav-item { min-height: 32px; padding-block: 2px; }
+}
+@media (max-width: 450px) {
+  #root .cc-current-name { display: none; }
+}
+
+/* 小窗让分类与色系各用一个全名选择器，把当前卡操作固定在网格下沿。 */
+#root .cc-main { grid-template-rows: auto minmax(0, 1fr) auto; }
+#root .cc-selection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--glass-line);
+  padding: 10px var(--cc-inset);
+}
+#root .cc-selection span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#root .cc-main .cc-toolbar :is(.pk-btn, .pk-select-trigger, .pk-input) { min-height: 32px; height: 32px; }
+#root .cc-main .cc-toolbar { flex-wrap: wrap; }
+#root .cc-selection .pk-btn { flex: none; }
+#root .cc-toolbar .pk-input { min-width: 120px; }
+#root .cc-toolbar-actions { margin-left: auto; }
+@media (min-width: 861px) {
+  #root .cc-main .cc-narrow { display: none; }
+}
+@media (max-width: 860px) {
+  #root .cc-app { grid-template-columns: minmax(0, 1fr); --nav-w: 0px; }
+  #root .cc-app .cc-nav, #root .cc-main .cc-current-name, #root .cc-main .cc-inspect-toggle { display: none; }
+  #root .cc-main .cc-toolbar { gap: 8px; padding-block: 10px 4px; }
+  #root .cc-main .cc-toolbar .pk-input { max-width: none; }
+  #root .cc-main .cc-toolbar .pk-select-trigger { flex: none; width: 112px; min-width: 0; }
+  #root .cc-main .cc-toolbar-actions { width: max-content; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+}
+@media (max-width: 550px) {
+  #root .cc-main .cc-count { display: none; }
 }

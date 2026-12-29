@@ -462,7 +462,7 @@ function createAiPanel({ mountEl, onHide } = {}) {
   function renderSessionsDropdown() {
     const box = el('div', 'dbai-sessions-list')
     const items = sessionIndex().slice(0, 12)
-    if (!items.length) box.append(el('p', 'dbai-dropdown-empty', '还没有会话'))
+    if (!items.length) box.append(el('p', 'dbai-dropdown-empty pk-empty-state is-compact', '还没有会话'))
     for (const item of items) {
       const group = el('div', 'dbai-session-entry')
       const row = el('button', 'dbai-session-item' + (session?.id === item.id ? ' active' : ''))

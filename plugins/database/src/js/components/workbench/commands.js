@@ -67,7 +67,7 @@ export function setCommandBinding(wb, id, chord) {
   const command = wb.registry.commands.get(id)
   const overlap = (other) => command.scope === 'workbench' || other.scope === 'workbench' || (command.scope === 'grid') === (other.scope === 'grid')
   const duplicate = wb.registry.list().find(other => other.id !== id && chord && wb.registry.shortcut(other.id) === chord && overlap(other))
-  if (duplicate) throw new Error(`与“${duplicate.label}”冲突`)
+  if (duplicate) throw new Error(`与“${duplicate.label}”（${SHORTCUT_SCOPE_LABEL[duplicate.scope]}）冲突`)
   wb.registry.bindings[id] = chord
 }
 
@@ -114,7 +114,7 @@ export function openPalette(wb) {
       const text = [command.label, command.id, command.group, command.shortcutLabel].join(' ').toLowerCase()
       return terms.every(term => text.includes(term))
     })
-    list.innerHTML = commandOptionsMarkup(commands, -1) || '<p class="comp-empty">没有匹配的命令</p>'
+    list.innerHTML = commandOptionsMarkup(commands, -1) || '<p class="pk-empty-state is-compact"><span>没有匹配的命令</span></p>'
     select(commands.findIndex(command => !command.disabled))
   }
   function run(command) {
@@ -156,13 +156,19 @@ export function bindShortcutSettings(wb) {
     const commands = wb.registry.list().filter(command => (!group.value || command.group === group.value) && `${command.label} ${command.id} ${command.group} ${scopes[command.scope]} ${wb.registry.shortcut(command.id)}`.toLowerCase().includes(query))
     root.querySelector('[data-shortcut-list]').innerHTML = shortcutGroupsMarkup(commands.map(command => ({ ...command, shortcutLabel: wb.registry.shortcut(command.id), customBinding: Object.hasOwn(wb.registry.bindings, command.id) })))
     root.querySelectorAll('[data-key]').forEach(input => {
+      const row = input.closest('.db-shortcut-row')
+      const feedback = document.createElement('span')
+      feedback.className = 'db-key-error'
+      feedback.setAttribute('role', 'alert')
+      row.append(feedback)
       input.onfocus = () => { input.closest('.db-shortcut-row').classList.add('recording'); setStatus(`正在录制“${wb.registry.commands.get(input.dataset.key).label}”：请按组合键，或按 Escape 退出。`) }
       input.onblur = () => input.closest('.db-shortcut-row').classList.remove('recording')
       input.onkeydown = event => {
         if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey) return
         event.preventDefault(); event.stopPropagation()
         if (event.isComposing || ['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) return
-        if (event.key === 'Escape') { input.blur(); setStatus('已退出录制。'); return }
+        if (event.key === 'Escape') { row.tabIndex = -1; row.focus({ preventScroll: true }); setStatus('已退出录制。'); return }
+        feedback.textContent = ''
         const chord = event.key === 'Backspace' && !event.metaKey && !event.ctrlKey && !event.altKey ? '' : normalizeShortcut(event)
         const command = wb.registry.commands.get(input.dataset.key)
         if (chord && !event.metaKey && !event.ctrlKey && !event.altKey && !/^F\d{1,2}$/.test(event.key)) { setStatus('请使用组合键或功能键，避免占用输入与导航键。', true); return }
@@ -171,7 +177,7 @@ export function bindShortcutSettings(wb) {
           wb.setCommandBinding(command.id, chord); input.value = wb.registry.shortcut(command.id)
           input.closest('.db-shortcut-row').querySelector('[data-reset-key]').disabled = false
           save(); setStatus(`${command.label}：${chord || '已停用快捷键'}，已保存。`)
-        } catch (error) { setStatus(error.message, true) }
+        } catch (error) { feedback.textContent = error.message; setStatus(error.message, true) }
       }
     })
     root.querySelectorAll('[data-reset-key]').forEach(button => button.onclick = () => {
@@ -181,7 +187,7 @@ export function bindShortcutSettings(wb) {
   }
   search.oninput = render; group.onchange = render; render()
   root.querySelector('[data-reset-keys]').onclick = async () => {
-    if (!await rt.ui.requestDialog({ title: '恢复全部默认快捷键', message: '将清除本插件保存的全部自定义快捷键，恢复默认绑定。', confirm: '恢复默认' })) return
+    if (!await rt.ui.requestDialog({ title: '恢复全部默认快捷键', message: '涉及全部 ' + wb.registry.list().length + ' 条命令，清除 ' + Object.keys(wb.registry.bindings).length + ' 项自定义绑定，包含筛选范围外的命令。', confirm: '恢复默认' })) return
     wb.registry.bindings = {}; save(); render(); setStatus('全部快捷键已恢复默认。')
     const title = root.querySelector('.wb-prefs-cardhead h2')
     if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }) }

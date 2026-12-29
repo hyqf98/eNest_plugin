@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call } from '../js/api.js'
 import { Card } from './HomePage.jsx'
-import { Empty, ErrorBox, FilterRows, LoadMore, SkeletonRow, useKit } from './widgets.jsx'
+import { Empty, ErrorBox, FilterRows, LoadMore, useKit } from './widgets.jsx'
 
 /** 标准板块（与后端 STANDARD_SECTIONS 一致） */
 const SECTIONS = [
@@ -24,7 +24,7 @@ export function VodPage({ params, onOpenVod }) {
   const [filterValues, setFilterValues] = useState({})
   const [list, setList] = useState([])
   const [page, setPage] = useState(1)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const reqRef = useRef(0)
   const mainRef = useRef(null)
@@ -85,7 +85,7 @@ export function VodPage({ params, onOpenVod }) {
     } catch (e) {
       kit?.toast(`加载更多失败：${e?.message || e}`)
     } finally {
-      setLoading(false)
+      if (seq === reqRef.current) setLoading(false)
     }
   }, [loading, activeSection, activeSub, page, filterValues, kit])
 
@@ -129,7 +129,7 @@ export function VodPage({ params, onOpenVod }) {
           <Card key={`${v.vod_name}-${v.vod_year ?? ''}-${i}`} item={v} onOpen={() => onOpenVod({ ...v, siteName: v.sources?.[0]?.siteName ?? '' })} />
         ))}
       </div>
-      {loading && !list.length ? <SkeletonRow count={8} label="正在加载分类内容…" /> : null}
+      {loading && !list.length ? <div className="pk-loading-state" role="status">正在加载分类内容…</div> : null}
       {!loading && !list.length && !error ? <Empty title="当前分类暂无内容" hint="可以切换分类或调整筛选条件。" /> : null}
       <LoadMore loading={loading} hasMore={list.length > 0 && list.length % 40 === 0} onLoad={loadMore} />
     </div>

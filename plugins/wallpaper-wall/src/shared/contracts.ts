@@ -111,6 +111,7 @@ export interface SourceQuery {
   perPage?: number
   filters?: SourceFilters
   requestId: string
+  refresh?: boolean
 }
 
 export interface SourcePage {
@@ -187,6 +188,8 @@ export interface SetWallpaperRequest {
   path?: string
   fit?: WallpaperFit
   displayIds?: string[]
+  /** 手动设置时的屏幕列表快照，后台轮换使用执行时的全部屏幕。 */
+  confirmedDisplayIds?: string[]
 }
 
 export interface SetWallpaperResult {
@@ -497,6 +500,7 @@ export interface SourceScriptInfo {
   name: string
   version: string
   description?: string
+  legacyPending?: boolean
   enabled: boolean
   mediaTypes: MediaType[]
   installedAt: number
@@ -666,4 +670,20 @@ export function formatBytes(bytes: number | undefined): string {
 export function resolutionLabel(item: Pick<WallpaperItem, 'width' | 'height'>): string {
   if (!item.width || !item.height) return '—'
   return `${item.width} × ${item.height}`
+}
+
+/** 旧缓存中的 Bing 标题与作者也从原始署名拆分。只去掉成对包裹署名的括号。 */
+export function wallpaperCredit(copyright: string) {
+  const match = copyright.match(/^(.+?)\s*(?:\(\s*©\s*(.+)\)|（\s*©\s*(.+)）)\s*$/)
+  if (match) return { title: match[1]?.trim(), author: (match[2] ?? match[3])?.trim() }
+  const mark = copyright.indexOf('©')
+  return mark < 0 ? { title: copyright, author: undefined } : {
+    title: copyright.slice(0, mark).trim(), author: copyright.slice(mark + 1).trim()
+  }
+}
+
+export function displayCredit(item: WallpaperItem) {
+  if (item.sourceId !== 'bing-daily' || !item.attribution?.includes('©')) return item
+  const { title, author } = wallpaperCredit(item.attribution)
+  return { title: title || item.title, author: author || item.author }
 }

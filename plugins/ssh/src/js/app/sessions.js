@@ -83,17 +83,19 @@ export async function openLocal(existing, placement) {
   renderSessionTabs(); mountActiveTerminal(); window.dispatchEvent(new Event('ssh-workspace-change')); if (foreground() && activeSession() === session) termFocus(); return session
 }
 
-export function ensureSession(profileId, forceNew, placement) {
+export function ensureSession(profileId, forceNew, placement, background = false) {
   // 同一 profile 已有非 exited 会话时复用，避免重复 Tab
   for (const s of sessions.values()) {
     if (!forceNew && s.profileId === profileId && s.status !== 'exited') {
-      setActiveTab(s.tabId)
+      if (!background) setActiveTab(s.tabId)
       return s
     }
   }
   const s = createSession(profileId)
   sessions.set(s.tabId, s)
-  setActiveTab(s.tabId, placement)
+  // 从首页连接时仅登记标签。用户打开会话后再挂载终端、回放缓冲区。
+  if (background) persistWorkspace()
+  else setActiveTab(s.tabId, placement)
   return s
 }
 
@@ -110,6 +112,7 @@ function placeTab(tabId, placement) {
 
 export function setActiveTab(tabId, placement) {
   if (!sessions.has(tabId)) return
+  sessions.get(tabId).activatedAt = Date.now()
   if (state.activeSessionId !== tabId) {
     activeSession()?.draft?.rememberSelection()
     state.completionController?.hide()

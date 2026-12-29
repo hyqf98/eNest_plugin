@@ -33,8 +33,10 @@ export function App() {
     setPlaying(false)
     setPlayhead(time)
   }, [setPlayhead])
-  // 有没有素材看 media 就行；只有「正在读取」需要一个单独的标志
-  const [loading, setLoading] = useState(false)
+  // 从选择文件到载入完成共用一个入口，避免迟到的授权替换导出中的素材。
+  const [loading, setLoading] = useState(true)
+  const importing = useRef(false)
+  const mounted = useRef(true)
   const [notice, setNotice] = useState<{ level: 'info' | 'error'; text: string } | null>(null)
   const [status, setStatus] = useState<SystemStatus>({ ffmpeg: false, ffprobe: false, platform: '' })
   const [encoders, setEncoders] = useState<WebEncoders>({ video: false, aac: false, mp3: false })
@@ -44,13 +46,19 @@ export function App() {
   const choosingDestination = useRef(false)
   const exportActivity = useRef<ReturnType<typeof startActivity> | null>(null)
 
-  useEffect(() => () => {
-    choosingDestination.current = false
-    exportActivity.current?.end()
-    runningExport.current?.cancel()
-    runningExport.current = null
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      choosingDestination.current = false
+      exportActivity.current?.end()
+      runningExport.current?.cancel()
+      runningExport.current = null
+    }
   }, [])
   const [exporting, setExporting] = useState(false)
+  const [canCancel, setCanCancel] = useState(false)
+  const locked = exporting || loading
   const [progress, setProgress] = useState<number | null>(null)
   const [stage, setStage] = useState<string | null>(null)
   // 正在恢复工程时不要把空工程写进存储
@@ -72,8 +80,9 @@ export function App() {
         // 后端没授权或启动失败：按没有 ffmpeg 处理，导入时会再试
       }
       const saved = await readSaved()
-      if (!alive || !saved) { restoring.current = false; return }
+      if (!alive) return
       try {
+        if (!saved) return
         const restored = await restoreSaved(saved)
         if (!alive) return
         if (restored) {
@@ -83,11 +92,12 @@ export function App() {
           // 用户在确认框里点了取消：保留存下来的工程，下次打开再问
         }
       } catch (error) {
-        fail(error, '恢复上次的剪辑失败')
-        // 文件被换过或读不出来，存下来的片段位置已不可信
-        await writeSaved(null)
+        if (alive) fail(error, '恢复上次的剪辑失败，请检查素材位置后重新打开')
       } finally {
-        if (alive) restoring.current = false
+        if (alive) {
+          restoring.current = false
+          setLoading(false)
+        }
       }
     })()
     const off = onBackendExit(() => {
@@ -111,47 +121,66 @@ export function App() {
 
   /* ---------- 自动保存 ---------- */
 
-  useEffect(() => {
+  const saveTimer = useRef<number>()
+  const [saveState, setSaveState] = useState('')
+  const saveProject = useCallback(async () => {
+    window.clearTimeout(saveTimer.current)
     if (restoring.current || !media) return
-    const timer = setTimeout(() => { void writeSaved(serializeProject(media, project)) }, 400)
-    return () => clearTimeout(timer)
-  }, [project, media])
+    try {
+      await writeSaved(serializeProject(media, project))
+      setSaveState('已保存')
+    } catch (error) {
+      setSaveState('保存失败')
+      throw error
+    }
+  }, [media, project])
+
+  useEffect(() => {
+    if (!media) return
+    setSaveState('待保存')
+    saveTimer.current = window.setTimeout(() => {
+      void saveProject().catch(error => fail(error, '保存工程失败'))
+    }, 400)
+    const unsubscribe = host.beforeClose(saveProject)
+    return () => {
+      window.clearTimeout(saveTimer.current)
+      unsubscribe()
+    }
+  }, [media, saveProject, fail])
 
   /* ---------- 导入 ---------- */
 
-  const importFile = useCallback(async (file: Parameters<typeof openMedia>[0]['file']) => {
+  const importFile = useCallback(async (choose: typeof host.pickVideo) => {
+    if (restoring.current || importing.current || runningExport.current || choosingDestination.current) return
+    importing.current = true
     setLoading(true)
     setNotice(null)
+    setPlaying(false)
     try {
+      const file = await choose()
+      if (!file || !mounted.current) return
+      // 先确认刚刚的剪辑已提交。读取新素材失败时，仍可从上次工程恢复。
+      await saveProject()
+      if (!mounted.current) return
       const loaded = await openMedia({ file })
-      setPlaying(false)
+      if (!mounted.current) return
+      setExportOpen(false)
       load(loaded)
     } catch (error) {
-      fail(error, '导入失败')
+      fail(error, '导入失败，请重新选择视频')
     } finally {
+      importing.current = false
       setLoading(false)
     }
-  }, [load, fail])
+  }, [load, fail, saveProject])
 
-  const pick = useCallback(() => {
-    void (async () => {
-      const file = await host.pickVideo().catch(error => { fail(error, '选择文件失败'); return null })
-      if (file) await importFile(file)
-    })()
-  }, [importFile, fail])
-
-  // 只接收宿主确认后的文件，导出中不能替换后台正在使用的素材。
-  const onDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
+  const pick = () => { void importFile(host.pickVideo) }
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setDropActive(false)
-    if (loading || exporting) return
     const first = event.dataTransfer.files?.[0]
-    if (!first) return
-    void (async () => {
-      const file = await host.fromDrop([first]).catch(error => { fail(error, '读取拖入的文件失败'); return null })
-      if (file) await importFile(file)
-    })()
-  }, [importFile, fail, loading, exporting])
+    if (first) void importFile(() => host.fromDrop([first]))
+  }
 
   /* ---------- 剪辑操作 ---------- */
 
@@ -174,7 +203,7 @@ export function App() {
   // 使用函数更新读取播放头，播放时无需每帧重新绑定快捷键。
   const frameRate = media?.info.frameRate || 30
   useEffect(() => {
-    if (!media || exporting) return
+    if (!media || locked) return
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return
       const target = event.target instanceof HTMLElement ? event.target : null
@@ -205,7 +234,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [media, exporting, exportOpen, selectedId, length, frameRate, removeSelected, seek, undo, redo, setPlayhead, setSelectedId])
+  }, [media, locked, exportOpen, selectedId, length, frameRate, removeSelected, seek, undo, redo, setPlayhead, setSelectedId])
 
   /* ---------- 导出 ---------- */
 
@@ -214,13 +243,20 @@ export function App() {
   const fastCopy = useMemo(() => canStreamCopy(project), [project])
 
   const startExportFlow = useCallback(() => {
-    if (!media || duration <= 0 || runningExport.current || choosingDestination.current) return
+    if (!media || duration <= 0 || importing.current || runningExport.current || choosingDestination.current) return
     choosingDestination.current = true
+    setExporting(true)
+    setStage('选择保存位置…')
+    setPlaying(false)
     void (async () => {
       const destination = await chooseDestination(settings, project.name).catch(error => { fail(error, '选择保存位置失败'); return null })
       if (!choosingDestination.current) return
       choosingDestination.current = false
-      if (!destination) return
+      if (!destination) {
+        setExporting(false)
+        setStage(null)
+        return
+      }
       const activity = startActivity('视频导出')
       exportActivity.current = activity
       try {
@@ -237,9 +273,13 @@ export function App() {
         }, destination.handleId, {
           onProgress: ratio => { setProgress(ratio); activity.update(ratio) },
           onStage: setStage,
+          onCommit: () => {
+            setCanCancel(false)
+            setStage('正在写入成品…')
+          },
         })
         runningExport.current = run
-        setExporting(true)
+        setCanCancel(true)
         const outcome = await run.done
         if (runningExport.current !== run) return
         if (outcome.ok) {
@@ -257,13 +297,18 @@ export function App() {
         exportActivity.current = null
         runningExport.current = null
         setExporting(false)
+        setCanCancel(false)
         setProgress(null)
         setStage(null)
       }
     })()
   }, [media, duration, plan, settings, project.name, fastCopy, status.ffmpeg, fail])
 
-  const cancelExportFlow = useCallback(() => { runningExport.current?.cancel() }, [])
+  const cancelExportFlow = useCallback(() => {
+    setCanCancel(false)
+    setStage('正在取消…')
+    runningExport.current?.cancel()
+  }, [])
   const closeExport = useCallback(() => setExportOpen(false), [])
 
   /* ---------- 渲染 ---------- */
@@ -297,20 +342,16 @@ export function App() {
       )}
 
       {!media ? (
-        <div className="ve-empty">
+        <div className="pk-empty-state ve-empty">
           <FilmSlate className="ve-empty-icon" weight="duotone" aria-hidden="true" />
-          <p className="ve-empty-title">导入视频</p>
-          <p className="ve-empty-hint">将 MP4、MOV 或 WebM 视频拖到这里</p>
+          <p className="ve-empty-title">拖入视频开始剪辑</p>
+          <p className="ve-empty-hint">支持 MP4、MOV 和 WebM</p>
           <div className="ve-empty-actions">
             <Button variant="primary" onClick={pick} disabled={loading}>
-              <FolderOpen /> {loading ? '正在读取…' : '选择视频'}
+              {loading ? '正在读取…' : '选择视频'}
             </Button>
           </div>
-          <p className="ve-empty-hint">
-            {status.ffmpeg
-              ? '由 FFmpeg 生成缩略图和音频波形，并处理导出。'
-              : '使用内置引擎导出，时间轴以色块显示片段。'}
-          </p>
+          {!status.ffmpeg && <p className="ve-empty-hint">使用内置引擎导出，时间轴以色块显示片段。</p>}
         </div>
       ) : (
         <>
@@ -318,20 +359,21 @@ export function App() {
             <FilmSlate className="ve-file-icon" aria-hidden="true" />
             <span className="ve-file-name" title={media.file.displayPath}>{media.file.name}</span>
             <div className="ve-toolbar-group">
-              <Button variant="ghost" className="ve-tool-btn" onClick={splitAtPlayhead} disabled={!canSplit || exporting} aria-label={splitLabel} title={selectedKind ? `在播放头处${splitLabel}，按 Esc 取消选中` : '在播放头处剪开全部轨道'}>
+              <Button variant="ghost" className="ve-tool-btn" onClick={splitAtPlayhead} disabled={!canSplit || locked} aria-label={splitLabel} title={selectedKind ? `在播放头处${splitLabel}，按 Esc 取消选中` : '在播放头处剪开全部轨道'}>
                 <Scissors /> {splitLabel}
               </Button>
-              <Button variant="ghost" className="ve-tool-btn" onClick={removeSelected} disabled={!selectedId || exporting} aria-label="删除选中的片段" title="删除选中的片段">
+              <Button variant="ghost" className="ve-tool-btn" onClick={removeSelected} disabled={!selectedId || locked} aria-label="删除选中的片段" title="删除选中的片段">
                 <Trash /> 删除
               </Button>
             </div>
             <div className="ve-toolbar-group">
-              <Button variant="ghost" className="ve-icon-btn" onClick={editor.undo} disabled={!editor.canUndo || exporting} aria-label="撤销" title={status.platform === 'darwin' ? '撤销（⌘Z）' : '撤销（Ctrl Z）'}><ArrowCounterClockwise /></Button>
-              <Button variant="ghost" className="ve-icon-btn" onClick={editor.redo} disabled={!editor.canRedo || exporting} aria-label="重做" title={status.platform === 'darwin' ? '重做（⇧⌘Z）' : '重做（Ctrl Shift Z）'}><ArrowClockwise /></Button>
+              <Button variant="ghost" className="ve-icon-btn" onClick={editor.undo} disabled={!editor.canUndo || locked} aria-label="撤销" title={status.platform === 'darwin' ? '撤销（⌘Z）' : '撤销（Ctrl Z）'}><ArrowCounterClockwise /></Button>
+              <Button variant="ghost" className="ve-icon-btn" onClick={editor.redo} disabled={!editor.canRedo || locked} aria-label="重做" title={status.platform === 'darwin' ? '重做（⇧⌘Z）' : '重做（Ctrl Shift Z）'}><ArrowClockwise /></Button>
             </div>
             <Button variant="ghost" className="ve-tool-btn" onClick={pick} disabled={exporting || loading} aria-label="换一个视频">
-              <FolderOpen /> {loading ? '正在读取…' : '换视频'}
+              {loading ? <span className="enest-runner" aria-hidden="true" /> : <FolderOpen />} {loading ? '正在读取…' : '换视频'}
             </Button>
+            <span role="status" className="ve-save-state">{saveState}</span>
             <Button variant="primary" className="ve-export-trigger" onClick={() => {
               if (!exportOpen) setPlaying(false)
               setExportOpen(open => !open)
@@ -361,17 +403,18 @@ export function App() {
                 canEncodeVideo={encoders.video}
                 duration={duration}
                 fastCopy={fastCopy}
-                busy={exporting}
+                busy={locked}
                 progress={progress}
                 stage={stage}
                 onStart={startExportFlow}
-                onCancel={cancelExportFlow}
+                onCancel={canCancel ? cancelExportFlow : undefined}
                 onClose={closeExport}
               />
             )}
           </div>
 
           <Timeline
+            locked={locked}
             key={media.mediaId}
             length={length}
             duration={project.duration}

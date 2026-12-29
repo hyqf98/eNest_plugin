@@ -12,6 +12,8 @@ class RotationService {
   private timer: NodeJS.Timeout | null = null
   private state: RotationState = { running: false, appliedCount: 0 }
   private index = 0
+  private generation = 0
+  private pending: Promise<RotationState> | null = null
 
   async initialize(): Promise<void> {
     try {
@@ -29,8 +31,13 @@ class RotationService {
   }
 
   async start(): Promise<RotationState> {
+    const generation = ++this.generation
     const settings = await loadSettings()
-    if (!settings.rotation.enabled) return this.stop()
+    if (generation !== this.generation) return this.state
+    if (!settings.backgroundEnabled || !settings.rotation.enabled) return this.stop()
+    const items = await this.candidates(settings.rotation)
+    if (generation !== this.generation) return this.state
+    if (!items.length) return this.empty(settings.rotation)
     this.state.running = true
     this.state.message = undefined
     this.schedule(settings.rotation)
@@ -39,10 +46,15 @@ class RotationService {
   }
 
   async stop(): Promise<RotationState> {
+    this.generation++
+    this.state.message = undefined
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
     this.state.running = false
     this.state.nextAt = undefined
+    // 已交给系统的设置无法撤回。等引擎完成启动登记后，关闭后台的调用方才能停止它。
+    // 本轮若在读取候选时失败，仍需继续关闭引擎，错误由发起轮换的调用方处理。
+    await this.pending?.catch(() => {})
     this.emit()
     return this.state
   }
@@ -55,44 +67,64 @@ class RotationService {
     const settings = await loadSettings()
     const next = normalizeRotation({ ...settings.rotation, ...patch })
     await updateSettings({ rotation: next })
-    if (next.enabled) {
-      this.state.running = true
-      this.schedule(next)
-    } else {
-      await this.stop()
-    }
+    this.state.nextAt = undefined
+    return this.start()
+  }
+
+  private async candidates(rotation: RotationSettings): Promise<LibraryItem[]> {
+    await libraryStore.load()
+    return libraryStore.list().filter(item => {
+      if (rotation.source === 'favorites' && !item.favorite) return false
+      return item.mediaType === 'image' || rotation.includeDynamic && (item.mediaType === 'video' || item.mediaType === 'gif')
+    })
+  }
+
+  private empty(rotation: RotationSettings): RotationState {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    this.state.running = false
+    this.state.nextAt = undefined
+    this.state.message = rotation.source === 'favorites' ? '收藏中没有可轮换的壁纸' : '本地库没有可轮换的壁纸'
     this.emit()
     return this.state
   }
 
-  async next(manual = false): Promise<RotationState> {
+  // 手动下一张和定时任务共享同一次应用。关闭后台后到达的旧回执不能再次排期。
+  next(manual = false): Promise<RotationState> {
+    if (!this.pending) this.pending = this.applyNext(manual, this.generation).finally(() => { this.pending = null })
+    return this.pending
+  }
+
+  private async applyNext(manual: boolean, generation: number): Promise<RotationState> {
     const settings = await loadSettings()
-    if (!settings.rotation.enabled && !manual) return this.state
-    await libraryStore.load()
-    const all = libraryStore.list()
-    const items = settings.rotation.source === 'favorites' ? all.filter(item => item.favorite) : all
-    if (!items.length) {
-      this.state.message = settings.rotation.source === 'favorites' ? '收藏中还没有壁纸' : '本地库还没有壁纸'
-      this.state.running = settings.rotation.enabled
-      this.emit()
-      return this.state
-    }
+    if (!manual && (!settings.backgroundEnabled || !settings.rotation.enabled)) return this.state
+    const items = await this.candidates(settings.rotation)
+    if (generation !== this.generation) return this.state
+    if (!items.length) return this.empty(settings.rotation)
     const item = pickNext(items, settings.rotation, this.index, this.state.currentLibraryId)
-    this.index = Math.max(0, items.findIndex(entry => entry.id === item.id))
-    this.state.currentLibraryId = item.id
-    this.state.lastAppliedAt = Date.now()
-    this.state.appliedCount += 1
-    this.state.message = undefined
     try {
       if (settings.rotation.includeDynamic && (item.mediaType === 'video' || item.mediaType === 'gif')) {
-        await engineManager.start({ libraryId: item.id, settings: settings.engineSettings })
+        const result = await engineManager.start({ libraryId: item.id, settings: settings.engineSettings })
+        if (result.state !== 'running') throw new Error(result.message || '动态壁纸尚未启动')
       } else {
-        await staticWallpaperService.setStatic({ libraryId: item.id, fit: settings.rotation.fit })
+        const result = await staticWallpaperService.setStatic({ libraryId: item.id, fit: settings.rotation.fit })
+        if (!result.ok) throw new Error(result.message || '静态壁纸应用失败')
       }
+      if (generation !== this.generation) return this.state
+      this.index = items.findIndex(entry => entry.id === item.id)
+      this.state.currentLibraryId = item.id
+      this.state.lastAppliedAt = Date.now()
+      this.state.appliedCount += 1
+      this.state.message = undefined
     } catch (error) {
-      this.state.message = `轮换应用失败：${errorMessage(error)}`
+      if (generation !== this.generation) return this.state
+      this.state.message = '轮换应用失败：' + errorMessage(error)
     }
-    if (settings.rotation.enabled) this.schedule(settings.rotation)
+    if (settings.backgroundEnabled && settings.rotation.enabled) {
+      this.state.running = true
+      this.state.nextAt = undefined
+      this.schedule(settings.rotation)
+    }
     this.emit()
     await this.persist()
     return this.state
@@ -111,7 +143,15 @@ class RotationService {
     this.timer = setTimeout(() => {
       this.timer = null
       // 定时轮换是常驻后台任务：失败时用户只会看到「壁纸不换了」，必须留痕。
-      void this.next().catch(error => { void logMessage('warn', 'rotation', `自动轮换失败：${errorMessage(error)}`) })
+      const generation = this.generation
+      void this.next().catch(error => {
+        if (generation !== this.generation) return
+        this.state.running = false
+        this.state.nextAt = undefined
+        this.state.message = '自动轮换失败：' + errorMessage(error)
+        this.emit()
+        void logMessage('warn', 'rotation', this.state.message)
+      })
     }, Math.max(1_000, nextAt - now))
   }
 

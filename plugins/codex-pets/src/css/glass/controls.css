@@ -102,43 +102,7 @@
   background: var(--glass-row-selected);
 }
 
-/* ── 排序分段 ─────────────────────────────────────────────── */
-
-html[data-pk-glass] .cp-sorts {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  max-width: 100%;
-  padding: 3px;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-pill);
-  background: color-mix(in srgb, var(--surface) 44%, transparent);
-  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
-}
-
-#root .cp-sort {
-  min-height: 26px;
-  padding: 2px var(--glass-space-3);
-  color: var(--text-2);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-pill);
-  background: transparent;
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-medium);
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
-}
-
-#root .cp-sort:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
-
-#root .cp-sort.is-active {
-  color: var(--glass-accent-ink);
-  border-color: var(--glass-line);
-  background: var(--glass-row-selected);
-  font-weight: var(--glass-weight-semibold);
-}
-
-/* 筛选面板里的分段按钮：同一套语言，但选中态用强调底，和主排序区分。 */
+/* 筛选弹窗中的分类选择。 */
 #root .cp-seg {
   min-height: 26px;
   padding: 2px var(--glass-space-3);
@@ -223,11 +187,11 @@ html[data-pk-glass] .cp-sorts {
 
 /* ── 降级 ─────────────────────────────────────────────────── */
 
-:root[data-anim="low"] :is(.cp-btn, .cp-nav-btn, .cp-sort, .cp-tag, .cp-seg, .cp-pager-btn) {
+:root[data-anim="low"] :is(.cp-btn, .cp-nav-btn, .cp-tag, .cp-seg, .cp-pager-btn) {
   transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.cp-btn, .cp-nav-btn, .cp-sort, .cp-tag, .cp-seg, .cp-pager-btn) { transition: none; }
+  :is(.cp-btn, .cp-nav-btn, .cp-tag, .cp-seg, .cp-pager-btn) { transition: none; }
   .cp-btn:active:not(:disabled), .cp-nav-btn:active:not(:disabled), .cp-pager-btn:active:not(:disabled) { transform: none; }
 }

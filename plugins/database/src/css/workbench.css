@@ -8,12 +8,6 @@ button { touch-action: manipulation; }
 .wb-page-title { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; }
 .wb-page-title p { margin: 5px 0; }
 .wb-search { width: 100%; min-height: 32px; background: var(--db-field-bg); color: var(--text); border: 1px solid var(--wb-field-border, var(--border-strong)); border-radius: 6px; padding: 6px 9px; }
-/* 空状态：标题与按钮竖排居中，按钮和分割线之间留出间距，不贴在一起 */
-.wb-empty { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 16px 12px; text-align: center; color: var(--text-2); line-height: 1.6; }
-.wb-structure-layout > :is([data-objects], [data-definition]) > .wb-empty:only-child { min-height: 100%; }
-.wb-empty strong { font-size: 13px; color: var(--text); font-weight: 600; }
-.wb-empty p { max-width: 54ch; margin: 0; }
-.wb-empty .btn { margin-top: 2px; }
 .wb-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 16px 0 10px; }
 .wb-section-heading > span { font-size: 11px; color: var(--text-3); }
 .wb-database-label { font-size: 11px; color: var(--text-3); white-space: nowrap; }
@@ -91,7 +85,6 @@ button { touch-action: manipulation; }
 .wb-diff-property[data-field-different=true] { background: var(--warn-soft); box-shadow: inset 2px 0 0 var(--warn, #a86600); }
 .wb-diff-property-name { min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
 .wb-diff-property-value { min-width: 0; color: var(--text); font: 12px/1.55 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; }
-.wb-diff-empty { height: 96px; color: var(--text-3); text-align: center; }
 .wb-compare-state { display: flex; grid-column: 1 / -1; align-items: center; gap: 12px; min-height: 112px; padding: 16px; }
 .wb-compare-state-symbol { display: grid; width: 30px; height: 30px; flex: none; place-items: center; border: 1px solid currentColor; border-radius: 50%; background: var(--surface-2); color: var(--text-2); font: 700 13px/1 var(--mono); }
 .wb-compare-state[data-state=error] .wb-compare-state-symbol { color: var(--danger); }
@@ -104,10 +97,6 @@ button { touch-action: manipulation; }
 @media (max-height: 400px) {
   .app[data-surface=quick] .wb-page-title { margin-bottom: 8px; }
   .app[data-surface=quick] .wb-search { min-height: 29px; padding: 5px 8px; flex: none; font-size: 12px; }
-  .app[data-surface=quick] .wb-empty { padding: 12px; }
-  .app[data-surface=quick] .wb-structure-layout > :is([data-objects], [data-definition]) > .wb-empty:only-child { min-height: 100%; }
-.wb-empty strong { font-size: 12px; }
-  .app[data-surface=quick] .wb-empty p { font-size: 11px; }
   .app[data-surface=quick] .grid-body { min-height: 30px; }
 }
 
@@ -227,12 +216,10 @@ body:has(.app[data-surface=quick]) .enest-float-tip { display: none !important; 
 .wb-observe-badge.tone-idle { background: color-mix(in srgb, var(--text-3) 14%, transparent); color: var(--text-2); }
 .wb-observe-badge.tone-wait { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .wb-observe-badge.tone-bad { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
-/* 加载骨架 */
-.wb-observe-skeleton { display: grid; gap: 8px; padding: 4px 0; }
-.wb-observe-sk-row { height: 24px; border-radius: 5px; background: var(--surface-2); animation: wb-observe-pulse 1.5s ease-in-out infinite alternate; }
-.wb-observe-sk-row:nth-child(1) { width: 88%; } .wb-observe-sk-row:nth-child(2) { width: 96%; } .wb-observe-sk-row:nth-child(3) { width: 92%; } .wb-observe-sk-row:nth-child(4) { width: 78%; } .wb-observe-sk-row:nth-child(5) { width: 90%; } .wb-observe-sk-row:nth-child(6) { width: 84%; }
-@keyframes wb-observe-pulse { from { opacity: 1; } to { opacity: .56; } }
-@media (prefers-reduced-motion: reduce) { .wb-observe-sk-row { animation: none; } }
+/* 资源页扣除工具栏，结构页直接使用整个定义区。 */
+.wb-observe:has([data-inspection] > .pk-loading-state),
+.wb-page > [data-definition]:only-child:has(> .pk-loading-state) { min-height: 100%; }
+.wb-observe [data-inspection]:has(> .pk-loading-state) { flex: 1; display: flex; flex-direction: column; }
 /* 空态卡 */
 .wb-observe-card { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 18px 0; color: var(--text-2); }
 .wb-observe-card .nav-icon { width: 26px; height: 26px; opacity: .6; }

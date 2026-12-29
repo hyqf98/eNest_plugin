@@ -7,6 +7,7 @@ export interface BackendContext {
   protocolVersion: number
   pluginId: string
   appDataPath: string
+  pluginDataPath?: string
   packagePath: string
   appExecPath: string
   pageOrigin: string | null
@@ -79,6 +80,7 @@ export function initializeRuntime(message: Record<string, unknown>): void {
     protocolVersion: 1,
     pluginId: owner,
     appDataPath: record.appDataPath as string,
+    pluginDataPath: typeof record.pluginDataPath === 'string' ? record.pluginDataPath : undefined,
     packagePath: record.packagePath as string,
     appExecPath: record.appExecPath as string,
     pageOrigin: typeof record.pageOrigin === 'string' ? record.pageOrigin : null,

@@ -6,10 +6,11 @@
  * 3. 总量有上限，超了从最旧的文件删起。
  * 文件名是本地日期（YYYY-MM-DD），一行一帧，字段顺序固定，便于流式解析。
  */
-import { appendFile, mkdir, readdir, stat, unlink } from 'node:fs/promises'
-import { createReadStream } from 'node:fs'
+import { appendFile, copyFile, lstat, mkdir, readdir, realpath, stat, unlink } from 'node:fs/promises'
+import { constants, createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { join } from 'node:path'
+import type { HistoryConfig } from './recorder'
 
 export interface HistoryFrame {
   /** 帧的时间戳，毫秒 */
@@ -38,7 +39,52 @@ export interface HistoryRange {
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export class HistoryStore {
-  constructor(private readonly directory: string) {}
+  constructor(private readonly directory: string, private readonly legacy?: string) {}
+
+  /** 旧目录只在设置页检查，必须手动确认后复制。不覆盖已记录的日期。 */
+  private async legacyFiles(config: HistoryConfig) {
+    if (!this.legacy || await realpath(this.legacy).catch(() => '') !== this.legacy) return []
+    const current = new Set(await this.list())
+    const files: string[] = []
+    const now = Date.now()
+    const entries = await readdir(this.legacy, { withFileTypes: true })
+    let remaining = config.maxBytes
+    for (const name of current) remaining -= (await lstat(join(this.directory, name))).size
+    for (const entry of entries.sort((a, b) => b.name.localeCompare(a.name))) {
+      if (remaining <= 0) break
+      if (!entry.isFile() || !/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(entry.name) || current.has(entry.name)) continue
+      const day = Date.parse(entry.name.slice(0, 10) + 'T00:00:00')
+      if (!Number.isFinite(day) || day < now - config.keepDays * DAY_MS || day > now) continue
+      const source = join(this.legacy, entry.name)
+      const info = await lstat(source)
+      if (!info.isFile() || !info.size || info.size > remaining || await realpath(source) !== source) continue
+      files.push(entry.name)
+      remaining -= info.size
+    }
+    return files
+  }
+
+  async legacyAvailable(config: HistoryConfig) {
+    return this.legacy && (await this.legacyFiles(config)).length ? this.legacy : ''
+  }
+
+  async importHistory(config: HistoryConfig) {
+    if (!this.legacy) return false
+    const files = await this.legacyFiles(config)
+    if (!files.length) return false
+    await mkdir(this.directory, { recursive: true, mode: 0o700 })
+    let copied = false
+    for (const name of files) {
+      const source = join(this.legacy, name)
+      if (!(await lstat(source)).isFile() || await realpath(source) !== source) continue
+      try {
+        await copyFile(source, join(this.directory, name), constants.COPYFILE_EXCL)
+        copied = true
+      } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error }
+    }
+    await this.prune(config.keepDays, config.maxBytes)
+    return copied
+  }
 
   /** 文件名用本地日期，和用户看到的「哪一天」一致 */
   private fileFor(at: number): string {
@@ -79,7 +125,8 @@ export class HistoryStore {
 
   async clear(): Promise<void> {
     for (const file of await this.list()) {
-      await unlink(join(this.directory, file)).catch(() => undefined)
+      try { await unlink(join(this.directory, file)) }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
     }
   }
 
@@ -99,7 +146,8 @@ export class HistoryStore {
       const day = Date.parse(`${item.name.slice(0, 10)}T00:00:00`)
       const tooOld = Number.isFinite(day) && day < deadline
       if (tooOld || total > maxBytes) {
-        await unlink(join(this.directory, item.name)).catch(() => undefined)
+        try { await unlink(join(this.directory, item.name)) }
+        catch { continue }
         total -= item.bytes
         removed++
       }

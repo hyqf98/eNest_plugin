@@ -23,7 +23,7 @@ export function useMasonry(items, { minColumnWidth = 220, gap = 14 } = {}) {
   const [, bump] = useState(0)
 
   /* 列数：按容器宽度算，宽度变化时重算。
-     必须跟着「容器什么时候出现」走：灵感页刚切进来时先渲染骨架屏，列容器要等数据到了才有。
+     必须跟着「容器什么时候出现」走：灵感页刚切进来时先显示加载提示，列容器要等数据到了才有。
      普通的 ref 对象不会因为容器后来才挂载而触发重渲染，列数会一直停在初始的 1。 */
   useLayoutEffect(() => {
     if (!container) return

@@ -30,14 +30,6 @@ html[data-pk-glass] .cc-icon-btn {
   height: 28px;
 }
 
-html[data-pk-glass] .cc-detail-empty-title {
-  margin-bottom: var(--glass-space-1);
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-semibold);
-  color: var(--text);
-}
-html[data-pk-glass] .cc-detail-empty-body { font-size: var(--glass-text-sm); line-height: 1.55; }
-
 html[data-pk-glass] .cc-detail-scroll { padding: 0 var(--glass-space-4) var(--glass-space-4); }
 
 /* ── 分节 ─────────────────────────────────────────────────── */

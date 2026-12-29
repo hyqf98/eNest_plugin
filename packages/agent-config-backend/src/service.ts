@@ -15,21 +15,22 @@ import type { AgentAdapter, AgentAppStatus, AgentBackupEntry, AgentAssetInput, A
 export type * from './contracts'
 export { mergeJsonConfig, mergeTomlConfig, mergeYamlConfig, tomlValue } from './merge'
 
-export interface AgentConfigOptions { homePath: string; appDataPath: string }
+export interface AgentConfigOptions { homePath: string; appDataPath: string; pluginDataPath?: string }
 
 export function createAgentConfigService(options: AgentConfigOptions) {
-  const backupBase = join(dirname(options.appDataPath), 'agent-config-backups')
+  const legacyBase = join(dirname(options.appDataPath), 'agent-config-backups')
+  const backupBase = options.pluginDataPath ? join(options.pluginDataPath, 'backups') : legacyBase
   const logWarn = (category: string, message: string) => console.warn(`[${category}] ${message}`)
   const HOME = realpathSync(options.homePath)
   const adapterEnv = resolveAdapterEnv({ home: HOME })
   const desktopRoot = adapterEnv.desktopRoot
   // 环境变量可以把某个应用的配置指到用户目录之外（如 D 盘、外接盘），这些根目录一并放行
-  const safe = createSafeFiles(options.homePath, backupBase, [desktopRoot, ...adapterExtraRoots(adapterEnv)])
+  const safe = createSafeFiles(options.homePath, backupBase, [legacyBase, desktopRoot, ...adapterExtraRoots(adapterEnv)])
   const { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } = safe
   const AGENT_ADAPTERS = createAgentAdapters(HOME, desktopRoot, { existsSync, readFileSync }, adapterEnv)
   const findAdapter = (app: string): AgentAdapter => findAdapterIn(AGENT_ADAPTERS, app)
-  const backupStore = createBackupStore(options.appDataPath, { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync, rmSync })
-  const { backupDir, listBackupIds, pruneBackups, createBackup, newBackupId, backupIdPattern } = backupStore
+  const backupStore = createBackupStore(options.appDataPath, { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync, rmSync }, backupBase)
+  const { backupDir, locateBackup, pruneBackups, createBackup, newBackupId, backupIdPattern } = backupStore
   const sessions = createSessionsService({ existsSync, statSync, openSync, unlinkSync })
   const assets = createAssetsService({ existsSync, readdirSync, statSync, mkdirSync, readFileSync, writeFileSync, checked: safe.checked, assertTree: safe.assertTree })
   const live = createLiveService({ existsSync, readFileSync })
@@ -176,7 +177,7 @@ export function createAgentConfigService(options: AgentConfigOptions) {
     if (input.confirmed !== true) throw new Error('Restore requires confirmation')
     const id = String(input?.id ?? '')
     if (!backupIdPattern.test(id)) throw new Error('invalid backup id')
-    const dir = join(backupDir(adapter.app), id)
+    const dir = locateBackup(adapter.app, id)
     if (!existsSync(dir)) throw new Error(`backup not found: ${id}`)
     const targets: Array<{ target: string; name: string; data: Buffer; previous: Buffer | undefined }> = []
     const usedNames = new Set<string>()

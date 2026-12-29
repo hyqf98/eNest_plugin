@@ -118,7 +118,6 @@
   list-style: none;
 }
 
-.pb-queue-empty { margin: auto; color: var(--text-3, #82888b); font-size: var(--fs-secondary); }
 
 .pb-task {
   display: grid;
@@ -165,21 +164,6 @@
   gap: 4px;
   color: var(--danger, #c54f46);
   white-space: nowrap;
-}
-
-.pb-task-bar {
-  height: 3px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--surface-2, #eeefed);
-}
-
-.pb-task-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--accent, #bd542b);
-  transition: width var(--pk-speed, 120ms) ease;
 }
 
 /* Tooltip 用 asChild，不产生包裹元素：复制按钮就是 <li> 的直接子元素 */
@@ -345,6 +329,8 @@
   scrollbar-gutter: stable;
 }
 
+.pb-gallery-body:has(> .pk-loading-state) { scrollbar-gutter: auto; }
+
 .pb-gallery-state {
   display: flex;
   flex-direction: column;
@@ -387,8 +373,7 @@
 
 .pb-tile-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-.pb-tile-broken,
-.pb-tile-loading {
+.pb-tile-broken {
   display: grid;
   place-items: center;
   width: 100%;
@@ -479,6 +464,8 @@
 
 @keyframes pb-fade { from { opacity: 0; } to { opacity: 1; } }
 
+.pb-lightbox > .pk-loading-state { color: #fff; }
+
 .pb-lightbox-image {
   max-width: 100%;
   max-height: calc(100% - 64px);
@@ -535,12 +522,6 @@
   overflow: auto;
 }
 
-.pb-settings-2col {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr);
-  gap: var(--pb-gap);
-}
-
 .pb-card { min-width: 0; padding: 8px; }
 
 .pb-card-head {
@@ -590,8 +571,6 @@
 
 .pb-bed-kind { flex: none; color: var(--text-3, #82888b); font-size: var(--fs-caption); }
 
-.pb-hint { margin: 0 0 12px; color: var(--text-2, #666c70); font-size: var(--fs-secondary); line-height: 1.6; }
-
 /* 表单 */
 .pb-prefs, .pb-bed-form-body {
   display: flex;
@@ -627,90 +606,15 @@
 
 .pb-form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
 
-/* 图床类型选择 */
-.pb-kind-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 10px;
-}
-
-.pb-kind {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--border, rgba(41, 44, 46, .08));
-  border-radius: var(--pb-card-radius);
-  background: transparent;
-  color: var(--text, #292c2e);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--pk-speed, 120ms) ease, background var(--pk-speed, 120ms) ease;
-}
-
-.pb-kind:hover { border-color: var(--border-strong, rgba(41, 44, 46, .16)); }
-
-.pb-kind.is-active {
-  border-color: var(--accent, #bd542b);
-  background: var(--accent-soft, rgba(189, 84, 43, .12));
-}
-
-.pb-kind-label { font-size: var(--fs-body); font-weight: var(--fw-semibold); }
-.pb-kind-summary { color: var(--text-2, #666c70); font-size: var(--fs-caption); line-height: 1.5; }
-
-/* 上传服务面板：两栏撑满——左边开关与状态，右边接口说明 */
+/* 上传服务与接口说明随内容宽度居中。 */
 .pb-service {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: minmax(0, auto);
   gap: var(--pb-gap);
   align-items: stretch;
   min-width: 0;
 }
-
-/* 第三张卡横跨整行：外部软件的配置示例 */
-.pb-service-usage { grid-column: 1 / -1; }
-
-.pb-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: pb-step;
-}
-
-.pb-steps li {
-  position: relative;
-  padding: 10px 12px 10px 38px;
-  border: 1px solid var(--border, rgba(41, 44, 46, .08));
-  border-radius: var(--pb-card-radius);
-  color: var(--text-2, #666c70);
-  font-size: var(--fs-secondary);
-  line-height: 1.6;
-  counter-increment: pb-step;
-}
-
-.pb-steps li::before {
-  content: counter(pb-step);
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent, #bd542b);
-  color: var(--accent-contrast, #fff);
-  font-size: var(--fs-badge);
-  font-weight: 600;
-}
-
-.pb-steps strong { color: var(--text, #292c2e); font-weight: var(--fw-semibold); }
-.pb-steps code { overflow-wrap: anywhere; }
 
 .pb-service > .pb-card {
   display: flex;
@@ -804,8 +708,6 @@
   .pb-dropzone-icon { width: 48px; height: 48px; margin-bottom: 10px; }
   .pb-dropzone-title { font-size: var(--fs-card-title); }
 
-  .pb-settings-2col { grid-template-columns: minmax(0, 1fr); }
-  .pb-service { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* 更窄（Quick 级别）：相册瓦片不小于 108px */

@@ -5,7 +5,7 @@
  * 菜单项由组合根作为视图的动作依赖提供，视图不再反向导入本模块。
  * 档案级动作统一走 actions.js，导入导出走 assets-io.js；本层单向调用渲染刷新。
  */
-import { api, store, sessions, state, isQuickSurface, toast, err, promptDialog, confirmDialog, activeSession, historyOwner } from './core.js'
+import { api, store, sessions, state, isQuickSurface, canOpenLocal, toast, err, promptDialog, confirmDialog, activeSession, historyOwner } from './core.js'
 import { renderRight, renderSessionTabs } from './render.js'
 import { renderLeft } from './render-tree.js'
 import { setActiveTab, mountActiveTerminal, persistWorkspace, orderPinnedTabs, openLocal } from './sessions.js'
@@ -15,6 +15,7 @@ import { fillHint, runHint, bumpFont } from './commands.js'
 import { openProfileForm } from './profile-form.js'
 import { actions } from './actions.js'
 import { exportAssets, importAssets, exportSnippets } from './assets-io.js'
+import { sshResourceWidget } from '../launch-index.js'
 
 /* ========== 会话工具项（监控 / 文件）：活动会话失效时置灰 ========== */
 export function sessionToolItems(session) {
@@ -260,6 +261,8 @@ export function sideMoreItems() {
   return [
     { primary: true, label: '新建连接', onAct: () => openProfileForm(null) },
     { label: '新建分组', onAct: () => void newGroup('') },
+    ...(canOpenLocal() ? [{ label: '新建本机终端', onAct: () => openLocal() }] : []),
+    ...(!isQuickSurface() ? [{ label: '打开服务器资源小组件', onAct: () => sshResourceWidget.open() }] : []),
     ...(isQuickSurface() ? [{ label: '在桌面展开', onAct: () => api.raw?.ui?.openInShell?.() }] : []),
     ...(!isQuickSurface() && s?.status === 'connected' ? [{
       label: document.querySelector('.wb-right:not([hidden])') ? '收起工具栏' : '打开文件工具栏',

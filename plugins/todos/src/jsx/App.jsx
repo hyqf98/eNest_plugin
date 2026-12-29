@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { readPickedFile } from '@enest/plugin-kit/file-inputs'
 import { Button, MoreMenu, Dialog, DialogContent, DialogOverlay, DialogTitle, Input } from '../ui/index.jsx'
 import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
 import { KEY, normalize, readTodos, uid } from '../js/tasks.js'
@@ -42,6 +43,8 @@ export function App({ onReady }) {
   const [list, setList] = useState('全部清单')
   const [selectedId, setSelectedId] = useState('')
   const [checked, setChecked] = useState(() => new Set())
+  const [batchPending, setBatchPending] = useState(false)
+  const batchRef = useRef(null)
   const [undoSnapshot, setUndoSnapshot] = useState(null)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -142,45 +145,95 @@ export function App({ onReady }) {
     return 0
   }, [])
 
-  /** 持久化：立即写盘。界面不再显示「保存中/已保存」状态；失败走 toast。 */
-  const persist = useCallback(async (snapshot) => {
-    const kit = kitRef.current
-    if (!kit || !stateRef.current.ready) return
-    try {
-      await kit.save(KEY, { version: 2, tasks: snapshot.tasks, lists: snapshot.lists })
-    } catch (e) {
-      kit.toast(e.message, 'error')
-    }
-  }, [])
+  // 日常编辑按键排队写入。批量操作和关窗会核对最新快照，写入错误须传回调用方。
+  const writeSnapshot = useCallback(({ tasks, lists }) => (
+    kitRef.current.save(KEY, { version: 2, tasks, lists })
+  ), [])
 
-  /** 立即保存当前状态（等价原 save：防抖由各编辑路径自带） */
-  const saveNow = useCallback(
-    (patchTasks, patchLists) => {
-      clearTimeout(saveTimer.current)
-      const snapshot = {
-        tasks: patchTasks ?? stateRef.current.tasks,
-        lists: patchLists ?? stateRef.current.lists,
-      }
-      void persist(snapshot)
-    },
-    [persist],
-  )
+  const persist = useCallback(async () => {
+    if (!stateRef.current.ready) return
+    if (batchRef.current) await batchRef.current
+    return writeSnapshot(stateRef.current).catch(error => kitRef.current.toast(error.message, 'error'))
+  }, [writeSnapshot])
 
-  /** 编辑任务字段 + 防抖保存（等价原 detail 250ms 防抖） */
-  const patchTask = useCallback(
-    (id, patch) => {
-      const now = Date.now()
-      setTasks(previous => previous.map(task => task.id === id ? { ...task, ...patch, updatedAt: now } : task))
-      clearTimeout(saveTimer.current)
-      saveTimer.current = setTimeout(() => void persist(stateRef.current), 250)
-    },
-    [persist],
-  )
+  const saveNow = useCallback((patchTasks, patchLists) => {
+    clearTimeout(saveTimer.current)
+    const current = stateRef.current
+    stateRef.current = { ...current, tasks: patchTasks ?? current.tasks, lists: patchLists ?? current.lists }
+    return persist()
+  }, [persist])
+
+  const patchTask = useCallback((id, patch) => {
+    const now = Date.now()
+    const current = stateRef.current
+    const tasks = current.tasks.map(task => task.id === id ? { ...task, ...patch, updatedAt: now } : task)
+    stateRef.current = { ...current, tasks }
+    setTasks(tasks)
+    clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(persist, 250)
+  }, [persist])
 
   /** 快照供撤销（等价原 checkpoint） */
   const checkpoint = useCallback(() => {
     setUndoSnapshot({ tasks: stateRef.current.tasks, lists: stateRef.current.lists })
   }, [])
+
+  // 提交期间允许继续编辑。每次从未应用批量动作的最新列表合并，避免重复导入。
+  const applyBatch = async (transform, selection) => {
+    const kit = kitRef.current
+    if (batchRef.current) {
+      kit.toast('上一批任务正在保存，请稍后重试。')
+      return false
+    }
+    setBatchPending(true)
+    clearTimeout(saveTimer.current)
+    const commit = async () => {
+      try {
+        await writeSnapshot(stateRef.current)
+        await kit.flush()
+        let before, result
+        do {
+          before = stateRef.current
+          result = transform(before)
+          await api.storage.commit([{ op: 'set', key: KEY, value: { version: 2, ...result } }])
+        } while (before.tasks !== stateRef.current.tasks || before.lists !== stateRef.current.lists)
+
+        stateRef.current = { ...stateRef.current, ...result }
+        setUndoSnapshot({ tasks: before.tasks, lists: before.lists })
+        setTasks(result.tasks)
+        setLists(result.lists)
+        if (selection) setChecked(current => current === selection ? new Set() : current)
+        return true
+      } catch (error) {
+        // 恢复独立编辑，覆盖上一笔可能已提交的临时结果。批量选择和撤销历史留给重试。
+        try {
+          await writeSnapshot(stateRef.current)
+          await kit.flush()
+          kit.toast('批量保存失败，请重试。' + error.message, 'error')
+        } catch (restoreError) {
+          kit.toast('任务尚未保存，请保留窗口并重试。' + restoreError.message, 'error')
+        }
+        return false
+      } finally {
+        batchRef.current = null
+        setBatchPending(false)
+      }
+    }
+    batchRef.current = commit()
+    return batchRef.current
+  }
+
+  const updateSelected = action => {
+    const now = Date.now()
+    const selected = action === 'archiveDone' ? new Set(tasks.filter(task => task.done && !task.archived).map(task => task.id)) : checked
+    void applyBatch(current => ({
+      lists: current.lists,
+      tasks: current.tasks.map(task => {
+        if (!selected.has(task.id)) return task
+        return action === 'done' ? { ...task, done: true, updatedAt: now } : { ...task, archived: true, updatedAt: now }
+      }),
+    }), action === 'archiveDone' ? null : checked)
+  }
 
   /** 添加任务；listOverride 来自新增弹框的清单选择，缺省沿用当前视图的清单。 */
   const addTask = useCallback(
@@ -512,8 +565,10 @@ export function App({ onReady }) {
     })()
     const offClose = api?.onBeforeClose?.(async () => {
       await initialized
+      if (batchRef.current) await batchRef.current
       clearTimeout(saveTimer.current)
-      return persist(stateRef.current)
+      if (stateRef.current.ready) await writeSnapshot(stateRef.current)
+      return kit.flush()
     })
     return () => {
       alive = false
@@ -597,17 +652,26 @@ export function App({ onReady }) {
     }
   }
 
+  const selectList = name => {
+    setList(name)
+    if (compactNav) setNavPinned(false)
+    navBindingRef.current?.hide()
+  }
+
   const submitListForm = (e) => {
     e.preventDefault()
     const name = listNameRef.current?.value.trim()
-    if (name && !lists.includes(name)) {
-      const next = [...lists, name]
-      setLists(next)
-      setList(name)
-      setListFormOpen(false)
-      if (listNameRef.current) listNameRef.current.value = ''
-      saveNow(undefined, next)
+    if (!name || name === '全部清单' || lists.includes(name)) {
+      kitRef.current?.toast(!name ? '请填写清单名称' : '清单名称已使用，请换一个名称', 'error')
+      listNameRef.current?.focus()
+      return
     }
+    const next = [...lists, name]
+    setLists(next)
+    selectList(name)
+    setListFormOpen(false)
+    if (listNameRef.current) listNameRef.current.value = ''
+    saveNow(undefined, next)
   }
 
   // —— MCP 工具面：复用现有 mutation + persist 路径（checkpoint / saveNow / patchTask），
@@ -710,6 +774,7 @@ export function App({ onReady }) {
         }
       },
       addList(name) {
+        if (name === '全部清单') throw new Error('请换一个清单名称')
         const { lists } = stateRef.current
         if (lists.includes(name)) return { name, existed: true }
         const next = [...lists, name]
@@ -718,6 +783,7 @@ export function App({ onReady }) {
         return { name, existed: false }
       },
       renameList(from, to) {
+        if (to === '全部清单') throw new Error('请换一个清单名称')
         const { tasks, lists } = stateRef.current
         if (!lists.includes(from)) throw new Error(`未找到清单「${from}」`)
         if (lists.includes(to)) throw new Error(`清单「${to}」已存在`)
@@ -758,16 +824,17 @@ export function App({ onReady }) {
     try {
       const [f] = await api.localFiles.pick({ kind: 'file', access: 'read' })
       if (!f) return
-      if (f.size > 5e6) throw Error('导入文件不能超过 5 MB')
-      const data = JSON.parse(await api.localFiles.read({ handleId: f.id, encoding: 'text', maxBytes: 5000000 }))
-      const incoming = Array.isArray(data) ? data : data.tasks
-      if (!Array.isArray(incoming) || incoming.some((t) => !t || typeof t.text !== 'string')) throw Error('任务文件格式不正确')
-      checkpoint()
-      const merged = [...stateRef.current.tasks, ...incoming.map((t) => normalize({ ...t, id: uid() }))]
-      const nextLists = [...new Set([...stateRef.current.lists, ...merged.map((t) => t.list)])]
-      setTasks(merged)
-      setLists(nextLists)
-      saveNow(merged, nextLists)
+      const data = JSON.parse(await readPickedFile(api.localFiles, f, { maxBytes: 5e6, tooLarge: '导入文件不能超过 5 MB' }))
+      const incoming = Array.isArray(data) ? data : data?.tasks
+      const listNames = Array.isArray(data) ? [] : data?.lists ?? []
+      if (!Array.isArray(incoming) || incoming.some(t => !t || typeof t.text !== 'string')) throw Error('任务文件格式不正确')
+      if (!Array.isArray(listNames) || listNames.some(name => typeof name !== 'string' || !name.trim())) throw Error('清单名称格式不正确')
+      const imported = incoming.map(t => normalize({ ...t, id: uid() }))
+      const saved = await applyBatch(current => ({
+        tasks: [...current.tasks, ...imported],
+        lists: [...new Set([...current.lists, ...listNames, ...imported.map(t => t.list)])],
+      }))
+      if (!saved) return
       kit.toast(`已导入 ${incoming.length} 条任务`)
     } catch (e) {
       kit?.toast(e.message, 'error')
@@ -794,15 +861,26 @@ export function App({ onReady }) {
   const subDone = selectedTask ? selectedTask.subtasks.filter((s) => s.done).length : 0
   const subAll = selectedTask ? selectedTask.subtasks.length : 0
   const subPct = subAll ? Math.round((subDone / subAll) * 100) : 0
-  const canArchiveDone = tasks.some(task => task.done && !task.archived)
+  const doneCount = tasks.filter(task => task.done && !task.archived).length
+  const selectedCount = tasks.filter(task => checked.has(task.id)).length
+  const hiddenCount = selectedCount - rows.filter(task => checked.has(task.id)).length
   const hasQuery = Boolean(query.trim())
   const emptyTitle = hasQuery ? '没有匹配的任务' : EMPTY_VIEWS[view]
   const emptyHint = hasQuery ? '换个关键词或调整筛选。'
-    : view === 'all' ? '在上方添加一条任务。' : '切换到「全部」查看其他任务。'
+    : view === 'all' ? '点击「新增任务」添加第一条任务。' : '切换到「全部」查看其他任务。'
+
+  const navigationToggle = (
+    <button ref={navToggleRef} type="button" className="pk-btn pk-btn-ghost nav-toggle"
+      aria-controls="todo-navigation" aria-expanded={!navCollapsed || navPeek}
+      aria-label={navCollapsed ? '展开清单导航' : '收起清单导航'}
+      title={navCollapsed ? '展开清单导航' : '收起清单导航'} onClick={toggleNavigation}
+      dangerouslySetInnerHTML={{ __html: pkIcon('sidebar') }} />
+  )
 
   return (
     <>
       <header className="shell-only todo-head">
+        {!quick && navigationToggle}
         <div className="todo-date">
           {list !== '全部清单' && <strong>{list}</strong>}
           <time dateTime={day}>{new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })}</time>
@@ -819,15 +897,16 @@ export function App({ onReady }) {
             kitRef.current?.setQuery(e.target.value)
           }}
         />
-        <MoreMenu
+        {!quick && <button type="button" className="pk-btn pk-btn-primary task-add" disabled={!ready} onClick={openComposer}>新增任务</button>}
+        {!quick && <MoreMenu
           label="更多"
           ariaLabel="待办操作"
           buttonClassName="header-more"
           items={[
             { key: 'export', label: '导出任务…', disabled: !ready, onSelect: exportTasks },
-            ...(compactNav ? [{ key: 'import', label: '导入任务…', disabled: !ready, onSelect: importTasks }] : []),
+            ...(compactNav ? [{ key: 'import', label: '导入任务…', disabled: !ready || batchPending, onSelect: importTasks }] : []),
           ]}
-        />
+        />}
         {!quick && <SettingsGear onClick={() => setSettingsOpen(true)} />}
       </header>
       <div className={`workspace${navCollapsed ? ' sidebar-collapsed' : ''}`} data-detail={detailOpen} data-nav-compact={compactNav ? 'true' : 'false'}>
@@ -841,53 +920,50 @@ export function App({ onReady }) {
                       ? open.length
                       : tasks.filter((t) => t.list === name && !t.done && !t.archived).length
                   return (
-                    <button key={name} data-list={name} className={`pk-btn pk-btn-ghost nav-item${name === list ? ' active' : ''}`} onClick={() => setList(name)}>
+                    <button key={name} data-list={name} title={name} aria-pressed={name === list}
+                      className={`pk-btn pk-btn-ghost nav-item${name === list ? ' active' : ''}`} onClick={() => selectList(name)}>
+                      <span className="nav-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(name === '全部清单' ? 'grid' : 'list') }} />
                       <span className="nav-name">{name}</span>
-                      {count ? <span className="nav-count">{count}</span> : ''}
+                      <span className="nav-count" aria-label={count + ' 项未完成'}>{count}</span>
                     </button>
                   )
                 })
-              : <p className="pk-empty-state">{failed ? '清单暂不可用' : '正在读取清单…'}</p>}
+              : failed && <p className="pk-empty-state is-compact"><span>清单暂不可用</span></p>}
           </div>
           <button id="new-list" className="pk-btn pk-btn-ghost" disabled={!ready} onClick={() => {
             setListFormOpen(true)
             requestAnimationFrame(() => listNameRef.current?.focus())
           }}>
-            <span className="nav-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
             新建清单
           </button>
           <form id="list-form" hidden={!listFormOpen} onSubmit={submitListForm}>
             <input id="list-name" ref={listNameRef} placeholder="清单名称" maxLength={50} aria-label="新清单名称" />
             <div className="list-form-actions">
-              <button className="pk-btn pk-btn-primary pk-btn-sm">创建</button>
-              <button type="button" id="cancel-list" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => setListFormOpen(false)}>取消</button>
+              <button type="button" id="cancel-list" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => {
+                if (listNameRef.current) listNameRef.current.value = ''
+                setListFormOpen(false)
+              }}>取消</button>
+              <button type="submit" className="pk-btn pk-btn-primary pk-btn-sm">创建</button>
             </div>
           </form>
           {!compactNav && <>
             <hr />
-            <button id="import" className="pk-btn pk-btn-ghost" disabled={!ready} onClick={importTasks}>
+            <button id="import" className="pk-btn pk-btn-ghost" disabled={!ready || batchPending} onClick={importTasks}>
               <span className="nav-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('upload') }} />
               导入任务
             </button>
           </>}
         </nav>
         <section className="list-pane">
-          {!quick && ready && <section className="todo-overview" aria-label="今日进度">
+          {!quick && ready && <section className="todo-overview" data-empty={!totalToday} aria-label="今日进度">
             <button type="button" className="today-progress" onClick={() => setView('today')} aria-label="查看今天到期和已过期的任务">
               <span className="today-ring" style={{ '--done-angle': pct * 3.6 + 'deg' }} aria-hidden="true" />
               <span><strong>今天完成 {doneToday} 项</strong><small>{pendingToday ? '还有 ' + pendingToday + ' 项待处理' : '今天没有待办到期'}</small></span>
             </button>
-            <button type="button" className="pk-btn pk-btn-primary task-add" onClick={openComposer}>
-              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} /> 新增任务
-            </button>
           </section>}
           <div className="list-toolbar">
             <div className="list-filters">
-              <button ref={navToggleRef} type="button" className="pk-btn pk-btn-ghost nav-toggle"
-                aria-controls="todo-navigation" aria-expanded={!navCollapsed || navPeek}
-                aria-label={navCollapsed ? '展开清单导航' : '收起清单导航'}
-                title={navCollapsed ? '展开清单导航' : '收起清单导航'} onClick={toggleNavigation}
-                dangerouslySetInnerHTML={{ __html: pkIcon('sidebar') }} />
+              {quick && navigationToggle}
               <div className="filters" id="filters" role="group" aria-label="任务筛选" hidden={!ready}>
                 {Object.entries(LABELS).map(([key, label]) => {
                   const count = countFor(key)
@@ -900,18 +976,14 @@ export function App({ onReady }) {
                   )
                 })}
               </div>
-              {/* 新增入口收到筛选条末端：常驻输入框占掉了一整行，改成一个 + 图标，点开弹框填写。 */}
-              <div className="list-filters-tail">
-                <button type="button" id="composer-open" className="pk-iconbtn"
-                  aria-label="新增任务" title="新增任务" disabled={!ready}
-                  onClick={openComposer}
-                  dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
-                {quick && <MoreMenu ariaLabel="待办操作" items={[
+              {quick && <div className="list-filters-tail">
+                <button type="button" id="composer-open" className="pk-btn pk-btn-primary pk-btn-sm" disabled={!ready} onClick={openComposer}>新增任务</button>
+                <MoreMenu label="更多" ariaLabel="待办操作" items={[
                   { key: 'settings', label: '待办清单设置', onSelect: () => setSettingsOpen(true) },
                   { key: 'export', label: '导出任务…', disabled: !ready, onSelect: exportTasks },
-                  { key: 'import', label: '导入任务…', disabled: !ready, onSelect: importTasks },
-                ]} />}
-              </div>
+                  { key: 'import', label: '导入任务…', disabled: !ready || batchPending, onSelect: importTasks },
+                ]} />
+              </div>}
             </div>
           </div>
           <div
@@ -934,7 +1006,7 @@ export function App({ onReady }) {
                 <p className="pk-empty-hint">原数据已保留，请重新打开插件。</p>
               </div>
             ) : !ready ? (
-              <div className="pk-empty-state" role="status">正在读取任务…</div>
+              <div className="pk-loading-state" role="status">正在读取任务…</div>
             ) : rows.length ? (
               rows.map((t) => {
                 const ds = dueState(t)
@@ -1022,33 +1094,20 @@ export function App({ onReady }) {
               </div>
             )}
           </div>
-          <div className="batch shell-only" hidden={!ready || (!checked.size && !canArchiveDone)}>
-            <button id="batch-done" className="pk-btn pk-btn-sm" hidden={!checked.size} onClick={() => {
-              checkpoint()
-              const next = stateRef.current.tasks.map((t) => (checked.has(t.id) ? { ...t, done: true } : t))
-              setTasks(next)
-              setChecked(new Set())
-              saveNow(next)
-            }}>完成已选</button>
-            <button id="batch-archive" className="pk-btn pk-btn-sm" hidden={!checked.size} onClick={() => {
-              checkpoint()
-              const next = stateRef.current.tasks.map((t) => (checked.has(t.id) ? { ...t, archived: true } : t))
-              setTasks(next)
-              setChecked(new Set())
-              saveNow(next)
-            }}>归档已选</button>
-            <button id="clear-done" className="pk-btn pk-btn-sm" hidden={!canArchiveDone} onClick={() => {
-              checkpoint()
-              const next = stateRef.current.tasks.map((t) => (t.done ? { ...t, archived: true } : t))
-              setTasks(next)
-              saveNow(next)
-            }}>归档已完成</button>
+          <div className="batch shell-only" hidden={!ready || (!selectedCount && !doneCount)}>
+            {selectedCount > 0 && <span role="status">{batchPending ? '保存中，' : ''}已选 {selectedCount} 项{hiddenCount > 0 && '，含隐藏 ' + hiddenCount + ' 项'}</span>}
+            <button id="batch-done" className="pk-btn pk-btn-sm" disabled={batchPending} hidden={!selectedCount}
+              onClick={() => updateSelected('done')}>完成已选</button>
+            <button id="batch-archive" className="pk-btn pk-btn-sm" disabled={batchPending} hidden={!selectedCount}
+              onClick={() => updateSelected('archive')}>归档已选</button>
+            <button id="clear-done" className="pk-btn pk-btn-sm" disabled={batchPending} hidden={!doneCount}
+              onClick={() => updateSelected('archiveDone')}>归档所有清单已完成项（{doneCount}）</button>
           </div>
           <footer>
             <button
               id="undo"
               className="pk-btn pk-btn-ghost pk-btn-sm"
-              hidden={!undoSnapshot}
+              disabled={batchPending} hidden={!undoSnapshot}
               onClick={() => {
                 if (undoSnapshot) {
                   setTasks(undoSnapshot.tasks)
@@ -1072,10 +1131,10 @@ export function App({ onReady }) {
           </footer>
         </section>
         <aside className={`detail${detailOpen ? ' open' : ''}`} id="detail" ref={detailRef}>
-          {!selectedTask || !draft ? (
+          {!ready && !failed ? null : !selectedTask || !draft ? (
             <div className="pk-empty-state">
-              <strong className="pk-empty-title">{failed ? '暂无任务可显示' : ready ? '尚未选择任务' : '正在读取任务…'}</strong>
-              {ready && <p className="pk-empty-hint">从列表选择一项，查看或编辑任务详情。</p>}
+              <strong className="pk-empty-title">{failed ? '暂无任务可显示' : '尚未选择任务'}</strong>
+              {ready && rows.length > 0 && <p className="pk-empty-hint">从列表选择一项，查看或编辑任务详情。</p>}
               {quick && <Button variant="ghost" onClick={closeDetail}>返回列表</Button>}
             </div>
           ) : (

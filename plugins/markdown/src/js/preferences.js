@@ -96,19 +96,39 @@ export function sanitizeUserCss(css) {
 }
 
 async function readIndex() {
-  const a = api()
-  try {
-    const stored = await a?.storage?.get?.(THEME_INDEX_KEY)
-    return Array.isArray(stored) ? stored.filter((e) => e && typeof e.id === 'string') : []
-  } catch {
-    return []
-  }
+  const stored = await api()?.storage?.get?.(THEME_INDEX_KEY)
+  if (stored == null) return []
+  if (!Array.isArray(stored)) throw new Error('主题列表无法读取，请重新打开插件后再试')
+  return stored.filter(entry => entry && typeof entry.id === 'string')
 }
 
-async function writeIndex(list) {
-  const a = api()
-  await a?.storage?.set?.(THEME_INDEX_KEY, list)
-  try { await a?.storage?.flush?.() } catch { /* 尽力 */ }
+// 文件和索引分开持久化，替换、删除串行执行。先提交新索引，才可释放旧文件。
+let themeWrites = Promise.resolve()
+function enqueueThemeWrite(write) {
+  const result = themeWrites.then(write)
+  themeWrites = result.catch(() => {})
+  return result
+}
+
+async function writeIndex(list, id, fallbackCss) {
+  const storage = api().storage
+  const key = THEME_CSS_KEY_PREFIX + id
+  if (storage.commit) {
+    await storage.commit([
+      { op: 'set', key: THEME_INDEX_KEY, value: list },
+      fallbackCss ? { op: 'set', key, value: fallbackCss } : { op: 'remove', key },
+    ])
+    return
+  }
+  if (fallbackCss) await storage.set(key, fallbackCss)
+  await storage.set(THEME_INDEX_KEY, list)
+  if (!fallbackCss) await storage.remove(key)
+  await storage.flush()
+}
+
+async function releaseUnusedFile(fileId, list) {
+  if (!fileId || !list || list.some(entry => entry.fileId === fileId)) return
+  await api().storage.files?.remove?.(fileId).catch(() => {})
 }
 
 /**
@@ -118,7 +138,7 @@ async function writeIndex(list) {
 export async function loadUserThemes() {
   const list = []
   const seen = new Set()
-  const index = await readIndex()
+  const index = await readIndex().catch(() => [])
   for (const entry of index) {
     if (seen.has(entry.id)) continue
     seen.add(entry.id)
@@ -140,7 +160,11 @@ export async function loadUserThemes() {
  * 保存（或覆盖）一个用户 CSS 主题。
  * @returns {Promise<{ id: string, name: string, fileId?: string, storage: 'files'|'kv' }>}
  */
-export async function saveUserTheme(name, css) {
+export function saveUserTheme(name, css) {
+  return enqueueThemeWrite(() => saveTheme(name, css))
+}
+
+async function saveTheme(name, css) {
   const id = String(name).trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5-]+/g, '-').replace(/^-+|-+$/g, '') || `theme-${Date.now()}`
   const clean = sanitizeUserCss(css)
   if (!clean.trim()) throw new Error('CSS 内容为空')
@@ -155,18 +179,16 @@ export async function saveUserTheme(name, css) {
   } catch {
     // 宿主文件区不可用/超配额 → 退 KV
   }
-  if (!fileId) {
-    const a = api()
-    await a?.storage?.set?.(THEME_CSS_KEY_PREFIX + id, clean)
-    storage = 'kv'
-  }
-
   const next = index.filter((entry) => entry.id !== id)
   next.push({ id, name: String(name).trim() || id, ...(fileId ? { fileId } : {}), at: Date.now() })
-  await writeIndex(next)
-  if (previous?.fileId && previous.fileId !== fileId) {
-    try { await api()?.storage?.files?.remove?.(previous.fileId) } catch { /* 尽力回收 */ }
+  try {
+    await writeIndex(next, id, fileId ? undefined : clean)
+  } catch (error) {
+    // 回执丢失时重新读取，只有确定未被引用的新文件才能删除。
+    if (fileId) await releaseUnusedFile(fileId, await readIndex().catch(() => null))
+    throw error
   }
+  await releaseUnusedFile(previous?.fileId, next)
 
   // 尽力镜像到 backend themes/ 目录：老版本与手工管理都能看到
   try {
@@ -178,7 +200,7 @@ export async function saveUserTheme(name, css) {
 
 /** 读取主题 CSS（优先宿主私有文件区 → KV → backend 目录） */
 export async function readUserTheme(id) {
-  const index = await readIndex()
+  const index = await readIndex().catch(() => [])
   const entry = index.find((item) => item.id === id)
   if (entry?.fileId) {
     try {
@@ -207,17 +229,20 @@ export async function applyUserTheme(id, baseCss, current = () => true) {
 }
 
 /** 删除主题（回收宿主文件 + KV + backend 镜像） */
-export async function deleteUserTheme(id) {
-  const index = await readIndex()
-  const entry = index.find((item) => item.id === id)
-  if (entry?.fileId) {
-    try { await api()?.storage?.files?.remove?.(entry.fileId) } catch { /* 忽略 */ }
-  }
-  try { await api()?.storage?.remove?.(THEME_CSS_KEY_PREFIX + id) } catch { /* 忽略 */ }
-  await writeIndex(index.filter((item) => item.id !== id))
-  try {
-    await call('theme.delete', id)
-  } catch { /* backend 未授权 */ }
+export function deleteUserTheme(id) {
+  return enqueueThemeWrite(async () => {
+    const index = await readIndex()
+    const entry = index.find(item => item.id === id)
+    const next = index.filter(item => item.id !== id)
+    await writeIndex(next, id)
+    await releaseUnusedFile(entry?.fileId, next)
+    try {
+      await call('theme.delete', id)
+    } catch (error) {
+      // 旧主题只存在于后台，调用失败时不能向用户报告删除成功。
+      if (!entry) throw error
+    }
+  })
 }
 
 /**
@@ -229,8 +254,13 @@ export async function importUserThemeFromPicker() {
   const handles = await a?.localFiles?.pick?.({ kind: 'file', multiple: false, access: 'read' })
   const handle = handles?.[0]
   if (!handle) return null
-  if (!/\.css$/i.test(handle.name)) throw new Error('请选择 .css 文件')
-  const text = await a.localFiles.read({ handleId: handle.id, encoding: 'text', maxBytes: 4 * 1024 * 1024 })
+  let text
+  try {
+    if (!/\.css$/i.test(handle.name)) throw new Error('请选择 .css 文件')
+    text = await a.localFiles.read({ handleId: handle.id, encoding: 'text', maxBytes: 4 * 1024 * 1024 })
+  } finally {
+    await a.localFiles.release?.([handle.id]).catch(() => {})
+  }
   const name = handle.name.replace(/\.css$/i, '')
   const saved = await saveUserTheme(name, text)
   return { ...saved, css: sanitizeUserCss(text) }

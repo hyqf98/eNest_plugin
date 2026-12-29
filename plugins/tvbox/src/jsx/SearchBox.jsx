@@ -98,7 +98,9 @@ export function SearchBox({ keyword, setKeyword, onSearch, onOpenVod }) {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
       }}
     >
-      <span className="tb-searchbox-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
+      {suggesting ? <span className="enest-runner" aria-hidden="true" /> : (
+        <span className="tb-searchbox-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
+      )}
       <input
         type="search" placeholder="搜索影片" aria-label="搜索影片" aria-keyshortcuts="Control+k Meta+k"
         value={keyword}
@@ -142,7 +144,6 @@ export function SearchBox({ keyword, setKeyword, onSearch, onOpenVod }) {
             <>
               <div className="tb-searchbox-drop-head">
                 <span>最佳匹配</span>
-                {suggesting ? <span className="tb-muted">匹配中…</span> : null}
               </div>
               {suggest.map((v, i) => {
                 const idx = filteredHistory.length + i

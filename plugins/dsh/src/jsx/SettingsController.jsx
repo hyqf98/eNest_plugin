@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 const emptyResource = () => ({ data: null, loading: false, loaded: false, error: '' })
 const initialResources = () => Object.fromEntries(
-  ['settings', 'profiles', 'versions', 'remote', 'backups', 'logs', 'profile'].map((key) => [key, emptyResource()]),
+  ['settings', 'profiles', 'versions', 'remote', 'backups', 'legacy', 'logs', 'profile'].map((key) => [key, emptyResource()]),
 )
 
 export const errorText = (error) => String(error?.message || error || '操作失败，请重试。')
@@ -24,8 +24,8 @@ export function formatTime(value) {
   return Number.isNaN(date.getTime()) ? '时间未提供' : date.toLocaleString()
 }
 
-export function useSettingsController(state) {
-  const [section, setSection] = useState('runtime')
+export function useSettingsController(state, initialSection = 'runtime') {
+  const [section, setSection] = useState(initialSection)
   const [resources, setResources] = useState(initialResources)
   const [pending, setPending] = useState(null)
   const [message, setMessage] = useState(null)
@@ -46,11 +46,27 @@ export function useSettingsController(state) {
 
   const call = useCallback((action, input = {}) => window.DshApi.call(action, input), [])
 
+  // 写入已确认后关闭操作框。后续刷新失败时只需重读，避免重复执行删除、恢复或安装。
+  const markApplied = useCallback(() => {
+    if (operation.current) operation.current.applied = true
+    if (alive.current) setConfirmation(null)
+  }, [])
+  const apply = useCallback(async (action, input) => {
+    const result = await call(action, input)
+    markApplied()
+    return result
+  }, [call, markApplied])
+
+  const clearProfile = useCallback(() => {
+    requests.current.profile = (requests.current.profile || 0) + 1
+    if (alive.current) setResources((previous) => ({ ...previous, profile: emptyResource() }))
+  }, [])
+
   const load = useCallback(async (key, action, input = {}) => {
     const requestId = (requests.current[key] || 0) + 1
     requests.current[key] = requestId
     if (alive.current) setResources((previous) => ({
-      ...previous, [key]: { ...previous[key], loading: true, error: '' },
+      ...previous, [key]: { ...(key === 'profile' ? emptyResource() : previous[key]), loading: true, error: '' },
     }))
     try {
       const data = await call(action, input)
@@ -72,6 +88,7 @@ export function useSettingsController(state) {
   const loadVersions = useCallback(() => load('versions', 'runtime.versions.list'), [load])
   const loadRemote = useCallback(() => load('remote', 'runtime.versions.available', { limit: 20 }), [load])
   const loadBackups = useCallback(() => load('backups', 'backup.list'), [load])
+  const loadLegacy = useCallback(() => load('legacy', 'backup.legacy.list'), [load])
   const loadLogs = useCallback((kind = 'web') => load('logs', 'logs.tail', { kind, lines: 100 }), [load])
   const loadProfile = useCallback((name) => load('profile', 'profiles.read', { name }), [load])
 
@@ -82,13 +99,17 @@ export function useSettingsController(state) {
 
   useEffect(() => {
     if (section === 'versions') void loadVersions()
-    if (section === 'maintenance') void loadBackups()
-  }, [section, loadBackups, loadVersions])
+    if (section !== 'profiles') clearProfile()
+    if (section === 'maintenance') {
+      void loadBackups()
+      void loadLegacy()
+    }
+  }, [section, clearProfile, loadBackups, loadLegacy, loadVersions])
 
   // The ref locks immediately, before React renders the disabled operation controls.
   const run = useCallback(async (label, task, success) => {
     if (operation.current) return false
-    operation.current = label
+    operation.current = { applied: false }
     if (alive.current) {
       setPending(label)
       setMessage(null)
@@ -101,8 +122,12 @@ export function useSettingsController(state) {
     } catch (error) {
       if (alive.current) {
         const text = errorText(error)
-        setMessage({ kind: 'error', text: `${label}失败：${text}` })
-        setConfirmationError(text)
+        if (operation.current.applied) {
+          setMessage({ kind: 'error', text: `${label}已完成，更新页面时出错，请刷新。${text}` })
+        } else {
+          setMessage({ kind: 'error', text: `${label}失败：${text}` })
+          setConfirmationError(text)
+        }
       }
       return false
     } finally {
@@ -112,10 +137,13 @@ export function useSettingsController(state) {
   }, [])
 
   const refreshHost = useCallback(async ({ detect = false, sessions = false, settings = false } = {}) => {
-    if (detect) await window.DshState.detect()
-    await window.DshState.refreshStatus()
-    if (sessions) await window.DshState.scanSessions()
-    if (settings && window.DshState.loadSettings) await window.DshState.loadSettings()
+    const service = window.DshState
+    await Promise.all([
+      service.refreshStatus({ fresh: true }),
+      detect && service.detect(),
+      sessions && service.scanSessions(),
+      settings && service.loadSettings(),
+    ])
   }, [])
 
   const requireLoad = useCallback(async (promise) => {
@@ -175,12 +203,12 @@ export function useSettingsController(state) {
     label: '保存并停止',
     operation: '保存运行设置',
     task: async () => {
-      await call('settings.update', input)
+      await apply('settings.update', input)
       await requireLoad(loadSettings())
       await refreshHost({ settings: true })
     },
     success: '运行设置已保存，Web 与 SDK 已停止。请按需手动启动。',
-  }), [ask, call, requireLoad, loadSettings, refreshHost])
+  }), [ask, apply, requireLoad, loadSettings, refreshHost])
 
   const saveModel = useCallback((input) => ask({
     title: '保存模型路由并停止 SDK？',
@@ -217,8 +245,8 @@ export function useSettingsController(state) {
   return {
     section, setSection, resources, pending, message, setMessage,
     confirmation, phrase, setPhrase, confirmationError, ask, confirm, closeConfirmation,
-    call, run, requireLoad, refreshHost, refreshRuntime, processAction, saveSettings, saveModel,
-    loadSettings, loadProfiles, loadVersions, loadRemote, loadBackups, loadLogs, loadProfile,
+    call, apply, markApplied, run, requireLoad, refreshHost, refreshRuntime, processAction, saveSettings, saveModel,
+    loadSettings, loadProfiles, loadVersions, loadRemote, loadBackups, loadLegacy, loadLogs, loadProfile, clearProfile,
     logKind, selectLogs,
   }
 }

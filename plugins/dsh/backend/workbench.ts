@@ -5,12 +5,13 @@ import type {
 } from '@backend/contracts/dsh-workbench'
 import { DSH_ADMIN_ACTIONS, DSH_CHAT_ACTIONS, DSH_CONNECT_ACTIONS } from '@backend/contracts/dsh-workbench'
 import {
-  detectRuntime, logsTail, restartSdk, restartWeb, runtimeStatus, sdkRpc,
+  detectRuntime, logsTail, removeIdleProfile, restartSdk, restartWeb, runtimeStatus, sdkRpc,
   startSdk, startWeb, stopAllDshAndWait, stopSdkAndWait, stopWebAndWait, withDshMaintenance
 } from '@backend/dshRuntimeService'
 import {
   assertProfileCompatibility, createBackup, createProfile, deleteBackup, deleteProfile,
-  listBackups, listProfiles, listSessions, readProfile, readSessionEvents, resetEnvironment,
+  importLegacyBackup, listBackups, listLegacySources, listProfiles, listSessions,
+  readProfile, readSessionEvents, resetEnvironment,
   restoreBackup, syncProfiles, updateProfile, validateEnvironmentReset, validateProfileUpdate
 } from '@backend/dshProfileService'
 import {
@@ -18,6 +19,7 @@ import {
   removeRuntimeVersion, switchDshRuntime
 } from '@backend/dshUpgradeService'
 import { getDshSettings, updateDshSettings, validateDshProfileName, validateDshSettingsPatch } from '@backend/dshSettingsStore'
+import { currentRuntimeScope } from '@backend/runtimeContext'
 
 /** 已知读取允许 connect；显式读取含密钥的 profile 编辑详情需要 admin。 */
 export function dshWorkbenchActionGroup(action: string): 'connect' | 'chat' | 'admin' {
@@ -56,7 +58,8 @@ function webInput(value: unknown, settings: DshWorkbenchSettings): { profile: st
   const profile = validateDshProfileName(input.profile ?? settings.webProfile)
   const port = input.port ?? (settings.webPortPolicy === 'fixed' ? settings.webPort : undefined)
   if (port !== undefined && (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535)) throw new Error('Invalid web port')
-  return { profile, ...(port !== undefined ? { port: port as number } : {}) }
+  // 从首选端口改为自动分配时，显式覆盖上次重启保存的端口。
+  return { profile, port }
 }
 const STOPPED_MESSAGE = '配置已持久化，相关 DSH 进程已停止；下次启动时应用，不表示已热重载。'
 
@@ -64,6 +67,7 @@ async function maintenance<T>(pluginId: string, operation: () => T | Promise<T>)
   return withDshMaintenance(pluginId, async () => {
     // 失败启动/退役实例也须确认退出，不能只按 running/initialized 决定是否等待。
     await stopAllDshAndWait(pluginId)
+    currentRuntimeScope()
     return operation()
   })
 }
@@ -81,6 +85,7 @@ export async function dshWorkbenchCall(pluginId: string, request: DshWorkbenchRe
     case 'sessions.read': return readSessionEvents(request.input.sessionId, request.input.maxEvents ?? 200)
     case 'profiles.list': return listProfiles()
     case 'backup.list': return listBackups()
+    case 'backup.legacy.list': return listLegacySources()
     case 'runtime.versions.list': return installedVersions()
     case 'runtime.versions.available': return listRemoteVersions(pluginId, request.input?.limit ?? 20)
     case 'logs.tail': {
@@ -153,12 +158,18 @@ export async function dshWorkbenchCall(pluginId: string, request: DshWorkbenchRe
       ok: true, ...syncProfiles(request.input.source, request.input.target, request.input.scope),
       application: 'stopped', message: `${STOPPED_MESSAGE} 默认仅同步环境，目标应用角色保持不变。`
     } satisfies DshProfileUpdateResult))
-    case 'profiles.delete': return maintenance(pluginId, () => ({
-      ok: true, backupId: deleteProfile(request.input.name, request.input.backupFirst !== false),
-      application: 'stopped', message: STOPPED_MESSAGE
-    }))
+    case 'profiles.delete': return withDshMaintenance(pluginId, async () => {
+      const name = validateDshProfileName(request.input.name)
+      const { backupFirst } = request.input
+      if (backupFirst !== undefined && typeof backupFirst !== 'boolean') throw new Error('请选择是否创建删除前备份')
+      const backupId = removeIdleProfile(pluginId, name, () => deleteProfile(name, backupFirst))
+      return { ok: true, backupId }
+    })
     case 'profiles.backup': return maintenance(pluginId, () => ({ backupId: createBackup('profile', undefined, request.input.name) }))
     case 'backup.create': return maintenance(pluginId, () => ({ backupId: createBackup('home', request.input?.label) }))
+    case 'backup.legacy.import': return withDshMaintenance(pluginId, async () => ({
+      backupId: importLegacyBackup(requiredText(request.input.id, '旧版来源', 120))
+    }))
     case 'backup.restore': return maintenance(pluginId, () => {
       restoreBackup(request.input.backupId)
       return { ok: true, application: 'stopped', message: STOPPED_MESSAGE }
@@ -182,10 +193,10 @@ export async function dshWorkbenchCall(pluginId: string, request: DshWorkbenchRe
     case 'runtime.activate': return switchDshRuntime(pluginId, {
       version: request.input.version, source: request.input.source ?? 'data'
     })
-    case 'runtime.remove': return withDshMaintenance(pluginId, async () => {
-      await removeRuntimeVersion(request.input.version, pluginId)
-      return { ok: true }
-    })
+    case 'runtime.remove': {
+      const cleared = await removeRuntimeVersion(request.input.version, pluginId, request.input.expectedActive)
+      return { ok: true, cleared }
+    }
     case 'upgrade.oneClick': return oneClickUpgrade(pluginId, request.input.version)
     default: {
       const exhaustive: never = request

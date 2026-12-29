@@ -72,7 +72,7 @@ const filterButtons = FILTERS.map(([kind, label]) => {
   filters.appendChild(control)
   return control
 })
-const status = h('p', { class: 'skq-status', role: 'status', 'aria-live': 'polite' })
+const status = h('span', { class: 'skq-status', role: 'status', 'aria-live': 'polite' })
 const toolbar = h('div', { class: 'skq-toolbar' }, filters, status)
 const error = h('p', { class: 'skq-error', role: 'alert', hidden: true })
 const resultContent = h('div', { class: 'skq-result-content' })
@@ -133,6 +133,11 @@ async function act(action) {
   }
 }
 
+function setLoading(node, loading) {
+  node.classList.toggle('pk-loading-state', Boolean(loading))
+  node.classList.toggle('is-compact', Boolean(loading))
+}
+
 function showError() {
   const message = snapshot?.error || actionError
   const changed = error.textContent !== (message || '') || error.hidden !== !message
@@ -141,6 +146,7 @@ function showError() {
   if (snapshot?.plugin) {
     const hint = message || (snapshot.plugin.loading ? '正在加载…' : '聚焦插件内容')
     setText(pluginStatus, hint)
+    setLoading(pluginStatus, !message && snapshot.plugin.loading)
     setAttribute(pluginFocus, 'title', [snapshot.plugin.title, hint].join(' · '))
     setAttribute(pluginStatus, 'data-error', Boolean(message))
   } else if (snapshot) {
@@ -226,7 +232,7 @@ function createItemView(item) {
     type: 'button', class: 'skq-card', role: 'option', tabIndex: -1, 'aria-selected': 'false',
   }, tile, h('span', { class: 'skq-label' }, title, subtitle))
   const events = new AbortController()
-  const view = { item, card }
+  const view = { item, card, tile }
   const current = () => !disposed && !snapshot?.plugin && currentItems.get(view.item.id)
   card.addEventListener('pointermove', event => {
     if (!event.movementX && !event.movementY) return
@@ -267,11 +273,7 @@ function createItemView(item) {
 }
 
 function emptyResults(state) {
-  if (state.loading) {
-    const skeletons = h('div', { class: 'skq-grid', 'aria-hidden': 'true' })
-    for (let index = 0; index < 8; index++) skeletons.appendChild(h('div', { class: 'skq-skeleton' }, h('i'), h('span')))
-    return skeletons
-  }
+  if (state.loading) return h('div', { class: 'pk-loading-state', role: 'status' }, '正在查找启动项…')
   const title = state.error ? '搜索暂时不可用' : state.searching ? '没有匹配的启动项' : '暂无启动项'
   const hint = state.error ? '请稍后重试搜索。' : state.emptyMarket ? '试试其他关键词，或去插件市场找工具。'
     : state.searching ? '试试其他关键词或搜索类型。' : '可以先去插件市场安装常用工具。'
@@ -410,12 +412,18 @@ function acceptState(state) {
       setProperty(control, 'disabled', state.busy)
     })
     const count = state.items.length + (state.expanded ? 0 : state.hiddenCount)
-    setText(status, state.busy ? '正在打开…' : state.loading ? '正在查找…' : count ? `共 ${count} 项` : '')
+    // 指针点击和键盘选中可能落在不同条目上。旧宿主只提供通用忙碌状态。
+    const opening = state.busy ? currentItems.get(state.openingItemId) : undefined
+    setLoading(status, !opening && (state.busy || (state.loading && state.items.length)))
+    setText(status, state.busy ? '正在打开…' : state.loading && state.items.length ? '正在查找…' : count ? `共 ${count} 项` : '')
     setAttribute(results, 'aria-busy', state.loading || state.busy)
     renderItems(state)
     let active
-    cards.forEach(({ item, card }) => {
-      const selected = item.id === state.selectedId
+    cards.forEach(({ item, card, tile }) => {
+      const launching = item.id === opening?.id
+      const selected = opening ? launching : item.id === state.selectedId
+      tile.classList.toggle('enest-launching', launching)
+      setAttribute(card, 'aria-busy', launching)
       setAttribute(card, 'aria-selected', selected)
       setProperty(card, 'disabled', state.busy)
       if (selected) active = card
@@ -455,8 +463,9 @@ function queueLayout() {
     const minWidth = 54 + 104 * snapshot.appearance.fonts.scale
     const columns = Math.max(1, Math.min(8, Math.floor((width - 28 + 8) / (minWidth + 8))))
     setStyle(surface, '--skq-columns', columns)
-    if (!snapshot.plugin && snapshot.selectedId) {
-      itemViews.get(snapshot.selectedId)?.card.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' })
+    if (!snapshot.plugin) {
+      const active = itemViews.get(snapshot.openingItemId) ?? itemViews.get(snapshot.selectedId)
+      active?.card.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' })
     }
     // 测量内层自然高度，不能用已被宿主 clamp 的视口高度反推所需尺寸。
     const naturalHeight = snapshot.plugin ? 64 : [bar, toolbar, error, resultContent, footer]

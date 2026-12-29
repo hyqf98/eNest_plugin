@@ -1,4 +1,4 @@
-/* 环境标签横向滚动，编辑器占据其余高度。 */
+/* 环境在左侧独立滚动，编辑区使用右侧剩余空间。 */
 :root {
   --ui: var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
   --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
@@ -24,33 +24,46 @@ h1, p { margin: 0; }
 .hm-app {
   position: relative;
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / clamp(185px, 20vw, 250px) minmax(0, 1fr);
   gap: 10px;
   height: 100%;
   min-height: 0;
   min-width: 0;
 }
-.hm-app.hm-loading { grid-template-rows: 1fr; place-items: center; color: var(--muted); text-align: center; padding: var(--glass-space-4); }
-.hm-list { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.hm-list-head { display: flex; align-items: center; flex: none; order: 1; gap: 4px; }
+.hm-app.hm-loading { grid-template: 1fr / 1fr; place-items: center; color: var(--muted); text-align: center; padding: var(--glass-space-4); }
+.hm-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+  background: var(--pk-glass-panel);
+  border: 1px solid var(--pk-glass-edge);
+  border-radius: var(--glass-radius-md);
+  padding: 8px;
+}
+.hm-list-head { display: flex; align-items: center; gap: 5px; padding: 0 2px; min-height: 36px; }
+.hm-list-head h2 { margin: 0 auto 0 5px; font-size: 14px; }
+.hm-list-head h2 span { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: normal; }
 .hm-list-head .hm-new > span { display: inline-flex; }
 
 .hm-list-scroll {
   display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
   gap: 4px;
   padding: 2px;
-  overflow: auto hidden;
+  overflow: hidden auto;
+  scrollbar-width: thin;
 }
 .hm-row {
   display: flex;
   align-items: center;
   flex: none;
   gap: 6px;
-  max-width: 210px;
-  min-height: 34px;
-  padding: 6px 14px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -62,7 +75,11 @@ h1, p { margin: 0; }
 .hm-row:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: -2px; }
 .hm-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 生效标记：中性色圆点，紧跟名字，不用强调色 */
+.hm-row-count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hm-row-icon { display: flex; flex: none; }
+.hm-row:nth-child(2):not(:last-child) { margin-bottom: 12px; }
+.hm-row:nth-child(3) { position: relative; }
+.hm-row:nth-child(3)::before { content: ''; position: absolute; inset: -9px 6px auto; height: 1px; background: var(--pk-glass-edge); }
 .hm-live {
   flex: none;
   width: 6px;
@@ -71,7 +88,7 @@ h1, p { margin: 0; }
   background: var(--muted);
 }
 
-.hm-list-sep { width: 1px; flex: none; margin: 8px 4px; background: var(--pk-glass-edge); }
+.hm-live, .hm-live-dot { background: var(--ok, #269267); }
 
 /* 编辑区标题、文本和统计沿同一条边线对齐。 */
 .hm-editor {
@@ -82,6 +99,7 @@ h1, p { margin: 0; }
   min-width: 0;
   overflow: hidden;
   background: var(--pk-glass-panel);
+  border: 1px solid var(--pk-glass-edge);
   border-radius: var(--glass-radius-md);
 }
 .hm-head {
@@ -89,7 +107,8 @@ h1, p { margin: 0; }
   align-items: center;
   gap: 10px;
   flex: none;
-  height: 44px;
+  height: 52px;
+  border-bottom: 1px solid var(--pk-glass-edge);
   padding: 0 18px;
 }
 .hm-title { min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 600; white-space: nowrap; }
@@ -104,9 +123,14 @@ h1, p { margin: 0; }
   font-size: 12px;
   white-space: nowrap;
 }
-.hm-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.hm-live-dot { width: 6px; height: 6px; border-radius: 50%; }
 .hm-dirty { color: var(--faint); font-size: 12px; white-space: nowrap; }
 
+/* 提示浮在空白编辑区上，点击仍会定位到文本框。 */
+.hm-input-area { position: relative; flex: 1; display: flex; min-height: 0; }
+.hm-input-area .pk-empty-state { position: absolute; inset: 0; pointer-events: none; }
+.hm-input-area:focus-within .pk-empty-state { display: none; }
+.hm-text:not(:focus)::placeholder { color: transparent; }
 .hm-text {
   flex: 1;
   width: 100%;

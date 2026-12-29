@@ -263,7 +263,7 @@ export function App() {
     const list = filteredRef.current
     const index = list.findIndex(entry => entry.id === item.id)
     try {
-      await libraryRef.current.remove(item.id)
+      if (!await libraryRef.current.remove(item.id)) return false
     } catch (error) { notify(error?.message || error, 'error'); return false }
     if (lightboxIdRef.current === item.id) {
       const next = list[index + 1] || list[index - 1]
@@ -284,6 +284,7 @@ export function App() {
     }
     if (removed) notify(removed === 1 ? '已删除' : `已删除 ${removed} 项`, 'success')
     if (firstError) notify(`${firstError}${items.length - removed > 1 ? ` 等 ${items.length - removed} 项` : ''}删除失败`, 'error')
+    return removed === items.length
   }, [deleteItem, notify])
 
   const saveFrame = useCallback(async (item, canvas) => {
@@ -585,7 +586,7 @@ export function App() {
     if (settingsOpenRef.current || editorIdRef.current) return
     if (action === 'next' || action === 'previous') { navigateLightbox(action === 'next' ? 1 : -1); return }
     if (action === 'submit' && !lightboxIdRef.current) {
-      // 拍摄页只有一种默认动作：区域截图。其他方式都在主按钮的下拉里显式选。
+      // 小窗搜索框回车保留默认的区域截图。
       if (viewRef.current === 'capture') { void runCapture('image'); return }
       if (viewRef.current !== 'library') return
       const first = filteredRef.current[0]
@@ -662,7 +663,7 @@ export function App() {
   const showingCapture = view === 'capture' && !editorItem
   const quickCapture = showingCapture && mode === 'quick'
   const openSettings = () => setSettingsOpen(true)
-  const loadingView = <div className="pk-empty-state" role="status"><span className="sa-spinner" />正在加载…</div>
+  const loadingView = <div className="pk-loading-state" role="status">正在加载…</div>
 
   return (
     <main className="sa-app">
@@ -709,6 +710,7 @@ export function App() {
               onDelete={deleteItems}
               ensureThumb={library.ensureThumb}
               onCapture={() => { void runCapture('image') }}
+              onChooseRecording={() => go('capture')}
             />
           ) : null}
           {view === 'tools' ? (
@@ -759,6 +761,7 @@ export function App() {
       <Suspense fallback={loadingView}>
         {settingsOpen && prefsReady && <SettingsDialog
           settings={settings}
+          imageCount={library.items.filter(item => item.kind === 'image' && !item.legacyThumbOnly).length}
           onChange={updateSetting}
           onClose={() => setSettingsOpen(false)}
         />}

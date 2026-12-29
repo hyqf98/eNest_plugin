@@ -3,6 +3,7 @@
  * 思考强度与自定义 KV。受控组件，状态由 App.jsx 的 pf 统一持有，保存时统一落库。
  */
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/index.jsx'
 import {
   API_FORMATS, AUTH_MODES, INPUT_MODALITIES,
   MODEL_CONTEXT_PRESETS, MODEL_OUTPUT_PRESETS,
@@ -36,6 +37,44 @@ const KV_SUGGESTIONS = {
 
 function patchFetch(setPf, patch) {
   setPf((f) => ({ ...f, modelFetch: { ...f.modelFetch, ...patch } }))
+}
+
+// 模型名允许手输，候选列表通过共享菜单挂到抽屉外，按窗口剩余空间向上或向下展开。
+export function ProviderModelPicker({ value, entries, onChange, onSelect, open, onOpenChange }) {
+  return (
+    <div className="model-combo">
+      <input id="pf-model" type="text" className="mono" aria-label="模型" autoComplete="off"
+        placeholder="如 deepseek-chat / gpt-5，也可从列表选择"
+        value={value} onChange={event => onChange(event.target.value)}
+        onKeyDown={event => {
+          if (event.key !== 'ArrowDown' || event.nativeEvent.isComposing || !entries.length) return
+          event.preventDefault()
+          onOpenChange(true)
+        }} />
+      <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="model-combo-toggle" aria-label="选择模型"
+            title={entries.length ? '从 ' + entries.length + ' 个模型中选择' : '先拉取模型列表'} disabled={!entries.length}
+            dangerouslySetInnerHTML={{ __html: pkIcon(open ? 'chevronUp' : 'chevronDown', 14) }} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent aria-label="选择模型" className="model-combo-list" sideOffset={10}>
+          {entries.map(entry => {
+            const details = [
+              entry.displayName && entry.displayName !== entry.id ? entry.displayName : '',
+              entry.contextWindow ? '上下文 ' + formatTokenCount(entry.contextWindow) : '',
+            ].filter(Boolean).join(' · ')
+            return (
+              <DropdownMenuItem key={entry.id} textValue={entry.id} onSelect={() => onSelect(entry)}
+                className={'model-combo-option' + (entry.id === value ? ' selected' : '')}>
+                <span className="model-combo-id mono">{entry.id}</span>
+                {details && <span className="model-combo-meta">{details}</span>}
+              </DropdownMenuItem>
+            )
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
 }
 
 function MetaChips({ meta, onChange }) {
@@ -163,7 +202,7 @@ function CustomKvEditor({ pf, setPf }) {
   )
 }
 
-export function ProviderFetchFields({ pf, setPf }) {
+export function ProviderFetchFields({ pf, setPf, onModelsUrlChange }) {
   const fetch = normalizeModelFetch(pf.modelFetch)
   const fetchCustomized = Boolean(fetch.modelsUrl || fetch.apiFormat !== 'auto' || fetch.authMode !== 'auto' || fetch.userAgent || fetch.headers || fetch.includeNonChat)
   return (
@@ -213,7 +252,7 @@ export function ProviderFetchFields({ pf, setPf }) {
           className="mono"
           placeholder="留空则按 Base URL 自动推导；如 https://api.deepseek.com/models"
           value={fetch.modelsUrl || ''}
-          onInput={(event) => patchFetch(setPf, { modelsUrl: event.target.value })}
+          onInput={event => onModelsUrlChange(event.target.value)}
         />
         <div className="field-hint">填写后跳过推导直接请求；相对路径会拼在 Base URL 后。</div>
       </label>

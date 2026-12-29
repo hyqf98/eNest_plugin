@@ -86,7 +86,8 @@ html[data-anim='low'] #root .pk-btn:active { transform: none; }
   #root .ve-toolbar { gap: 4px; padding-inline: 4px; }
   #root .ve-toolbar .ve-tool-btn { padding-inline: 6px; }
 }
-@media (max-height: 460px) {
+.ve-save-state { flex: none; color: var(--ve-ink-2); font-size: var(--ve-caption); }
+@media (max-height: 480px) {
   #root .ve-app { --ve-gap: 4px; }
   #root .ve-toolbar { min-height: 36px; padding-block: 3px; }
   #root .ve-timeline { --ve-track-h: clamp(34px, 10vh, 46px); --ve-ruler-h: 26px; }

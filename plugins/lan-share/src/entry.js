@@ -5,7 +5,7 @@ import '@enest/plugin-kit/glass.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'lan-share', family: 'flow', scope: '#root',
-  regions: { navigation: '.mode-seg', toolbar: '.app-head', main: '.stage', auxiliary: '.side', status: '#status' }
+  regions: { navigation: '.direction', toolbar: '.app-head', main: '.stage', auxiliary: '.side', status: '#status' }
 })
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'

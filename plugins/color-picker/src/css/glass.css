@@ -1,290 +1,45 @@
-/* 取色器按可用宽度排列色样、色值和操作区。 */
-
-html[data-pk-glass] body {
-  overflow: hidden;
-}
-
-html[data-pk-glass] #root {
-  position: relative;
-  isolation: isolate;
-  overflow: auto;
-  display: flex;
-  padding: var(--glass-frame-inset);
-  /* 容器查询不能作用于容器自身，所以挂在外层 #root 上，由 .color-app 查询可用宽度。 */
-  container: colorpick / inline-size;
-}
-
-html[data-pk-glass] .color-app {
-  width: min(100%, 1120px);
-  max-width: none;
-  height: auto;
-  margin: auto;
-  padding: var(--glass-space-3);
-  gap: var(--glass-space-4);
-  grid-template-columns: minmax(0, 1fr) clamp(264px, 38vw, 448px);
-  grid-template-rows: repeat(6, auto);
-  grid-template-areas:
-    "swatch action"
-    "swatch values"
-    "swatch input"
-    "swatch ramp"
-    "swatch history"
-    "swatch status";
-  align-content: safe center;
+/* 色样和三行色值共用顶边，记录区留在整组下方。 */
+#root { display: flex; padding: 12px; overflow: auto; container: colorpick / inline-size; }
+#root .color-app {
+  width: min(100%, 1080px); height: auto; max-width: none; margin: auto;
+  padding: 8px; gap: 8px 16px; grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto; grid-template-areas:
+    'toolbar toolbar' 'swatch values' 'swatch input' 'swatch ramp' 'swatch status' 'history history';
   align-items: start;
 }
-
-/* ── 大色块 ───────────────────────────────────────────────── */
-
-html[data-pk-glass] .swatch {
-  grid-area: swatch;
-  align-self: stretch;
-  min-height: 0;
-  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  border-radius: var(--glass-radius-sm);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #ffffff 34%, transparent),
-    0 8px 24px color-mix(in srgb, var(--text) 10%, transparent);
+.cp-toolbar { grid-area: toolbar; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cp-toolbar h1 { margin: 0; font-size: 16px; }
+.cp-actions { display: flex; gap: 8px; }
+#root .color-app .pk-btn { min-height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; white-space: nowrap; }
+#root .color-app .eyedropper { width: auto; font-size: inherit; }
+#root .swatch { grid-area: swatch; align-self: stretch; border-color: var(--pk-glass-edge); min-height: 72px; cursor: default; }
+#root .swatch:hover { box-shadow: none; transform: none; }
+#root .values { grid-area: values; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--pk-glass-edge); border-radius: 10px; overflow: hidden; }
+#root .value {
+  min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 44px; padding: 4px 8px; border: 0; border-radius: 0; background: var(--pk-glass-panel); cursor: default;
 }
-/* 同心圆角：色块 10px，浮在它左下角的色值胶囊距边 12px → 胶囊半径 10 - 12 < 0，取胶囊形。 */
-html[data-pk-glass] .swatch-chip {
-  left: var(--glass-space-3);
-  bottom: var(--glass-space-3);
-  min-height: var(--glass-control-sm);
-  padding: 0 10px;
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid color-mix(in srgb, #ffffff 34%, transparent);
-  border-radius: var(--glass-radius-pill);
-  background: var(--pk-glass-popover);
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-medium);
-  letter-spacing: 0.04em;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 14%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
-}
-
-/* ── 吸管主按钮 ───────────────────────────────────────────── */
-
-html[data-pk-glass] .color-app .eyedropper {
-  grid-area: action;
-  min-height: var(--glass-control-lg);
-  padding: 0 var(--glass-space-4);
-  gap: var(--glass-space-2);
-  border-radius: var(--glass-control-radius);
-  font-size: var(--glass-text-base);
-}
-
-/* ── 数值行 ───────────────────────────────────────────────── */
-
-html[data-pk-glass] .values { grid-area: values; gap: var(--glass-space-2); grid-template-columns: minmax(0, 1fr); }
-html[data-pk-glass] .value { align-self: start; }
-html[data-pk-glass] .value {
-  min-height: var(--glass-control-lg);
-  padding: 2px var(--glass-space-3);
-  gap: 0;
-  line-height: 1.25;
-  border: 0;
-  border-radius: var(--glass-control-radius-sm);
-  background: var(--pk-action-bg);
-}
-html[data-pk-glass] .value:hover { background: var(--pk-action-hover); }
-html[data-pk-glass] .value > span {
-  font-size: var(--glass-text-xs);
-  font-weight: var(--glass-weight-medium);
-  letter-spacing: 0.06em;
-  color: var(--text-2);
-}
-html[data-pk-glass] .value code { font-size: var(--glass-text-sm); font-weight: var(--glass-weight-regular); }
-html[data-pk-glass] .value:active:not(:disabled) { transform: scale(0.99); }
-
-/* ── 色值输入 ─────────────────────────────────────────────── */
-
-html[data-pk-glass] .color-field { grid-area: input; }
-html[data-pk-glass] #color-input {
-  min-height: var(--glass-control-lg);
-  padding: 0 var(--glass-space-3);
-  border: 1px solid var(--glass-field-border);
-  border-radius: var(--glass-control-radius);
-  background: var(--glass-field-bg);
-  font-family: var(--font-mono);
-  font-size: var(--glass-text-base);
-  box-shadow: var(--glass-field-shadow);
-}
-html[data-pk-glass] #color-input:hover { border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
-html[data-pk-glass] #color-input:focus-visible {
-  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
-  background: var(--glass-field-bg-focus);
-  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
-}
-html[data-pk-glass] #color-input[aria-invalid="true"] {
-  border-color: var(--danger, #b44c50);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger, #b44c50) 16%, transparent);
-}
-
-/* ── 状态行 ───────────────────────────────────────────────── */
-
-html[data-pk-glass] #status {
-  grid-area: status;
-  min-height: var(--glass-control-sm);
-  padding: var(--glass-space-2) var(--glass-space-1) 0;
-  display: flex;
-  align-items: flex-start;
-  align-self: start;
-  font-size: var(--glass-text-sm);
-  color: var(--text-2);
-}
-
-/* ── 窄窗与 Quick 小窗 ────────────────────────────────────── */
-
-#root .cp-actions { grid-area: action; display: flex; gap: 8px; align-items: center; justify-content: end; }
-#root .cp-actions .pk-iconbtn { width: 34px; height: 34px; flex: none; }
-#root .cp-ramp { grid-area: ramp; display: flex; overflow: hidden; border-radius: var(--glass-radius-sm); }
-#root .cp-ramp button { flex: 1; height: clamp(30px, 7vh, 54px); border: 0; cursor: pointer; border-radius: 0; padding: 0; }
-#root .cp-ramp button:is(:focus-visible, :hover, [aria-pressed="true"]) { box-shadow: inset 0 0 0 2px white, inset 0 0 0 3px #0006; }
-#root .swatch-copied { display: none; }
-#root .swatch[data-copied] .swatch-copied { display: inline; }
-#root .swatch-chip { font-size: clamp(13px, 2vw, 23px); padding: 6px 12px; }
-#root .value { min-height: clamp(36px, 7vh, 64px); padding-block: 4px; align-content: center; }
-#root .value code { font-size: clamp(11px, 1.2vw, 15px); }
-@media (max-height: 480px), (max-width: 710px) {
-  html[data-pk-glass] #root { padding: 6px; }
-  #root .color-app { padding: 10px; gap: 8px; grid-template-areas: "swatch action" "swatch values" "swatch input" "swatch ramp" "swatch status" "history history"; }
-  #root .swatch-chip { left: 6px; bottom: 6px; font-size: 12px; }
-  #root .swatch-copied, #root .swatch[data-copied] .swatch-copied { display: none; }
-  #root .value[data-copied] code { padding-right: 0; }
-  #root .value::after { content: none; }
-  #root #status { min-height: 16px; padding: 0; }
-}
-@container colorpick (max-width: 410px) {
-  #root .color-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 82px repeat(6,auto); grid-template-areas: "swatch" "action" "values" "input" "ramp" "history" "status"; }
-}
-html[data-pk-glass][data-mode="quick"] .cp-history { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  html[data-pk-glass] :is(.swatch, .eyedropper, .value) { transition-duration: 0.01ms; }
-  html[data-pk-glass] :is(.swatch:hover, .eyedropper:active, .value:active) { transform: none; }
-}
-@media (forced-colors: active) {
-  html[data-pk-glass] :is(.value[data-copied], .swatch[data-copied]) { outline: 1px solid Highlight; }
-}
-
-/* ── 复制反馈 ───────────────────────────────────────────────
-   点击后原位闪一下「已复制」，比全局 toast 更贴近手指。toast 仍保留，失败时才需要它。 */
-html[data-pk-glass] .swatch-copied { opacity: 0; }
-html[data-pk-glass] .swatch-chip { transition: color 140ms ease, background-color 140ms ease; }
-html[data-pk-glass] .swatch-copied {
-  margin-left: var(--glass-space-2);
-  padding-left: var(--glass-space-2);
-  border-left: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-semibold);
-}
-html[data-pk-glass] .swatch[data-copied] .swatch-chip {
-  background: var(--accent, #3579dd);
-  color: var(--accent-contrast, #fff);
-}
-html[data-pk-glass] .swatch[data-copied] .swatch-copied { opacity: 1; }
-
-html[data-pk-glass] .value { position: relative; }
-html[data-pk-glass] .value::after {
-  content: "已复制";
-  white-space: nowrap;
-  position: absolute;
-  right: var(--glass-space-2);
-  top: 50%;
-  translate: 0 -50%;
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-semibold);
-  color: var(--accent);
-  opacity: 0;
-}
-html[data-pk-glass] .value[data-copied] {
-  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-html[data-pk-glass] .value[data-copied]::after { opacity: 1; }
-html[data-pk-glass] .value[data-copied] code { padding-right: 52px; }
-
-/* ── 色值输入：图标与文字同轴 ─────────────────────────────── */
-
-html[data-pk-glass] .color-field {
-  position: relative;
-  display: block;
-  min-width: 0;
-}
-html[data-pk-glass] .color-field-icon {
-  position: absolute;
-  left: var(--glass-space-3);
-  top: 50%;
-  translate: 0 -50%;
-  display: grid;
-  place-items: center;
-  color: var(--text-3);
-  pointer-events: none;
-}
-html[data-pk-glass] .color-field-icon > svg { display: block; }
-html[data-pk-glass] .color-field #color-input { padding-left: 34px; }
-
-/* 状态行：有内容时是普通说明文字，默认提示降一档颜色。 */
-html[data-pk-glass] #status.is-hint { color: var(--text-3); }
-html[data-pk-glass] #status:not(.is-hint) { color: var(--text-2); }
-
-/* ── 最近取色 ─────────────────────────────────────────────── */
-
-html[data-pk-glass] .cp-history {
-  grid-area: history;
-  align-self: start;
-  display: grid;
-  gap: var(--glass-space-2);
-  min-width: 0;
-}
-html[data-pk-glass] .cp-history-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--glass-control-sm);
-  padding-inline: var(--glass-space-1);
-}
-html[data-pk-glass] .cp-history-head > span {
-  font-size: var(--glass-text-xs);
-  font-weight: var(--glass-weight-medium);
-  letter-spacing: 0.06em;
-  color: var(--text-3);
-}
-html[data-pk-glass] .cp-history-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: var(--glass-space-2);
-}
-html[data-pk-glass] .cp-history-item {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  min-width: 0;
-  min-height: var(--glass-control-md);
-  padding: var(--glass-space-1) var(--glass-space-2);
-  border: 0;
-  border-radius: var(--glass-control-radius-sm);
-  background: var(--pk-action-bg);
-  color: var(--text-2);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
-}
-html[data-pk-glass] .cp-history-item:hover { background: var(--pk-action-hover); }
-html[data-pk-glass] .cp-history-item:active:not(:disabled) { transform: scale(0.96); }
-html[data-pk-glass] .cp-history-chip {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--glass-radius-2xs);
-  background: var(--swatch);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent);
-}
-html[data-pk-glass] .cp-history-item code {
-  font-size: var(--glass-text-xs);
-  font-weight: var(--glass-weight-medium);
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+#root .value + .value { border-top: 1px solid var(--pk-glass-edge); }
+#root .value code { overflow-wrap: anywhere; font-size: 12px; }
+#root .value .pk-btn { min-width: 62px; }
+#root .color-field { grid-area: input; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+#root .color-field input { min-width: 0; min-height: 32px; padding: 0 12px; background: var(--glass-field-bg); }
+#root .cp-ramp { grid-area: ramp; display: flex; overflow: hidden; border: 1px solid var(--pk-glass-edge); border-radius: 8px; }
+#root .cp-ramp button { flex: 1; min-width: 0; height: 32px; border: 0; cursor: pointer; border-radius: 0; padding: 0; }
+#root .cp-ramp button:is(:focus-visible, :hover, [aria-pressed='true']) { box-shadow: inset 0 0 0 2px white, inset 0 0 0 3px rgb(0 0 0 / 40%); }
+#root #status { grid-area: status; min-height: 16px; padding: 0; color: var(--text-2); white-space: normal; }
+#root #status.is-hint { color: var(--text-3); }
+.cp-history { grid-area: history; display: grid; gap: 4px; min-width: 0; }
+.cp-history-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cp-history-list { display: flex; gap: 4px; overflow: auto; padding-bottom: 4px; }
+.cp-history-item { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 4px 8px; border: 1px solid var(--pk-glass-edge); border-radius: 8px; background: var(--pk-action-bg); color: var(--text); cursor: pointer; }
+.cp-history-chip { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--swatch); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 25%); }
+.cp-confirm { width: min(360px, calc(100% - 24px)); padding: 16px; color: var(--text); background: var(--pk-glass-popover); border: 1px solid var(--pk-glass-edge); border-radius: 12px; }
+.cp-confirm::backdrop { background: rgb(0 0 0 / 30%); }
+.cp-confirm h2 { margin: 0; font-size: 16px; }
+.cp-confirm div { display: flex; gap: 8px; justify-content: flex-end; }
+@container colorpick (max-width: 780px) { #root .color-app { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; } }
+@container colorpick (max-width: 455px) {
+  #root .color-app { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'toolbar' 'swatch' 'values' 'input' 'ramp' 'status' 'history'; }
+  #root .swatch { height: 48px; min-height: 48px; }
 }

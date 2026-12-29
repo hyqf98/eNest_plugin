@@ -1,18 +1,13 @@
-/**
- * 顶部导航：固定分类 + 收藏入口。
- *
- * 分类清单来自 library.js 的 CATEGORIES，不在组件里另抄一份；数量由上层算好传进来，
- * 这样加载失败时能显示「0」而不是假装有数据。
- * 每个导航项的图标位同时放了圆点和分类短标识：宽窗显示圆点，折叠成图标条后显示短标识，
- * 仅靠一个 8px 圆点分不清五个分类。显隐由 CSS 按视口处理，组件只管结构与选中态。
- */
-export function CategoryNav({ categories, counts, active, onSelect, onlinePages }) {
+/** 分类图标用小型色样区分色典，窄窗以分类短标识定位。 */
+export function CategoryNav({ categories, counts, active, onSelect, onlinePages, children }) {
   const item = (id, mark, label, count, title, extraClass = '') => (
     <button
       type="button"
       className={`cc-nav-item${active === id ? ' is-active' : ''}${extraClass}`}
       aria-current={active === id ? 'true' : undefined}
       onClick={() => onSelect(id)}
+      aria-label={label}
+      data-category={id}
       title={title}
     >
       <span className="cc-nav-mark" aria-hidden="true">
@@ -26,6 +21,7 @@ export function CategoryNav({ categories, counts, active, onSelect, onlinePages 
 
   return (
     <nav className="cc-nav" aria-label="配色卡分类">
+      <h1 className="cc-book-title"><span aria-hidden="true" />配色卡</h1>
       <ul className="cc-nav-list" role="list">
         <li>{item('all', '全', '全部', counts.all ?? 0, '全部内置分类')}</li>
         {categories.filter(entry => !entry.remote).map(entry => (
@@ -48,6 +44,7 @@ export function CategoryNav({ categories, counts, active, onSelect, onlinePages 
           </li>
         ))}
       </ul>
+      {children}
     </nav>
   )
 }

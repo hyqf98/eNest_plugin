@@ -20,6 +20,17 @@ import { METHODS } from '../src/shared/contracts.ts'
 
 const port = parentPort()
 let ready: Promise<void> | undefined
+let rootChanges = Promise.resolve()
+
+/** 关联、取消关联和历史记录写入按接收顺序完成，避免旧清理请求误删刚重连的索引。 */
+function updateRoots<T>(work: () => Promise<T>): Promise<T> {
+  const action = rootChanges.then(() => {
+    if (isClosing()) throw new Error('媒体库已关闭')
+    return work()
+  })
+  rootChanges = action.then(() => undefined, () => undefined)
+  return action
+}
 
 port.on('message', ({ data }) => {
   if (!data || typeof data !== 'object') return
@@ -92,19 +103,20 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
 
     /* ---------------- 根目录 ---------------- */
     case METHODS.rootsList:
+      await rootChanges
       return refreshRoots()
 
     case METHODS.rootsAdd:
-      return addRoot(text(args[0], '目录句柄'))
+      return updateRoots(() => addRoot(text(args[0], '目录句柄')))
 
-    case METHODS.rootsRemove: {
+    case METHODS.rootsRemove: return updateRoots(async () => {
       stopScan()
       const root = text(args[0], '目录标识')
       const offline = args[1] === true
       const result = await removeRoot(root, offline)
-      if (!offline) forgetIndex(root)
+      if (!offline) await forgetIndex(root)
       return result
-    }
+    })
     case METHODS.libraryScan: return startScan(args[0] === true)
     case METHODS.libraryStatus: return scanStatus()
     case METHODS.libraryCancel: return stopScan()

@@ -59,6 +59,14 @@ export function parseShellFile(content: string): ParsedEntry[] {
     const assignMatch = exportMatch ? null : RE_ASSIGN.exec(line)
     const match = exportMatch ?? assignMatch
     if (!match) continue
+    if (managed && match[2].startsWith("'")) {
+      const parsed = managedValue(lines, i, match[2])
+      if (parsed) {
+        entries.push({ name: match[1], value: parsed.value, line: i + 1, exported: Boolean(exportMatch), managed, hasReference: RE_REFERENCE.test(parsed.value) })
+        i = parsed.end
+        continue
+      }
+    }
     if (/\\\s*$/.test(line)) { continued = true; continue } // 跳过续行语句
     if (line.trimStart().startsWith("$'")) continue // $'...' ANSI-C 形式忽略
     const { value, hasReference } = unwrapValue(match[2])
@@ -72,61 +80,69 @@ export function shellSingleQuote(value: string): string {
   return `'${String(value ?? '').replace(/'/g, `'\\''`)}'`
 }
 
-/** 生成受管块内容（含首尾标记）。 */
-export function renderManagedBlock(vars: { name: string; value: string }[]): string {
-  const body = vars.map(item => `export ${item.name}=${shellSingleQuote(item.value)}`).join('\n')
-  return [MANAGED_BEGIN, body, MANAGED_END].join('\n')
-}
-
-export interface ManagedSplit {
-  /** 受管块前的内容（含尾随换行处理） */
-  before: string
-  managedVars: { name: string; value: string; line: number }[]
-  /** 受管块后的内容 */
-  after: string
-  hasBlock: boolean
-}
-
-/** 拆分文件为受管块前 / 块内变量 / 块后三段；文件其余内容一字不动。 */
-export function splitManaged(content: string): ManagedSplit {
-  const lines = content.split('\n')
-  let beginIndex = -1
-  let endIndex = -1
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].trim() === MANAGED_BEGIN && beginIndex < 0) beginIndex = i
-    else if (lines[i].trim() === MANAGED_END && beginIndex >= 0 && endIndex < 0) { endIndex = i; break }
-  }
-  if (beginIndex < 0 || endIndex < 0) {
-    return { before: content, managedVars: [], after: '', hasBlock: false }
-  }
-  const before = lines.slice(0, beginIndex).join('\n')
-  const after = lines.slice(endIndex + 1).join('\n')
-  const managedVars: { name: string; value: string; line: number }[] = []
-  for (let i = beginIndex + 1; i < endIndex; i++) {
-    const match = RE_EXPORT.exec(lines[i]) ?? RE_ASSIGN.exec(lines[i])
-    if (!match) continue
-    const { value } = unwrapValue(match[2])
-    managedVars.push({ name: match[1], value, line: i + 1 })
-  }
-  return { before, managedVars, after, hasBlock: true }
-}
-
-/** 将新受管块合入原文：已有块整块替换，否则追加到末尾（前留一空行）。 */
-export function mergeManaged(content: string, vars: { name: string; value: string }[]): string {
-  const block = vars.length ? renderManagedBlock(vars) : ''
-  const split = splitManaged(content)
-  if (split.hasBlock) {
-    const before = split.before.length ? split.before.replace(/\n*$/, '\n') : ''
-    const afterBody = split.after.replace(/^\n+/, '')
-    const parts = [before]
-    if (block) {
-      if (before && !before.endsWith('\n\n')) parts.push('\n')
-      parts.push(block, '\n')
+/** 只解释插件自己的单引号转义。跨行值中的换行及引号不能被识别成新的变量或块边界。 */
+function managedValue(lines: string[], start: number, first: string): { value: string; end: number } | null {
+  const parts: string[] = []
+  for (let index = start; index < lines.length; index++) {
+    const row = index === start ? first.slice(1) : lines[index]
+    const decoded = row.split("'\\''")
+    const last = decoded[decoded.length - 1]
+    const end = last.indexOf("'")
+    if (end !== -1) {
+      decoded[decoded.length - 1] = last.slice(0, end)
+      parts.push(decoded.join("'"))
+      return { value: parts.join('\n'), end: index }
     }
-    if (afterBody) parts.push('\n', afterBody)
-    return parts.join('').replace(/^\n+/, match => match.length > 1 ? '\n' : match)
+    parts.push(decoded.join("'"))
   }
-  const base = content.replace(/\s*$/, '')
-  if (!block) return base ? base + '\n' : ''
-  return (base ? base + '\n\n' : '') + block + '\n'
+  return null
+}
+
+/** 只改选中变量所在的行，保留手写注释、其余变量、换行样式和管理块之前之后的原文。 */
+export function updateManaged(content: string, name: string, value?: string): string | null {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || value?.includes('\0')) throw new Error('变量名或变量值无效')
+  const lines = content.split('\n')
+  const ending = content.includes('\r\n') ? '\r' : ''
+  const assignment = value === undefined ? null : 'export ' + name + '=' + shellSingleQuote(value) + ending
+  let start = -1
+  let end = -1
+  let matched = false
+  const body: string[] = []
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
+    if (line.trim() === MANAGED_BEGIN) {
+      if (start !== -1) throw new Error('发现多个 eNest 管理块，请先检查配置文件')
+      start = index
+      continue
+    }
+    if (line.trim() === MANAGED_END) {
+      if (start < 0 || end >= 0) throw new Error('eNest 管理块标记异常，请先检查配置文件')
+      end = index
+      continue
+    }
+    if (start < 0 || end >= 0) continue
+    const match = RE_EXPORT.exec(line) ?? RE_ASSIGN.exec(line)
+    let last = index
+    if (match?.[2].startsWith("'")) {
+      const parsed = managedValue(lines, index, match[2])
+      if (!parsed) throw new Error('管理块中存在未闭合的引号，请先检查配置文件')
+      last = parsed.end
+    }
+    if (match?.[1] === name) {
+      if (!matched && assignment !== null) body.push(assignment)
+      matched = true
+    } else {
+      for (let row = index; row <= last; row++) body.push(lines[row])
+    }
+    index = last
+  }
+  if (start >= 0 && end < 0) throw new Error('eNest 管理块缺少结束标记，请先检查配置文件')
+  if (!matched && assignment === null) return null
+  if (!matched && assignment !== null) body.push(assignment)
+  if (start === -1) {
+    const separator = !content || content.endsWith('\n') ? '' : ending + '\n'
+    return content + separator + [MANAGED_BEGIN + ending, ...body, MANAGED_END + ending, ''].join('\n')
+  }
+  const block = body.length ? [lines[start], ...body, lines[end]] : []
+  return [...lines.slice(0, start), ...block, ...lines.slice(end + 1)].join('\n')
 }

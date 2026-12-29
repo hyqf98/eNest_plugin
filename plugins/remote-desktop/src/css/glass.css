@@ -6,11 +6,11 @@ canvas, video { background: #000; border-radius: var(--glass-radius-sm); }
 /* 新建、导入和会话选项紧邻连接搜索。欢迎页保留足够宽度输入地址。 */
 .tabs .tab.active { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
 /* 保存列表占据快速连接和最近连接下方的全部空间；小窗由工作区统一滚动。 */
-#workspace[data-library] #side:has(.tree > .pk-empty-state) {
+#workspace[data-library] #side:has(.tree > :is(.pk-empty-state, .pk-loading-state)) {
   flex: 1 0 auto;
   grid-template-rows: auto 1fr;
 }
-#workspace .tree:has(> .pk-empty-state) { display: flex; flex-direction: column; }
+#workspace .tree:has(> :is(.pk-empty-state, .pk-loading-state)) { display: flex; flex-direction: column; }
 
 /* 原生对话框内独立滚动表单，按钮固定在底部。 */
 #profile-dialog {
@@ -26,7 +26,7 @@ canvas, video { background: #000; border-radius: var(--glass-radius-sm); }
 #profile-dialog .dlg-body { min-height: 0; max-height: none; }
 #profile-dialog .form-hint { color: var(--text-2, #606b76); }
 #profile-dialog .form-error { min-width: 0; max-height: 44px; overflow-y: auto; overflow-wrap: anywhere; }
-@media (max-height: 460px) {
+@media (max-height: 520px) {
   #profile-dialog :is(.dlg-head, .dlg-foot) { padding: 6px 12px; }
   #profile-dialog .dlg-body { padding: 8px 12px; gap: 8px; }
   #profile-dialog .form-grid { gap: 8px; }
@@ -38,8 +38,9 @@ canvas, video { background: #000; border-radius: var(--glass-radius-sm); }
 #app .library-toggle[aria-pressed="true"] { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
 #app #workspace[data-library] { display: flex; flex-direction: column; gap: 16px; overflow: auto; padding: 4px; }
 #workspace[data-library] #main { order: -1; flex: none; container-type: normal; display: block; }
-#workspace[data-library] #welcome { width: 100%; gap: 14px; padding: 0; overflow: visible; }
+#workspace[data-library] #welcome { width: 100%; gap: 12px; padding: 0; overflow: visible; }
 #workspace[data-library] .hero { max-width: none; padding: 0; }
+#app[data-mode="quick"]:not([data-saved]) #workspace[data-library] #main { flex: 1 0 auto; display: flex; }
 #workspace .quick-connect-head { margin: 0 0 12px; }
 #workspace .quick-connect-head h2 { font-size: 18px; }
 #workspace .quick-uri { align-items: stretch; }
@@ -47,7 +48,7 @@ canvas, video { background: #000; border-radius: var(--glass-radius-sm); }
 #workspace .quick-uri #btn-uri-go { padding-inline: 22px; height: auto; }
 #workspace #recent-panel { width: 100%; max-width: none; border: 0; background: transparent; }
 #workspace #recent-panel .panel-head { padding-inline: 4px; border: 0; }
-#workspace .recent-list { display: flex; gap: 10px; overflow-x: auto; }
+#workspace .recent-list { display: flex; gap: 8px; overflow-x: auto; }
 #workspace .recent-row { flex: none; width: min(312px, 90%); border: 0; background: var(--pk-glass-inset); padding: 8px 12px; }
 #workspace[data-library] #side {
   display: grid;
@@ -58,32 +59,53 @@ canvas, video { background: #000; border-radius: var(--glass-radius-sm); }
   grid-template: auto auto / minmax(0, 1fr) minmax(122px, 18%);
   border: none;
   background: transparent;
-  column-gap: 10px;
+  column-gap: 8px;
 }
 #workspace .side-tools { display: flex; padding: 0; min-width: 0; gap: 12px; }
-#workspace .side-tools h2 { flex: none; font-size: 15px; margin: 0 auto 0 4px; }
+#workspace .side-tools h2 { flex: none; font-size: 15px; margin: 0 auto 0 0; }
 #workspace .side-tools #search { max-width: 320px; }
 #workspace .side-foot { grid-area: 1 / 2; border: none; padding: 0; }
 #workspace #tree { grid-column: 1 / -1; padding: 0; overflow: visible; }
-#workspace .connection-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px; }
+#workspace .connection-group { display: grid; grid-template-columns: minmax(0, 1fr); }
 #workspace .group-head { grid-column: 1 / -1; padding: 12px 4px 2px; }
 #workspace .group-head .count { margin-left: 3px; }
-#workspace .tree-item { padding: 14px; gap: 7px; min-width: 0; background: var(--pk-glass-inset); border: 0; border-radius: var(--glass-radius-sm); }
+#workspace .tree-item { padding: 8px; gap: 4px 12px; min-width: 0; border-bottom: 1px solid var(--pk-glass-edge); border-radius: 0; }
 #workspace .tree-item:is(:hover,:focus-visible), #workspace .recent-row:hover { background: var(--glass-row-selected); }
 #workspace .tree-item .name { color: var(--text); font-weight: 600; }
 #workspace .tree-item .meta { color: var(--text-2); }
 #workspace .tree-item .proto-badge { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
 #workspace .tree-item .pk-row-actions { opacity: 1; visibility: visible; }
 @media (max-width: 740px), (max-height: 430px) {
-  #root { padding: 6px; }
-  #app #workspace[data-library] { gap: 10px; padding: 4px; }
-  #workspace .quick-connect-head { margin: 0 0 6px; }
+  #root { padding: 8px; }
+  #app #workspace[data-library] { gap: 8px; padding: 4px; }
+  #workspace .quick-connect-head { margin: 0 0 8px; }
   #workspace .quick-connect-head h2, #workspace .side-tools h2 { font-size: 13px; }
   #workspace .quick-uri #uri-input { min-height: 32px; }
-  #workspace .connection-group { grid-template-columns: repeat(auto-fill, minmax(min(204px, 100%), 1fr)); gap: 6px; }
   #workspace .tree-item { padding: 8px; }
-  #workspace .side-tools { gap: 6px; }
+  #workspace .side-tools { gap: 8px; }
   #workspace .quick-uri #btn-uri-go { padding-inline: 10px; }
   #workspace .side-tools #search { width: 0; }
 }
 
+
+/* 画面和本地输入控制分开命中，小窗可直接继续到桌面。 */
+#app .connection-actions, #app .statusbar { gap: 8px; }
+#app .connection-actions .pk-btn, #app .statusbar .pk-btn, #app .quick-footer .pk-btn { height: 32px; min-width: fit-content; }
+#app .quick-footer { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px 0; border-top: 1px solid var(--pk-glass-edge); color: var(--text-2); }
+#app .statusbar { flex-wrap: wrap; height: auto; padding: 8px; }
+#app .statusbar .metric:empty, #app .session:not(.active) { display: none; }
+#app .zoom-seg button { min-height: 30px; }
+#app .vnc-screen { width: 100%; height: 100%; min-height: 0; }
+#app .canvas-viewport > [inert] { pointer-events: none; }
+#app .tab { flex: 0 0 auto; padding: 0; }
+#app .tab-select { height: 32px; padding-inline: 12px; }
+#workspace[data-library] #side[data-empty] { grid-template-columns: minmax(0, 1fr); }
+#profile-dialog fieldset { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--pk-glass-edge); border-radius: 8px; }
+dialog .dlg-body strong { overflow-wrap: anywhere; }
+@container main-area (max-width: 740px) {
+  #app .statusbar .metric { display: none; }
+  #app .statusbar .state { min-width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session, .info-pop { transition: none; }
+}

@@ -6,13 +6,12 @@ html[data-pk-glass] #root {
   overflow: hidden;
 }
 
-/* 四周只保留一层留白，类别导航与换算区共享画布。 */
-html[data-pk-glass] #root .uc,
-html[data-pk-glass] .uc {
+/* 宽窗按两列摆放常用单位符号，矮窗让出空间给主换算区。 */
+html[data-pk-glass] #root .uc {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   padding: var(--glass-frame-inset);
-  gap: 0;
+  gap: clamp(12px, 2.6vw, 36px);
   background: transparent;
 }
 html[data-pk-glass] .uc-content {
@@ -29,22 +28,18 @@ html[data-pk-glass] .uc-content {
 html[data-pk-glass] .uc-head {
   display: flex;
   flex: none;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--glass-space-3);
-  height: var(--glass-toolbar-h);
-  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  width: clamp(152px, 17vw, 212px);
+  gap: 10px;
   padding: 0;
-  background: transparent;
 }
 html[data-pk-glass] .uc-head .pk-float-tools {
   display: flex;
-  flex-direction: row;
+  gap: var(--glass-space-2);
   align-items: center;
-  gap: var(--glass-space-1);
-  align-self: center;
+  justify-content: center;
   flex: none;
-  margin-left: auto;
 }
 html[data-pk-glass] .uc-head .pk-float-tools .pk-iconbtn {
   color: var(--text-3);

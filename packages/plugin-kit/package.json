@@ -6,7 +6,13 @@
   "exports": {
     ".": "./plugin-kit.js",
     "./style.css": "./plugin-kit.css",
+    "./loading.css": "./loading.css",
+    "./backend/offline-cache": "./backend/offline-cache.ts",
+    "./backend/source-cookies": "./backend/source-cookies.ts",
     "./workbench": "./workbench.js",
+    "./dashboard": "./dashboard.js",
+    "./dashboard.css": "./dashboard.css",
+    "./dashboard-history": "./dashboard-history.js",
     "./split-panes": "./split-panes.js",
     "./workbench.css": "./workbench.css",
     "./paper-settings": "./paper-settings.js",

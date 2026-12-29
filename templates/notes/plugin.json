@@ -1,0 +1,13 @@
+{
+  "id": "com.example.notes",
+  "name": "便笺",
+  "version": "0.1.0",
+  "description": "随手记下想法，自动保存在本机。",
+  "category": "效率",
+  "main": "index.html",
+  "icon": "assets/market/icon.svg",
+  "market": {
+    "readme": "assets/market/README.md",
+    "screenshots": []
+  }
+}

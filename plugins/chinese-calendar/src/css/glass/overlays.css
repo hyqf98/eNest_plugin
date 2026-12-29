@@ -78,7 +78,6 @@ html[data-pk-glass] .cd-more {
   color: var(--text);
 }
 html[data-pk-glass] .cd-more:hover { background: var(--pk-action-hover); }
-html[data-pk-glass] .cd-list > .pk-empty-state { min-height: clamp(72px, 20vh, 150px); }
 
 html[data-pk-glass] :is(.cd-close, .fp-close) {
   width: 24px;

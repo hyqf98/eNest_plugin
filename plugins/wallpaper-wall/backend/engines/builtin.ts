@@ -1,6 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createConnection, type Socket } from 'node:net'
-import { existsSync } from 'node:fs'
 import { readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -16,7 +15,7 @@ import type {
   EngineStatus,
 } from '@backend/contracts'
 import { acquireActivity, postEvent, trackProcess, untrackProcess, logMessage } from '@backend/runtime'
-import { ensurePluginPaths } from '@backend/paths'
+import { ensurePluginPaths, resolveLibraryFile } from '@backend/paths'
 import { helperFileName, helperPathCandidates, helperTarget, resolveExistingHelper } from '@backend/paths'
 import { libraryStore, loadSettings } from '@backend/store'
 import { errorMessage, fail, isHttpUrl, newId } from '@backend/util'
@@ -236,9 +235,7 @@ async function resolveContent(spec: DynamicSpec): Promise<{ type: string; url: s
     await libraryStore.load()
     const item = libraryStore.get(spec.libraryId)
     if (!item) fail('LIBRARY_FILE_MISSING', '动态壁纸不在本地库中')
-    if (!settings.libraryPath) fail('LIBRARY_NOT_CONFIGURED', '请先设置壁纸库目录')
-    const path = join(settings.libraryPath, item.fileName)
-    if (!existsSync(path)) fail('LIBRARY_FILE_MISSING', '动态壁纸文件已丢失')
+    const path = await resolveLibraryFile(settings.libraryPath, item)
     const type = item.mediaType === 'video' ? 'video' : item.mediaType === 'gif' ? 'gif' : item.mediaType === 'web' ? 'web' : 'image'
     return { type, url: pathToFileURL(path).toString(), title: item.item.title }
   }

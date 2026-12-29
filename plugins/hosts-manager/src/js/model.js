@@ -30,10 +30,13 @@ export function makeEnvironment(name, content = '') {
   }
 }
 
+export const isReservedName = name => ['系统当前', '公共', '公共规则'].includes(name)
+
 /** 校验名字：非空、不超长、不和其他环境重名。返回错误文案，合法时返回空字符串。 */
 export function validateName(name, environments, exceptId = '') {
   const text = normalizeName(value(name))
   if (!text) return '名字不能为空'
+  if (isReservedName(text)) return '此名称已用于系统项目，请换一个环境名称'
   if (/\r|\n/.test(text)) return '名字不能换行'
   if (String(name ?? '').trim().length > NAME_MAX) return `名字不能超过 ${NAME_MAX} 个字符`
   if (environments.some(item => item.id !== exceptId && item.name === text)) return '已经有同名环境'
@@ -84,4 +87,9 @@ export function normalizeState(raw) {
     switchedTo: typeof source.switchedTo === 'string' && known.has(source.switchedTo) ? source.switchedTo : null,
     switched: source.switched === true,
   }
+}
+
+/** 只统计包含内容的非注释行，编辑器和环境列表使用同一口径。 */
+export function mappingCount(lines) {
+  return lines.filter(line => line.trim() && !line.trimStart().startsWith('#')).length
 }

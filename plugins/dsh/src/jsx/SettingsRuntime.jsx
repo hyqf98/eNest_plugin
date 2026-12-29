@@ -66,15 +66,18 @@ function Process({ kind, state, settings, controller, navigate }) {
 }
 
 export function SettingsRuntime({ state, controller, navigate, initialForm = 'launch', setEditorDirty }) {
-  const [form, setForm] = useState(initialForm)
   const formRef = useRef(null)
-  useEffect(() => {
-    if (initialForm === 'model') formRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [initialForm])
+  const startupRef = useRef(null)
   const { resources, pending } = controller
   const settings = resources.settings.data
   const profiles = listData(resources.profiles.data)
   const [draft, setDraft] = useState(null)
+  // 配置从本机返回后再定位，避免小窗只看到内核状态，编辑时也不反复抢滚动位置。
+  const formReady = Boolean(draft)
+  useEffect(() => {
+    if (initialForm === 'model') formRef.current?.scrollIntoView({ block: 'center' })
+    if (initialForm === 'startup') startupRef.current?.scrollIntoView({ block: 'center' })
+  }, [initialForm, formReady])
   const [routing, setRouting] = useState({ provider: state.prefs?.provider || '', model: state.prefs?.model || '' })
   const [validation, setValidation] = useState('')
   const [routingValidation, setRoutingValidation] = useState('')
@@ -160,62 +163,57 @@ export function SettingsRuntime({ state, controller, navigate, initialForm = 'la
       ) : <LoadingBlock label="正在检测内核…" />}
       {/* 未安装时已有内核选择入口。真正的检测和服务异常仍保留原因。 */}
       <InlineMessage>{state.statusError || (runtime?.source !== 'none' && runtime?.error)}</InlineMessage>
-      <div ref={formRef} className="dsh-settings-runtime-layout">
-        <Panel>
-          <div className="dsh-settings-row">
-            <Segmented value={form} onChange={setForm} ariaLabel="设置项目" options={[
-              { value: 'launch', label: settingsDirty ? '启动设置 · 未保存' : '启动设置' },
-              { value: 'model', label: routingDirty ? '快速对话模型 · 未保存' : '快速对话模型' },
-            ]} />
-            {form === 'launch' && <Button variant="ghost" disabled={blocked} onClick={() => navigate('profiles')}>管理配置方案</Button>}
-          </div>
-          {form === 'launch' ? <>
-            <InlineMessage>{resources.settings.error}</InlineMessage>
-            <InlineMessage>{resources.profiles.error}</InlineMessage>
-            {!draft ? (resources.settings.loading ? <LoadingBlock label="正在读取运行设置…" /> : <EmptyState title="运行设置尚未读取" action={<Button disabled={Boolean(pending)} onClick={() => void controller.run('读取运行设置', () => controller.requireLoad(controller.loadSettings()))}>重新读取</Button>} />) : (
-              <form className="dsh-settings-form" onSubmit={saveRuntime}>
-                <fieldset disabled={Boolean(pending) || resources.profiles.loading || Boolean(resources.profiles.error)}>
-                  <div className="dsh-settings-form-grid">
-                    <Field label="工作区配置">
-                      <Select ariaLabel="Web Profile" value={draft.webProfile} options={roleOptions('web')} onChange={(webProfile) => setDraft((current) => ({ ...current, webProfile }))} disabled={Boolean(pending) || resources.profiles.loading || Boolean(resources.profiles.error)} />
-                    </Field>
-                    <Field label="快速对话配置">
-                      <Select ariaLabel="SDK Profile" value={draft.sdkProfile} options={roleOptions('sdk')} onChange={(sdkProfile) => setDraft((current) => ({ ...current, sdkProfile }))} disabled={Boolean(pending) || resources.profiles.loading || Boolean(resources.profiles.error)} />
-                    </Field>
-                  </div>
-                  <Field label="工作区端口" hint={draft.webPortPolicy === 'auto' ? '启动时自动选择空闲端口。' : '首选端口被占用时会自动换到空闲端口。'}>
-                    <Segmented ariaLabel="工作区端口" value={draft.webPortPolicy} onChange={(webPortPolicy) => setDraft((current) => ({ ...current, webPortPolicy }))} options={[{ value: 'auto', label: '自动分配' }, { value: 'fixed', label: '首选端口' }]} disabled={Boolean(pending)} />
-                  </Field>
-                  {draft.webPortPolicy === 'fixed' && <Field label="首选端口" htmlFor={portId}>
-                    <Input id={portId} className="dsh-settings-port-input" type="number" min="1024" max="65535" step="1" value={draft.webPort} onChange={(event) => setDraft((current) => ({ ...current, webPort: event.target.value }))} />
-                  </Field>}
-                </fieldset>
-                <InlineMessage>{validation}</InlineMessage>
-                <div className="dsh-settings-form-footer">
-                  <span>{settingsDirty ? '保存后将停止两个服务。' : '下次启动时使用这些设置。'}</span>
-                  <Button type="submit" variant="primary" disabled={Boolean(pending) || !settingsDirty || resources.profiles.loading || Boolean(resources.profiles.error)}>保存运行设置</Button>
-                </div>
-              </form>
-            )}
-          </> : (
-            <form className="dsh-settings-form" onSubmit={saveRouting}>
-              <fieldset disabled={blocked}>
+      <div className="dsh-settings-runtime-layout">
+        <Panel
+          title={settingsDirty ? '启动设置 · 未保存' : '启动设置'}
+          actions={<Button variant="ghost" disabled={blocked} onClick={() => navigate('profiles')}>管理配置方案</Button>}
+        >
+          <InlineMessage>{resources.settings.error}</InlineMessage>
+          <InlineMessage>{resources.profiles.error}</InlineMessage>
+          {!draft ? (resources.settings.loading ? <LoadingBlock label="正在读取运行设置…" /> : <EmptyState title="运行设置尚未读取" action={<Button disabled={Boolean(pending)} onClick={() => void controller.run('读取运行设置', () => controller.requireLoad(controller.loadSettings()))}>重新读取</Button>} />) : (
+            <form ref={startupRef} className="dsh-settings-form" onSubmit={saveRuntime}>
+              <fieldset disabled={Boolean(pending) || resources.profiles.loading || Boolean(resources.profiles.error)}>
                 <div className="dsh-settings-form-grid">
-                  <Field label="服务商标识（provider）" htmlFor={providerId}>
-                    <Input id={providerId} value={routing.provider} autoComplete="off" spellCheck={false} onChange={event => setRouting({ ...routing, provider: event.target.value })} />
+                  <Field label="工作区配置">
+                    <Select ariaLabel="Web Profile" value={draft.webProfile} options={roleOptions('web')} onChange={(webProfile) => setDraft((current) => ({ ...current, webProfile }))} disabled={Boolean(pending) || resources.profiles.loading || Boolean(resources.profiles.error)} />
                   </Field>
-                  <Field label="模型标识（model）" htmlFor={modelId}>
-                    <Input id={modelId} value={routing.model} autoComplete="off" spellCheck={false} onChange={event => setRouting({ ...routing, model: event.target.value })} />
+                  <Field label="快速对话配置">
+                    <Select ariaLabel="SDK Profile" value={draft.sdkProfile} options={roleOptions('sdk')} onChange={(sdkProfile) => setDraft((current) => ({ ...current, sdkProfile }))} disabled={Boolean(pending) || resources.profiles.loading || Boolean(resources.profiles.error)} />
                   </Field>
                 </div>
+                <Field label="工作区端口" hint={draft.webPortPolicy === 'auto' ? '启动时自动选择空闲端口。' : '首选端口被占用时会自动换到空闲端口。'}>
+                  <Segmented ariaLabel="工作区端口" value={draft.webPortPolicy} onChange={(webPortPolicy) => setDraft((current) => ({ ...current, webPortPolicy }))} options={[{ value: 'auto', label: '自动分配' }, { value: 'fixed', label: '首选端口' }]} disabled={Boolean(pending)} />
+                </Field>
+                {draft.webPortPolicy === 'fixed' && <Field label="首选端口" htmlFor={portId}>
+                  <Input id={portId} className="dsh-settings-port-input" type="number" min="1024" max="65535" step="1" value={draft.webPort} onChange={(event) => setDraft((current) => ({ ...current, webPort: event.target.value }))} />
+                </Field>}
               </fieldset>
-              <InlineMessage>{routingValidation}</InlineMessage>
+              <InlineMessage>{validation}</InlineMessage>
               <div className="dsh-settings-form-footer">
-                <span>填写工作区中已配置的模型标识。保存后会停止快速对话。</span>
-                <Button type="submit" variant="primary" disabled={blocked || !routingDirty}>保存模型设置</Button>
+                <span>{settingsDirty ? '保存后将停止两个服务。' : '下次启动时使用这些设置。'}</span>
+                <Button type="submit" variant="primary" disabled={Boolean(pending) || !settingsDirty || resources.profiles.loading || Boolean(resources.profiles.error)}>保存运行设置</Button>
               </div>
             </form>
           )}
+        </Panel>
+        <Panel title={routingDirty ? '快速对话模型 · 未保存' : '快速对话模型'}>
+          <form ref={formRef} className="dsh-settings-form" onSubmit={saveRouting}>
+            <fieldset disabled={blocked}>
+              <div className="dsh-settings-form-grid">
+                <Field label="服务商标识（provider）" htmlFor={providerId}>
+                  <Input id={providerId} value={routing.provider} autoComplete="off" spellCheck={false} onChange={event => setRouting({ ...routing, provider: event.target.value })} />
+                </Field>
+                <Field label="模型标识（model）" htmlFor={modelId}>
+                  <Input id={modelId} value={routing.model} autoComplete="off" spellCheck={false} onChange={event => setRouting({ ...routing, model: event.target.value })} />
+                </Field>
+              </div>
+            </fieldset>
+            <InlineMessage>{routingValidation}</InlineMessage>
+            <div className="dsh-settings-form-footer">
+              <span>填写工作区中已配置的模型标识。保存后会停止快速对话。</span>
+              <Button type="submit" variant="primary" disabled={blocked || !routingDirty}>保存模型设置</Button>
+            </div>
+          </form>
         </Panel>
       </div>
     </>

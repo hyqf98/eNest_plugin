@@ -160,8 +160,6 @@ html[data-pk-glass] .status {
 html[data-pk-glass] .status[data-kind="error"] { color: var(--danger); }
 html[data-pk-glass] .status[data-kind="busy"] { color: var(--text-2); }
 
-html[data-pk-glass] .search-progress { margin: 0 var(--glass-frame-inset); border-radius: var(--glass-radius-pill); }
-
 /* 搜索结果直接铺在画布，已选文件的预览用浅底区分。 */
 html[data-pk-glass] .workspace {
   gap: var(--glass-frame-gap);
@@ -182,8 +180,7 @@ html[data-pk-glass] #list {
 }
 
 /* 列表有内容时行必须铺满列宽，不能被 flex 列压成收缩宽度。 */
-html[data-pk-glass] #list > :not(.pk-empty-state):not(.skeleton-list) { flex: 0 0 auto; width: 100%; }
-html[data-pk-glass] #list > .skeleton-list { flex: 0 0 auto; width: 100%; }
+html[data-pk-glass] #list > :not(.pk-empty-state, .pk-loading-state) { flex: 0 0 auto; width: 100%; }
 
 html[data-pk-glass] .tree-group-head {
   padding: var(--glass-space-1) var(--glass-space-2);
@@ -283,14 +280,8 @@ html[data-pk-glass] .row-actions .pk-btn {
   font-size: var(--glass-text-xs);
 }
 
-/* ── 骨架行 ───────────────────────────────────────────────── */
-
-html[data-pk-glass] .skeleton-row { padding: var(--glass-space-2) var(--glass-space-3); }
-html[data-pk-glass] .skeleton-icon { border-radius: var(--glass-radius-2xs); }
-html[data-pk-glass] .skeleton-block { border-radius: var(--glass-radius-3xs); }
-
 /* 无结果时回收滚动条预留宽度，提示与搜索框同轴。 */
-html[data-pk-glass] #list:has(> .pk-empty-state:only-child) {
+html[data-pk-glass] #list:has(> :is(.pk-empty-state, .pk-loading-state):only-child) {
   scrollbar-gutter: auto;
 }
 
@@ -359,11 +350,10 @@ html[data-pk-glass][data-mode="quick"] .row { padding: var(--glass-space-1) var(
 html[data-pk-glass][data-mode="quick"] .row:hover { transform: none; box-shadow: none; }
 html[data-pk-glass][data-mode="quick"] .row .name { font-size: var(--glass-text-base); }
 html[data-pk-glass][data-mode="quick"] .header-meta { display: none; }
-html[data-pk-glass][data-mode="quick"] .search-progress { display: none; }
 
 /* 小窗让文件名优先，完整的时间和大小在预览里显示。 */
 html[data-pk-glass][data-mode="quick"] .quick-corner { padding: 0; inset: 2px 2px auto auto; }
-html[data-pk-glass][data-mode="quick"] .results-col:has(#list > .pk-empty-state:only-child) { padding-inline: 34px; }
+html[data-pk-glass][data-mode="quick"] .results-col:has(#list > :is(.pk-empty-state, .pk-loading-state):only-child) { padding-inline: 34px; }
 html[data-pk-glass][data-mode="quick"] .quick-corner .pk-btn span { display: flex; }
 @media (max-width: 860px), (max-height: 450px) {
   html[data-pk-glass][data-mode="shell"] .app { padding: 8px; }
@@ -441,4 +431,33 @@ html[data-anim="low"] #root * {
 
 @media (forced-colors: active) {
   html[data-pk-glass] .row.active { outline: 1px solid Highlight; outline-offset: -1px; }
+}
+
+/* 小窗显示实际范围，文件行所选状态和打开动作互相独立。 */
+#root .anything-quick-tools, #root .anything-selected {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 4px 8px; min-width: 0; flex: none;
+}
+#root .anything-selected { border-top: 1px solid var(--pk-glass-edge); }
+#root .anything-selected > span { min-width: 0; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+#root .anything-selected .pk-btn, #root .anything-quick-tools .pk-btn { min-height: 30px; flex: none; white-space: nowrap; }
+#root .row .row-actions { opacity: 1; visibility: visible; pointer-events: auto; }
+#root .row { box-shadow: none; }
+#root .row .row-actions .pk-btn { min-height: 28px; }
+#root .tree-group-head { position: sticky; top: 0; z-index: 1; background: var(--pk-glass-panel); border-bottom: 1px solid var(--pk-glass-edge); }
+#root .tree-toggle { min-width: 36px; }
+#root .anything-preview { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#root .anything-preview #preview { flex: 1; }
+#root .anything-preview-back, #root .anything-show-preview, #root .app:not([data-preview]) .anything-preview { display: none; }
+#root .searchbar :is(.pk-btn, .pk-select-trigger) { min-height: 32px; white-space: nowrap; }
+#root .anything-settings-trigger { width: auto; }
+#root .pk-tool-settings:has(.prefs-form) .pk-tool-settings-head > button { display: none; }
+html[data-mode='shell'] #root .app[data-preview] .workspace { grid-template: minmax(0, 1fr) / minmax(0, 46fr) minmax(0, 54fr); }
+html[data-mode='quick'] #root .app .results-col { padding-inline: 0; }
+html[data-mode='quick'] #root .app .anything-preview { display: none; }
+@media (max-width: 700px) {
+  html[data-mode='shell'] #root .app[data-preview] .workspace { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  html[data-mode='shell'] #root .app[data-preview-open] .results-col { display: none; }
+  html[data-mode='shell'] #root .app:not([data-preview-open]) .anything-preview { display: none; }
+  html[data-mode='shell'] #root .anything-preview-back, html[data-mode='shell'] #root .anything-show-preview { display: inline-flex; align-self: flex-start; }
 }

@@ -103,6 +103,8 @@ function extractModel(line) {
 async function aggregate(app, { onProgress } = {}) {
   const roots = await sessionsList(app)
   const records = []
+  // 已读数按所有会话目录累计，分母同样包含全部目录。
+  const totalFiles = (roots || []).reduce((sum, root) => sum + (root.files?.length ?? 0), 0)
   let files = 0
   for (const root of roots || []) {
     for (const file of root.files || []) {
@@ -137,7 +139,7 @@ async function aggregate(app, { onProgress } = {}) {
           records.push(u)
         }
       } catch { /* 单文件失败跳过 */ }
-      if (onProgress) onProgress(files, (root.files || []).length)
+      if (onProgress) onProgress(files, totalFiles)
     }
   }
   // —— 聚合 ——

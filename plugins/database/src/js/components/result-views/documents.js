@@ -186,7 +186,7 @@ export class DocumentsResultView {
     if (!this.documents.length) {
       const emptyTitle = this.totalDocuments ? '当前页没有文档' : '没有返回文档'
       const emptyHint = this.totalDocuments ? '可以返回上一页或调整每页行数。' : '当前查询结果为空。'
-      body.innerHTML = `<div class="rv-empty-state" role="status"><span class="rv-empty-icon">${svgIcon('documents', { size: 20 })}</span><strong>${emptyTitle}</strong><span>${emptyHint}</span></div>`
+      body.innerHTML = `<div class="pk-empty-state is-compact" role="status"><span class="pk-empty-icon">${svgIcon('documents', { size: 20 })}</span><strong>${emptyTitle}</strong><span>${emptyHint}</span></div>`
       return
     }
     body.innerHTML = `<div class="rv-master-detail rv-master-detail--documents">
@@ -211,7 +211,7 @@ export class DocumentsResultView {
         <span class="rv-list-summary">${escapeHtml(document.summary)}</span>
         <span class="rv-tag">${escapeHtml(valueType(document.document))}</span>
       </button>`
-    }).join('') || `<p class="rv-empty-inline">没有匹配的文档</p>`
+    }).join('') || `<p class="pk-empty-state is-compact"><span>没有匹配的文档</span></p>`
   }
 
   renderDetail() {
@@ -219,7 +219,7 @@ export class DocumentsResultView {
     if (!detail) return
     const document = this.selectedDocument()
     if (!document) {
-      detail.innerHTML = `<div class="rv-empty-state"><strong>没有匹配的文档</strong></div>`
+      detail.replaceChildren()
       return
     }
     const fields = isRecord(document.document) ? Object.keys(document.document).length : 0

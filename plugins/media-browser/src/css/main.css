@@ -244,8 +244,6 @@ html, body, #root {
 
 .mb-main > .pk-empty-state { overflow: auto; }
 
-.mb-loading { position: absolute; right: 16px; bottom: 14px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--mb-line); color: var(--text-2, #747c88); font-size: var(--fs-caption); }
-
 .mb-missing { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--mb-line); }
 .mb-missing-title { margin: 0 0 6px; padding: 0 8px; font-size: var(--fs-caption); color: var(--text-2, #747c88); }
 .mb-missing-item {

@@ -29,7 +29,7 @@ export function useBrowser() {
   const [current, setCurrent] = useState<FolderNode | null>(null)
   const [items, setItems] = useState<MediaItem[]>([])
   const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   /** 切换文件夹时用递增的序号丢弃过期的列表结果 */
   const requestSeq = useRef(0)
@@ -141,6 +141,7 @@ export function useBrowser() {
 
   const initialize = useCallback(async (hash = false) => {
     const seq = ++requestSeq.current
+    setLoading(true)
     try {
       setError('')
       await browser.origin()
@@ -170,6 +171,9 @@ export function useBrowser() {
       else if (list.length) await readPages(null, list[0].rootId)
     } catch (cause) {
       if (seq === requestSeq.current) reportError(cause, '初始化失败')
+    } finally {
+      // 已进入分页读取时，由新请求在末页或失败后结束加载。
+      if (seq === requestSeq.current) setLoading(false)
     }
   }, [current, error, library, readPages, runScan, openFolder, refreshTree, reportError])
 
@@ -195,27 +199,34 @@ export function useBrowser() {
     try {
       const root = rootList.find(item => item.rootId === rootId)
       if (!root) return
+      const previous = requestSeq.current
       const list = await roots.remove(root)
+      // 取消关联也终止这次扫描，旧轮询不能再把已经清除的离线记录写回网格。
+      scanSeq.current++
+      setScan(null)
       setRootList(list)
-      const next = await refreshTree()
-      if (current?.rootId === rootId || library !== null) {
-        if (next.length) await openFolder(next[0].node)
-        else {
-          requestSeq.current++
-          setCurrent(null)
-          scopeRef.current = null
-          setLibrary(null)
-          setItems([])
-          setTotal(0)
-          setGridAnchor(null)
-          setGridSelected([])
-          setLoading(false)
-        }
+      const leave = scopeRef.current === '' || scopeRef.current === rootId ||
+        (previous === requestSeq.current && current?.rootId === rootId)
+      if (leave) {
+        requestSeq.current++
+        scopeRef.current = null
+        setCurrent(null)
+        setLibrary(null)
+        setItems([])
+        setTotal(0)
+        setGridAnchor(null)
+        setGridSelected([])
+        setLoading(false)
       }
+      const seq = requestSeq.current
+      const next = await refreshTree()
+      if (!leave || seq !== requestSeq.current) return
+      if (next.length) await openFolder(next[0].node)
+      else if (list.length) await readPages(null, list[0].rootId)
     } catch (cause) {
       reportError(cause, '移除关联失败')
     }
-  }, [current, library, rootList, openFolder, refreshTree, reportError])
+  }, [current, rootList, openFolder, readPages, refreshTree, reportError])
 
   /**
    * 切换左侧树里某个文件夹的折叠状态；展开时加载它的子文件夹与文件。

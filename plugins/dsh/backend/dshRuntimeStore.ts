@@ -7,6 +7,7 @@ import { constants } from 'node:fs'
 import { delimiter, isAbsolute, join, relative, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { backendContext } from '@backend/runtimeContext'
+import { assertDshPath, reservedPathName } from '@backend/dshPaths'
 import type { DshRuntimeInfo, DshRuntimeVersion } from '@backend/contracts/dsh-workbench'
 
 export const DSH_PLUGIN_ID = 'com.github.eNest.dsh'
@@ -28,8 +29,8 @@ export interface ResolvedRuntime {
 }
 
 export function dshDataDirs(): DshDataDirs {
-  // Keep the existing data layout; moving execution must not move user profiles or runtimes.
-  const data = backendContext().appDataPath
+  // 宿主按插件分配数据目录，清理数据或卸载时能完整识别这一棵目录。
+  const data = backendContext().pluginDataPath
   return {
     dshHome: join(data, 'dsh-home'),
     runtimeDir: join(data, 'dsh-runtime'),
@@ -46,18 +47,19 @@ function assertDirectory(path: string): void {
   const entry = lstatSync(path)
   if (entry.isSymbolicLink() || !entry.isDirectory()) throw new Error(`DSH directory is not safe: ${path}`)
 }
-export function ensureDshDirs(): DshDataDirs {
+export function ensureDshDirs(area?: keyof DshDataDirs): DshDataDirs {
   const dirs = dshDataDirs()
-  for (const path of [dirs.dshHome, dirs.runtimeDir, dirs.backupDir]) {
+  for (const path of area ? [dirs[area]] : Object.values(dirs)) {
+    assertDshPath(backendContext().pluginDataPath, path)
     assertDirectory(path)
-    mkdirSync(path, { recursive: true })
+    mkdirSync(path, { recursive: true, mode: 0o700 })
   }
   return dirs
 }
 
 /** All public version inputs pass here before any path lookup or mutation. */
 export function safeRuntimeVersion(version: string): string {
-  if (typeof version !== 'string' || version.length > 128 || !/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(version)) {
+  if (typeof version !== 'string' || version.length > 128 || reservedPathName(version) || !/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(version)) {
     throw new Error(`非法版本号: ${String(version)}`)
   }
   return version
@@ -69,7 +71,7 @@ function contained(root: string, path: string): boolean {
 /** Reject symlinks, files, traversal and dangling links at managed version roots. */
 export function dataRuntimeRoot(version: string): string {
   safeRuntimeVersion(version)
-  const root = resolve(dshDataDirs().runtimeDir)
+  const root = assertDshPath(backendContext().pluginDataPath, dshDataDirs().runtimeDir)
   assertDirectory(root)
   const target = resolve(root, version)
   if (!contained(root, target) || target === root) throw new Error('非法 runtime 路径')
@@ -143,16 +145,26 @@ export function bundledRuntimeRoot(): string | null {
 }
 export function systemDshBin(): string | null {
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    if (!dir) continue
-    const candidate = join(dir, process.platform === 'win32' ? 'dsh.cmd' : 'dsh')
+    if (!isAbsolute(dir)) continue
+    const candidate = join(dir, process.platform === 'win32' ? 'dsh.exe' : 'dsh')
     try { if (statSync(candidate).isFile()) { accessSync(candidate, constants.X_OK); return candidate } }
-    catch { /* continue */ }
+    catch { /* Windows 上 npm 安装的命令还需检查对应的软件包。 */ }
+    if (process.platform === 'win32' && existsSync(join(dir, 'dsh.cmd')) && runtimeVersionAt(dir)) {
+      // 直接执行 npm 安装的软件包入口，避免把参数交给命令解释器。
+      const bin = runtimeBinAt(dir)
+      if (bin) return bin
+    }
   }
   return null
 }
-function activeMarkerPath(): string { return join(dshDataDirs().runtimeDir, 'active.json') }
+function systemRuntime(bin: string, version: string | null): ResolvedRuntime {
+  const engine = process.platform === 'win32' && bin.endsWith('.js') ? 'electron-runas' : 'node'
+  return { source: 'system', root: null, bin, version, engine }
+}
+export function activeMarkerPath(): string { return join(dshDataDirs().runtimeDir, 'active.json') }
 export function getActiveMarker(): DshRuntimeSelection | null {
   try {
+    assertDirectory(backendContext().pluginDataPath)
     assertDirectory(dshDataDirs().runtimeDir)
     const path = activeMarkerPath()
     if (!lstatSync(path).isFile() || lstatSync(path).isSymbolicLink()) return null
@@ -163,8 +175,8 @@ export function getActiveMarker(): DshRuntimeSelection | null {
     return source === 'data' || source === 'bundled' || source === 'system' ? { version: raw.version, source } : null
   } catch { return null }
 }
-function writeMarker(selection: DshRuntimeSelection | null): void {
-  const { runtimeDir } = ensureDshDirs()
+function writeMarker(selection: DshRuntimeSelection): void {
+  const { runtimeDir } = ensureDshDirs('runtimeDir')
   const target = activeMarkerPath()
   try {
     const entry = lstatSync(target)
@@ -174,7 +186,7 @@ function writeMarker(selection: DshRuntimeSelection | null): void {
   let fd: number | undefined
   try {
     fd = openSync(temporary, 'wx', 0o600)
-    writeFileSync(fd, JSON.stringify({ ...selection, version: selection?.version ?? null, switchedAt: Date.now() }, null, 2))
+    writeFileSync(fd, JSON.stringify({ ...selection, switchedAt: Date.now() }, null, 2))
     fsyncSync(fd)
     closeSync(fd); fd = undefined
     renameSync(temporary, target)
@@ -189,7 +201,9 @@ export function setActiveMarker(input: string | DshRuntimeSelection): void {
   resolveRuntimeSelection(selection) // never persist an uninstalled/mismatched selection
   writeMarker(selection)
 }
-export function clearActiveMarker(): void { writeMarker(null) }
+export function clearActiveMarker(): void {
+  rmSync(assertDshPath(dshDataDirs().runtimeDir, activeMarkerPath()), { force: true })
+}
 export function runtimeIdentity(selection: Pick<DshRuntimeSelection, 'source' | 'version'>): string {
   return `${selection.source}:${selection.version}`
 }
@@ -208,7 +222,7 @@ export function resolveRuntimeSelection(selection: DshRuntimeSelection): Resolve
   if (selection.source === 'system') {
     const bin = systemDshBin()
     if (!bin) throw new Error('系统 PATH 中未找到 dsh')
-    return { source: 'system', root: null, bin, version: selection.version === 'system' ? null : selection.version, engine: 'node' }
+    return systemRuntime(bin, selection.version === 'system' ? null : selection.version)
   }
   throw new Error('非法 runtime 来源')
 }
@@ -220,19 +234,20 @@ export function resolveRuntime(): ResolvedRuntime {
   const root = bundledRuntimeRoot()
   if (root) return { source: 'bundled', root, bin: runtimeBinAt(root), version: runtimeVersionAt(root), engine: 'electron-runas' }
   const bin = systemDshBin()
-  return bin ? { source: 'system', root: null, bin, version: null, engine: 'node' }
+  return bin ? systemRuntime(bin, null)
     : { source: 'none', root: null, bin: null, version: null, engine: 'electron-runas' }
 }
 export function listInstalledRuntimes(): DshRuntimeVersion[] {
   const result: DshRuntimeVersion[] = []
   const { runtimeDir } = dshDataDirs()
   try {
+    assertDshPath(backendContext().pluginDataPath, runtimeDir)
     assertDirectory(runtimeDir)
     for (const entry of readdirSync(runtimeDir, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name.startsWith('.')) continue
       try {
         const root = dataRuntimeRoot(entry.name)
-        if (runtimeVersionAt(root) !== entry.name || !isRuntimeRoot(root)) continue
+        validateRuntimeRoot(root, entry.name)
         result.push({ version: entry.name, channel: 'data', path: root, installedAt: statSync(root).mtimeMs, active: false })
       } catch { /* ignore invalid/incomplete installs */ }
     }

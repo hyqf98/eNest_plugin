@@ -13,6 +13,7 @@
 #root .mb-search .pk-input { margin: 0; width: clamp(130px, 16vw, 260px); min-width: 0; font-size: 12px; height: 29px; padding: 0; box-shadow: none; background: transparent; border: 0; }
 .mb-filters, .mb-notice, .mb-rate-row, .mb-marks, .mb-stars, .mb-wrap, .mb-section-head, .mb-links .pk-btn, .mb-footer, .mb-choice { display: flex; align-items: center; gap: 6px; }
 .mb-filters, .mb-notice, .mb-rate-row { flex: none; padding: 7px 12px; border-bottom: 1px solid var(--glass-line); overflow: auto hidden; scrollbar-width: thin; }
+.mb-notice .enest-progress { flex: 1 1 72px; min-width: 48px; max-width: 200px; --runner-size: 20px; }
 .mb-notice { color: var(--text-2); font-size: 12px; justify-content: space-between; }
 .mb-filters > *, .mb-rate-row > * { flex: none; }
 .mb-wrap { flex-wrap: wrap; }
@@ -52,7 +53,7 @@
 #root .mb-app[data-filmstrip="true"] .mb-rate-row .mb-marks .pk-btn[aria-pressed="true"] { color: #5bdbb4; }
 #root .mb-app[data-filmstrip="true"] .mb-rate-row .mb-marks .mb-stars .pk-btn[aria-pressed="true"] { color: #ffbf53; }
 #root .mb-app .mb-film .mb-film-prev, #root .mb-app .mb-film .mb-film-next { color: white; background: #1016228c; border-radius: 50%; padding: 0; }
-.mb-unavailable { display: grid; place-items: center; width: 100%; height: 100%; color: currentColor; font-size: 12px; opacity: .75; }
+.mb-unavailable { width: 100%; height: 100%; color: currentColor; font-size: 12px; opacity: .75; }
 
 /* 虚拟滚动轨道保留所有项目对应的空间，卡片几何由窗口实测值驱动。 */
 #root .mb-app .mb-browser .mb-grid { display: block; padding: 0; min-height: 0; overflow: hidden auto; outline: none; scrollbar-width: thin; }
@@ -105,13 +106,16 @@
 .mb-edit-body canvas { display: block; max-height: 64vh; max-width: 100%; }
 .mb-edit-body aside { width: 180px; font-size: 12px; display: grid; gap: 10px; overflow: auto; }
 .mb-duplicates { overflow: auto; flex: 1; padding-inline: 16px; }
+.mb-duplicates:has(> .pk-empty-state) { display: flex; flex-direction: column; }
 .mb-duplicates > .mb-wrap { position: sticky; top: 0; background: var(--surface); z-index: 2; padding: 10px; font-size: 13px; }
 .mb-match { display: flex; gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid var(--glass-line); overflow-x: auto; }
 .mb-match label { display: grid; gap: 5px; flex: 0 0 174px; min-width: 0; font-size: 13px; }
-.mb-match img, .mb-match .mb-unavailable { width: 100%; height: 124px; object-fit: contain; border-radius: 8px; background: #151923; }
+.mb-match img, .mb-match .mb-unavailable { width: 100%; height: 124px; object-fit: contain; border-radius: 8px; }
+.mb-match img { background: #151923; }
 .mb-match small, .mb-match span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mb-match small { color: var(--text-2); }
 .mb-map { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #bdd6dd; color: #173547; touch-action: none; display: grid; place-items: center; cursor: grab; }
+.mb-map:has(> .pk-empty-state) { background: transparent; cursor: default; pointer-events: none; }
 .mb-map > img { position: absolute; width: 256px; height: 256px; pointer-events: none; }
 .mb-map .mb-location { position: absolute; translate: -50% -50%; background: #1268cb; border: 2px solid white; color: white; border-radius: 32px; height: 34px; min-width: 34px; box-shadow: 0 3px 12px #10263d38; }
 .mb-map-tools { display: grid; gap: 3px; position: absolute; top: 12px; right: 12px; background: var(--surface); }
@@ -132,4 +136,17 @@
   #root .mb-app .mb-side:not([hidden]) { top: 40px; }
   #root .mb-app[data-filmstrip="true"] .mb-browser .mb-grid { height: 68px; }
   .mb-rate-row { padding-block: 2px; }
+}
+
+/* 对话框用不透字的底面，宽度不足时优先让搜索框收窄。 */
+#root .mb-dialog.pk-dialog-content { background: linear-gradient(var(--pk-glass-popover), var(--pk-glass-popover)), Canvas; }
+.mb-files-list p { overflow-wrap: anywhere; }
+#root .mb-app .mb-toolbar .mb-search { flex: 0 1 260px; min-width: 110px; }
+#root .mb-app .mb-search .pk-input { width: 100%; }
+#root .mb-app .mb-toolbar :is(.pk-btn, .pk-select-trigger) { height: 32px; min-height: 32px; }
+#root .mb-side .mb-links .pk-btn:not(:hover,:focus-visible,[aria-pressed=true]) { background: transparent; box-shadow: none; }
+.mb-rate-row { flex-wrap: wrap; font-size: 12px; }
+.mb-side-body > p { font-size: 12px; padding-inline: 6px; color: var(--text-2); }
+@media (max-width: 760px) {
+  #root .mb-app .mb-toolbar-title { display: none; }
 }

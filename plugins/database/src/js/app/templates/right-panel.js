@@ -35,9 +35,16 @@ export function completionDocMarkup(lastItem, meta) {
 }
 
 export function ddlMarkup(source) {
-  return source
-    ? `${source.title ? `<div class="ddl-title"><span>${esc(source.title)}</span>${!source.loading && !source.error && source.ddl ? '<button type="button" class="btn sm" data-ddl-ai>发送到助手</button>' : ''}</div>` : ''}${source.loading ? '<div class="pk-empty-state" role="status">正在读取 DDL…</div>' : source.error ? `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">无法读取 DDL</strong><p class="pk-empty-hint">${esc(source.error)}</p></div>` : `<pre class="ddl">${esc(source.ddl || '（服务器未返回定义）')}</pre>`}`
-    : '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">暂无 DDL</strong><p class="pk-empty-hint">在左侧树里右键表 → 查看 DDL</p></div>'
+  if (!source) return '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">暂无 DDL</strong><p class="pk-empty-hint">在左侧树里右键表 → 查看 DDL</p></div>'
+
+  const action = !source.loading && !source.error && source.ddl
+    ? '<button type="button" class="btn sm" data-ddl-ai>发送到助手</button>'
+    : ''
+  const title = source.title ? `<div class="ddl-title"><span>${esc(source.title)}</span>${action}</div>` : ''
+  if (source.loading) return `${title}<div class="pk-loading-state" role="status">正在读取 DDL…</div>`
+  if (source.error) return `${title}<div class="pk-empty-state" role="status"><strong class="pk-empty-title">无法读取 DDL</strong><p class="pk-empty-hint">${esc(source.error)}</p></div>`
+  if (!source.ddl) return `${title}<div class="pk-empty-state is-compact" role="status"><span>服务器未返回定义</span></div>`
+  return `${title}<pre class="ddl">${esc(source.ddl)}</pre>`
 }
 
 export function rightRailMarkup(tools, rightOpen, rightMode, changes) {

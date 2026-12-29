@@ -6,7 +6,7 @@ export function bottomHeadMarkup({ tabs, activeTab, bottomView, meta, objectData
   return `
     ${tabs.map((t, i) => `<button type="button" class="ide-tool-tab${bottomView === 'results' && i === activeTab ? ' active' : ''}" data-rt="${i}">${esc(t.label || `结果 ${i + 1}`)}</button>`).join('')}
     <span class="spacer"></span>
-    ${running ? `<span class="db-result-running" role="status">${svgIcon('running')}<span>${canCancel ? '正在执行' : '正在连接'}</span></span>${canCancel ? `<button type="button" class="btn sm danger db-result-cancel" data-bottom="cancel" title="只取消当前查询，不影响已显示的结果" aria-label="取消查询">${svgIcon('close')}<span>取消查询</span></button>` : ''}` : ''}
+    ${running ? `<span class="db-result-running" role="status"><span class="enest-runner" aria-hidden="true"></span><span>${canCancel ? '正在执行' : '正在连接'}</span></span>${canCancel ? `<button type="button" class="btn sm danger db-result-cancel" data-bottom="cancel" title="只取消当前查询，不影响已显示的结果" aria-label="取消查询">${svgIcon('close')}<span>取消查询</span></button>` : ''}` : ''}
     <span class="ide-tool-meta" data-el="meta">${meta.join(' · ')}</span>
     <span data-el="pager"></span>
     ${objectData ? '' : `<button type="button" class="ide-tool-btn" data-bottom="maximize" title="放大结果" aria-label="放大结果">${svgIcon('maximize')}</button>`}
@@ -26,7 +26,7 @@ export function renderMessages(rs, ed) {
     if (/执行计划/.test(t.label)) lines.push(`<div class="ide-msg"><strong>${esc(t.label)}</strong> · ${t.result?.rows?.length || 0} 步 · ${t.result?.durationMs ?? ''} ms</div>`)
     else if (t.label !== '错误' && t.result) lines.push(`<div class="ide-msg"><strong>${esc(t.label || '结果')}</strong> ${t.result.rowCount ?? t.result.rows?.length ?? 0} 行 · ${t.result.durationMs ?? ''} ms${t.result.truncated ? ' · 已达行数上限' : ''}</div>`)
   }
-  if (!lines.length) lines.push('<div class="ide-msg muted">暂无消息。执行查询后，这里显示行数、耗时与错误。</div>')
+  if (!lines.length) lines.push('<div class="pk-empty-state is-compact"><span>暂无消息。执行查询后，这里显示行数、耗时与错误。</span></div>')
   const last = ed?.lastRun
   return `<div class="ide-msg-list">${last ? `<div class="ide-msg-ts">最近一次执行 ${new Date(last.ts).toLocaleTimeString()}</div>` : ''}${lines.join('')}</div>`
 }
@@ -34,7 +34,7 @@ export function renderMessages(rs, ed) {
 export function quickResultBarMarkup(description, remote, expanded) {
   const escaped = esc(description)
   const copyLabel = `复制${remote ? '服务器当前页' : '筛选后的已加载结果'}`
-  return `<span class="wb-quick-results-meta" title="${escaped}">${escaped}</span><span class="spacer"></span><button class="btn" data-expand-results>${expanded ? '返回查询' : '展开结果'}</button><button class="btn icon xs" data-copy-results title="${copyLabel}" aria-label="复制">${svgIcon('copy')}</button><button class="btn" data-export-results title="导出${remote ? '服务器当前页' : '筛选后的已加载结果'}">导出</button>`
+  return `<span class="wb-quick-results-meta" title="${escaped}">${escaped}</span><span class="spacer"></span><button class="btn" data-expand-results>${expanded ? '返回查询' : '展开结果'}</button><button class="btn" data-copy-results title="${copyLabel}" aria-label="复制">复制</button><button class="btn" data-export-results title="导出${remote ? '服务器当前页' : '筛选后的已加载结果'}">导出</button>`
 }
 
 export function quickFilterMarkup({ names, activeColumn, remote, activeText }) {

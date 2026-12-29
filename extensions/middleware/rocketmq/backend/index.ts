@@ -198,16 +198,16 @@ export const rocketmqDriver: MwDriver = {
         brokers.push({ id: `${brokerName}-${id}`, host: String(addr), roles: info?.cluster ?? brokerName, alive: true })
       }
     }
-    let topicCount = 0
+    let topicCount: number | undefined
     try {
       const topics = await call<{ topicList?: unknown[] }>(h, 'GET', '/topic/list.query?skipSysProcess=true&skipRetryAndDlq=false')
-      topicCount = topics?.topicList?.length ?? 0
+      topicCount = topics?.topicList?.length
     } catch { /* 非关键 */ }
     return {
       kind: 'rocketmq',
       clusterName: Object.keys(data?.clusterAddrTable ?? {})[0],
       brokers,
-      metrics: { brokers: brokers.length, topics: topicCount },
+      metrics: { brokers: brokers.length, ...(topicCount == null ? {} : { topics: topicCount }) },
       notes: [DEP_NOTE, '消息收发与查询均经 dashboard 转发']
     }
   },
@@ -301,8 +301,8 @@ export const rocketmqDriver: MwDriver = {
       .map(g => ({
         groupId: String(g.group ?? ''),
         state: String(g.consumeType ?? ''),
-        members: Number(g.count ?? 0),
-        totalLag: Number(g.diffTotal ?? 0),
+        members: g.count == null ? undefined : Number(g.count),
+        totalLag: g.diffTotal == null ? undefined : Number(g.diffTotal),
         extras: { consumeTps: g.consumeTps, version: g.version, messageModel: g.messageModel }
       })) as MwConsumerGroup[]
   },

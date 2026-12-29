@@ -40,11 +40,15 @@
 
   const errorText = (error) => String(error?.message || error)
   let statusRequest = null
-  async function refreshStatus() {
-    if (statusRequest) return statusRequest
+  let statusRevision = 0
+  async function refreshStatus({ fresh = false } = {}) {
+    if (!fresh && statusRequest) return statusRequest
+    // 安装、卸载或停止完成后必须重新读取，避免旧轮询结果覆盖最新状态。
+    const revision = ++statusRevision
     statusRequest = (async () => {
       try {
         const status = await call('runtime.status')
+        if (revision !== statusRevision) return state.status
         const web = status?.web
         commit({
           status,
@@ -53,25 +57,26 @@
         })
         return status
       } catch (error) {
-        commit({ statusError: errorText(error) })
+        if (revision === statusRevision) commit({ statusError: errorText(error) })
         throw error
       } finally {
-        statusRequest = null
+        if (revision === statusRevision) statusRequest = null
       }
     })()
     return statusRequest
   }
 
+  let detectRevision = 0
   async function detect() {
+    const revision = ++detectRevision
+    let runtime
     try {
-      const runtime = await call('runtime.detect')
-      commit({ runtime, ready: true })
-      return runtime
+      runtime = await call('runtime.detect')
     } catch (error) {
-      const runtime = { available: false, error: errorText(error) }
-      commit({ runtime, ready: true })
-      return runtime
+      runtime = { available: false, error: errorText(error) }
     }
+    if (revision === detectRevision) commit({ runtime, ready: true })
+    return runtime
   }
 
   async function loadSettings() {
@@ -87,7 +92,17 @@
 
   let scanTimer = null
   let scanRequest = null
+  let scanRevision = 0
   let sessionRead = 0
+  async function clearSessions() {
+    sessionRead++
+    scanRevision++
+    clearTimeout(scanTimer)
+    scanTimer = null
+    scanRequest = null
+    commit({ currentSessionId: null, events: [], sessions: [], liveStatus: {}, sdkError: null, prefs: { ...state.prefs, quickSessionId: null } })
+    await window.DshApi.setPref('quickSessionId', null)
+  }
   function scheduleSessionScan() {
     if (scanTimer) return
     scanTimer = setTimeout(() => {
@@ -98,12 +113,13 @@
 
   async function scanSessions() {
     if (scanRequest) return scanRequest
+    const revision = scanRevision
     scanRequest = (async () => {
       try {
         const result = await call('sessions.list', { limit: 60 })
+        if (revision !== scanRevision) return state.sessions
         const sessions = Array.isArray(result) ? result : []
-        const live = new Set(Object.keys(state.liveStatus))
-        for (const session of sessions) if (live.has(session.sessionId)) session.live = true
+        for (const session of sessions) session.live = state.liveStatus[session.sessionId] === 'running'
         commit({ sessions })
         if (!state.currentSessionId && sessions.length) void loadSession(sessions[0].sessionId)
         return sessions
@@ -114,7 +130,7 @@
         } catch { /* 旧宿主无日志桥 */ }
         return state.sessions
       } finally {
-        scanRequest = null
+        if (revision === scanRevision) scanRequest = null
       }
     })()
     return scanRequest
@@ -188,7 +204,7 @@
         if (status?.web?.running) return status
         commit({ webBooting: true, webTail: '' })
         await call('web.start', {})
-        return await refreshStatus()
+        return await refreshStatus({ fresh: true })
       } catch (error) {
         commit({ webBooting: false, webTail: errorText(error) })
         throw error
@@ -203,7 +219,7 @@
     commit({ webBooting: true, webTail: '' })
     try {
       await call('web.restart', {})
-      return await refreshStatus()
+      return await refreshStatus({ fresh: true })
     } catch (error) {
       commit({ webBooting: false, webTail: errorText(error) })
       throw error
@@ -213,13 +229,13 @@
   async function stopWeb() {
     await call('web.stop', {})
     commit({ webBooting: false })
-    return refreshStatus()
+    return refreshStatus({ fresh: true })
   }
 
   async function waitForSdk() {
     const deadline = Date.now() + 65000
     while (Date.now() < deadline) {
-      const status = await refreshStatus()
+      const status = await refreshStatus({ fresh: true })
       if (status?.sdk?.initialized) return status
       if (status?.sdk?.lastError || !status?.sdk?.running) {
         throw new Error(status?.sdk?.lastError || 'SDK 进程未运行，请重启后重试')
@@ -268,7 +284,7 @@
   async function stopSdk() {
     await call('sdk.stop', {})
     commit({ liveStatus: {}, sdkError: null })
-    return refreshStatus()
+    return refreshStatus({ fresh: true })
   }
 
   function newQuickId() {
@@ -283,9 +299,12 @@
     return sessionId
   }
 
-  async function sendPrompt(text) {
+  async function sendPrompt(text, canSend = () => true) {
+    const target = state.prefs.quickSessionId
     await ensureSdk()
-    const sessionId = state.prefs.quickSessionId || await newQuickSession()
+    if (!canSend() || target !== state.prefs.quickSessionId) return null
+    const sessionId = target || await newQuickSession()
+    if (!canSend() || sessionId !== state.prefs.quickSessionId) return null
     commit({ currentSessionId: sessionId })
     await call('rpc.write', {
       method: 'session/prompt',
@@ -332,7 +351,7 @@
 
   window.DshState = {
     state, subscribe, commit, detect, refreshStatus, loadSettings,
-    scanSessions, loadSession, ensureSdk, ensureWeb,
+    scanSessions, clearSessions, loadSession, ensureSdk, ensureWeb,
     restartWeb, restartSdk, stopWeb, stopSdk,
     sendPrompt, newQuickSession, boot, startPolling, stopPolling,
     setNotify() {}

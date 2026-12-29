@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowClockwise, CheckSquare, Copy, Image, Trash, X } from '@phosphor-icons/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Copy, Image, Trash, X } from '@phosphor-icons/react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { useApp } from '../js/state'
 import * as api from '../js/api'
 import type { GalleryItem } from '../shared/contracts'
-import { Empty, Spinner, formatBytes, formatTime } from '../components/base'
+import { Empty, formatBytes, formatTime } from '../components/base'
 import { Glyph } from '../components/Glyph'
-import { Button, Checkbox, Input, Switch, Tooltip } from '../ui'
+import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, Tooltip } from '../ui'
 
 const PAGE_SIZE = 60
 
@@ -17,13 +17,12 @@ const PAGE_SIZE = 60
 function Thumb(props: {
   item: GalleryItem
   selected: boolean
-  canDelete: boolean
   onSelect: (next: boolean) => void
   onOpen: () => void
   onCopy: () => void
   onDelete: () => void
 }) {
-  const { item, selected, canDelete, onSelect, onOpen, onCopy, onDelete } = props
+  const { item, selected, onSelect, onOpen, onCopy, onDelete } = props
   const [source, setSource] = useState('')
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -37,21 +36,19 @@ function Thumb(props: {
   }, [item.id, item.url])
   return (
     <figure className={selected ? 'pb-tile is-selected' : 'pb-tile'}>
-      <button type="button" className="pb-tile-image" onClick={onOpen} aria-label={'预览 ' + item.fileName}>
+      <button type="button" className="pb-tile-image" aria-busy={!source && !failed} onClick={onOpen} aria-label={'预览 ' + item.fileName}>
         {source ? <img src={source} alt={item.fileName} decoding="async" />
           : failed ? <span className="pb-tile-broken">加载失败</span>
-          : <span className="pb-tile-loading"><Spinner /></span>}
+          : null}
       </button>
       {/* 操作按钮浮在图片右上角（与左上角的复选框对称），说明行留给文件名独占 */}
       <span className="pb-tile-tools">
         <Tooltip content="复制链接">
           <button type="button" className="pb-icon-btn" aria-label="复制链接" onClick={onCopy}><Glyph icon={Copy} size={14} /></button>
         </Tooltip>
-        {canDelete ? (
-          <Tooltip content="删除">
-            <button type="button" className="pb-icon-btn is-danger" aria-label="删除" onClick={onDelete}><Glyph icon={Trash} size={14} /></button>
-          </Tooltip>
-        ) : null}
+        <Tooltip content="移除相册记录">
+          <button type="button" className="pb-icon-btn is-danger" aria-label="移除相册记录" onClick={onDelete}><Glyph icon={Trash} size={14} /></button>
+        </Tooltip>
       </span>
       <figcaption className="pb-tile-caption">
         <span className="pb-tile-name" title={item.fileName}>{tileLabel(item)}</span>
@@ -82,17 +79,36 @@ export function GalleryView() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [keyword, setKeyword] = useState('')
-  const [bedFilter, setBedFilter] = useState('')
+  const [bedFilter, setBedFilter] = useState(() => app.beds.length > 1 ? app.targetBed?.id ?? '' : '')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [preview, setPreview] = useState<GalleryItem | null>(null)
-  /** 待确认的删除：点「删除」先放到这里，用户在确认条上点「确认删除」才执行 */
-  const [pendingRemove, setPendingRemove] = useState<{ items: GalleryItem[]; deleteRemote: boolean } | null>(null)
+  /** 确认窗口按本次列表版本锁定所选记录，列表刷新或目标变化后立即失效。 */
+  const [pendingRemove, setPendingRemove] = useState<{ generation: number; items: GalleryItem[]; deleteRemote: boolean } | null>(null)
   const [previewSource, setPreviewSource] = useState('')
-  const canDeleteRemote = useMemo(() => new Set(app.definitions.filter(definition => definition.canDelete).map(definition => definition.kind)), [app.definitions])
+  const [removing, setRemoving] = useState(false)
+  const [report, setReport] = useState('')
+  const submitted = useRef(false)
+  const blockedRemote = useRef(new Set<string>())
+  const groups = new Map<string, GalleryItem[]>()
+  for (const item of pendingRemove?.items ?? []) {
+    const group = groups.get(item.bedId) ?? []
+    group.push(item)
+    groups.set(item.bedId, group)
+  }
+  const canDelete = (item: GalleryItem) => !!item.removal?.canDelete && !blockedRemote.current.has(item.id)
+
+  const removalLabel = (item: GalleryItem, requested: boolean) => {
+    if (item.remoteRemovalPending || blockedRemote.current.has(item.id)) return '仅本地，云端操作已提交或待核对'
+    if (item.removal?.sharedObject) return '仅本地，其他相册记录也指向这个云端路径'
+    if (!item.uploadedWith) return '仅本地，无法核实上传时的图床配置'
+    if (!canDelete(item)) return '仅本地，当前配置或对象信息不支持云端删除'
+    return requested ? '含云端' : '仅本地'
+  }
 
   const request = useRef(0)
   const load = useCallback(async () => {
     const current = ++request.current
+    if (!submitted.current) setPendingRemove(null)
     setLoading(true)
     setError('')
     try {
@@ -119,29 +135,54 @@ export function GalleryView() {
     await app.notify('已复制 ' + list.length + ' 条链接', 'success')
   }, [app])
 
-  /** 发起删除：只进入确认态，不调用后端。是否删云端以设置里的默认值为初值，可在确认条上改 */
-  const requestRemove = useCallback((list: GalleryItem[]) => {
-    if (!list.length) return
-    setPendingRemove({ items: list, deleteRemote: app.settings.deleteRemote && list.some(item => canDeleteRemote.has(item.bedKind)) })
-  }, [app, canDeleteRemote])
+  const requestRemove = (list: GalleryItem[]) => {
+    if (!list.length || loading || submitted.current) return
+    if (list.some(item => !item.removal?.revision)) {
+      app.notify('没有取得记录版本，请刷新相册后重新选择', 'warn')
+      return
+    }
+    setPendingRemove({ generation: request.current, items: list, deleteRemote: app.settings.deleteRemote && list.some(canDelete) })
+  }
 
-  const confirmRemove = useCallback(async () => {
-    if (!pendingRemove) return
-    const { items, deleteRemote } = pendingRemove
-    setPendingRemove(null)
-    const outcome = await api.gallery.remove(items.map(item => item.id), deleteRemote)
-    setSelected(new Set())
-    if (outcome.failed.length) await app.notify(outcome.failed.length + ' 项删除失败：' + outcome.failed[0].error, 'error')
-    else await app.notify('已删除 ' + outcome.removed.length + ' 项' + (deleteRemote ? '（含云端文件）' : ''), 'success')
-  }, [pendingRemove])
-
-  // Esc 取消待确认的删除
-  useEffect(() => {
-    if (!pendingRemove) return
-    const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') setPendingRemove(null) }
-    window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey) }
-  }, [pendingRemove])
+  const confirmRemove = async () => {
+    if (!pendingRemove || submitted.current || loading || pendingRemove.generation !== request.current) return
+    submitted.current = true
+    setRemoving(true)
+    const targets = pendingRemove.items.map(item => ({ id: item.id, revision: item.removal!.revision, remote: pendingRemove.deleteRemote && canDelete(item) }))
+    const failed = new Set<string>()
+    try {
+      const outcome = await api.gallery.remove(targets)
+      const lines = [...groups.values()].map(group => {
+        const name = group[0].removal!.bedName
+        const localOnly = group.filter(item => outcome.removed.includes(item.id) && !outcome.remote.includes(item.id))
+        const cloud = group.filter(item => outcome.remote.includes(item.id))
+        const localFailure = cloud.filter(item => !outcome.removed.includes(item.id))
+        const unknown = group.filter(item => !outcome.remote.includes(item.id) && !outcome.removed.includes(item.id))
+        const receipt = [name + '：云端已删 ' + cloud.length, '仅移除记录 ' + localOnly.length]
+        if (localFailure.length) receipt.push('云端已删、记录待处理：' + localFailure.map(item => item.fileName).join('、'))
+        if (unknown.length) receipt.push('待核对 ' + unknown.length)
+        return receipt.join('，')
+      })
+      for (const target of targets) {
+        if (outcome.removed.includes(target.id)) continue
+        failed.add(target.id)
+        if (target.remote) blockedRemote.current.add(target.id)
+      }
+      if (failed.size) lines.push('请核对保留项。' + (outcome.failed[0]?.error ?? ''))
+      setReport(lines.join('。'))
+    } catch (failure) {
+      for (const target of targets) {
+        failed.add(target.id)
+        if (target.remote) blockedRemote.current.add(target.id)
+      }
+      setReport('结果待核对，请检查图床与本地记录。' + (failure instanceof Error ? failure.message : String(failure)))
+    } finally {
+      setSelected(failed)
+      submitted.current = false
+      setRemoving(false); setPendingRemove(null)
+      void load()
+    }
+  }
 
   const [previewFailed, setPreviewFailed] = useState(false)
   const previewIndex = items.findIndex(item => item.id === preview?.id)
@@ -174,6 +215,7 @@ export function GalleryView() {
   }, [preview, step])
 
   const toggleSelect = useCallback((id: string, next: boolean) => {
+    setPendingRemove(null)
     setSelected(current => {
       const nextSet = new Set(current)
       if (next) nextSet.add(id)
@@ -200,49 +242,53 @@ export function GalleryView() {
         <div className="pb-toolbar-end">
           {items.length ? (
             <button type="button" className="pb-chip" aria-pressed={allSelected} onClick={() => setSelected(allSelected ? new Set() : new Set(items.map(item => item.id)))}>
-              <Glyph icon={CheckSquare} size={14} />{allSelected ? '取消全选' : '全选'}
+              {allSelected ? '取消全选' : '全选'}
             </button>
           ) : null}
-          <span className="pb-toolbar-count">{loading ? '加载中…' : total + ' 张'}</span>
-          <Tooltip content="刷新">
-            <button type="button" className="pb-icon-btn" aria-label="刷新" onClick={() => { void load() }}><Glyph icon={ArrowClockwise} size={15} /></button>
-          </Tooltip>
+          {(!loading || items.length > 0) && <span className="pb-toolbar-count">{loading ? <span className="pk-loading-state is-compact" role="status">刷新中…</span> : total + ' 张'}</span>}
+          <Button size="sm" disabled={loading || removing} onClick={load}>刷新</Button>
         </div>
       </div>
 
+      {report && <div className="pb-report" role="status"><span>{report}</span><Button size="sm" onClick={() => setReport('')}>关闭</Button></div>}
       {selected.size ? (
         <div className="pb-bulkbar" role="toolbar" aria-label="批量操作">
           <span className="pb-bulkbar-count">已选 {selected.size} 项</span>
-          <Button size="sm" onClick={() => { void copyText(selectedItems) }}><Glyph icon={Copy} size={14} />复制链接</Button>
-          <Button size="sm" variant="danger" onClick={() => requestRemove(selectedItems)}><Glyph icon={Trash} size={14} />删除</Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}><Glyph icon={X} size={14} />取消选择</Button>
+          <Button size="sm" onClick={() => { void copyText(selectedItems) }}>复制链接</Button>
+          <Button size="sm" variant="danger" onClick={() => requestRemove(selectedItems)}>移除相册记录</Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>取消选择</Button>
         </div>
       ) : null}
 
-      {pendingRemove ? (
-        <div className="pb-confirmbar" role="alertdialog" aria-modal="false" aria-label="确认删除">
-          <div className="pb-confirmbar-text">
-            <span className="pb-confirmbar-title">删除这 {pendingRemove.items.length} 项？</span>
-            <span className="pb-confirmbar-body">
-              {pendingRemove.deleteRemote
-                ? '会同时删除图床上的原文件，删除后无法恢复。'
-                : '只移除相册记录，图床上的原文件保留。'}
-            </span>
+      <Dialog open={!!pendingRemove} onOpenChange={open => { if (!open && !submitted.current) setPendingRemove(null) }}>
+        <DialogOverlay />
+        {pendingRemove && <DialogContent className="pb-dialog">
+          <DialogTitle>移除 {pendingRemove.items.length} 条相册记录？</DialogTitle>
+          <DialogDescription>{pendingRemove.deleteRemote ? '云端原图删除后无法恢复，缺少配置或对象标识的图片仅移除本地记录。' : '本次只移除相册记录。'}</DialogDescription>
+          <div className="pb-remove-list">
+            {[...groups.entries()].map(([id, group]) => {
+              const remote = pendingRemove.deleteRemote ? group.filter(canDelete).length : 0
+              return <section key={id}>
+                <strong>{group[0].removal!.bedName} · {group[0].bedKind}</strong>
+                <div>仅移除记录 {group.length - remote} 条 · 同时删除云端 {remote} 张</div>
+                {group.map(item => <div key={item.id}>{item.fileName} · {removalLabel(item, pendingRemove.deleteRemote)}</div>)}
+              </section>
+            })}
           </div>
-          {pendingRemove.items.some(item => canDeleteRemote.has(item.bedKind)) ? (
-            <label className="pb-confirmbar-switch">
-              <Switch checked={pendingRemove.deleteRemote} onCheckedChange={value => setPendingRemove({ ...pendingRemove, deleteRemote: value })} aria-label="同时删除云端文件" />
-              <span>同时删除云端文件</span>
-            </label>
-          ) : null}
-          <Button size="sm" variant="ghost" onClick={() => setPendingRemove(null)}>取消</Button>
-          <Button size="sm" variant="danger" onClick={() => { void confirmRemove() }}>确认删除</Button>
-        </div>
-      ) : null}
+          {pendingRemove.items.some(canDelete) && <label className="pb-confirmbar-switch">
+            <Checkbox checked={pendingRemove.deleteRemote} disabled={removing} onCheckedChange={value => setPendingRemove({ ...pendingRemove, deleteRemote: value })} aria-label="同时删除云端" />
+            同时删除云端
+          </label>}
+          <div className="pb-form-actions">
+            <Button disabled={removing} onClick={() => setPendingRemove(null)}>取消</Button>
+            <Button disabled={removing} variant="danger" onClick={confirmRemove}>{removing ? '处理中' : pendingRemove.deleteRemote ? '确认删除' : '移除相册记录'}</Button>
+          </div>
+        </DialogContent>}
+      </Dialog>
 
       <div className="pb-gallery-body">
         {loading && !items.length ? (
-          <div className="pb-gallery-state"><Spinner label="正在加载相册…" /></div>
+          <div className="pk-loading-state" role="status">正在加载相册…</div>
         ) : error ? (
           <div className="pb-gallery-state"><Empty title="相册加载失败" body={error} action={<Button onClick={() => { void load() }}>重试</Button>} /></div>
         ) : !items.length ? (
@@ -261,7 +307,6 @@ export function GalleryView() {
                   key={item.id}
                   item={item}
                   selected={selected.has(item.id)}
-                  canDelete={canDeleteRemote.has(item.bedKind)}
                   onSelect={next => toggleSelect(item.id, next)}
                   onOpen={() => setPreview(item)}
                   onCopy={() => { void copyText([item]) }}
@@ -280,7 +325,7 @@ export function GalleryView() {
         <div className="pb-lightbox" role="dialog" aria-modal="true" aria-label={preview.fileName} onClick={() => setPreview(null)}>
           {previewFailed ? <span role="alert">图片加载失败，请切换图片或重新打开</span> : previewSource ? (
             <img className="pb-lightbox-image" src={previewSource} alt={preview.fileName} onError={() => setPreviewFailed(true)} onClick={event => event.stopPropagation()} />
-          ) : <Spinner label="加载中…" />}
+          ) : <div className="pk-loading-state" role="status">正在加载图片…</div>}
           <div className="pb-lightbox-bar" onClick={event => event.stopPropagation()}>
             {items.length > 1 && <>
               <button type="button" className="pk-iconbtn" aria-label="上一张" onClick={() => step(-1)} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
@@ -292,7 +337,7 @@ export function GalleryView() {
               {preview.width && preview.height ? preview.width + ' × ' + preview.height : ''}
               {preview.bytes ? ' · ' + formatBytes(preview.bytes) : ''} · {formatTime(preview.createdAt)}
             </span>
-            {/* 预览条上的复制是行内动作：换成共享图标，用 --sm 与右侧 24px 关闭钮等高。 */}
+            <Button size="sm" onClick={() => api.getApi().shell.openExternal(preview.url)}>查看原图</Button>
             <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制链接" title="复制链接"
               onClick={() => { void copyText([preview]) }}
               dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />

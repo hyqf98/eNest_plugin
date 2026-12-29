@@ -79,6 +79,10 @@ html[data-scheme="dark"] {
   --tok-alias: #f07178;
 }
 
+/* 保留编辑器、网格和侧栏的真实尺寸，避免恢复连接前显示空工作台。 */
+#workbench-loading + #root[inert] { opacity: 0; }
+#workbench-loading[role='alert'] { position: absolute; inset: 0; }
+
 .app {
   display: flex;
   flex-direction: column;

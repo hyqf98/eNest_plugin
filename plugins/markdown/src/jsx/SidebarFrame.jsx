@@ -1,15 +1,14 @@
-import { useEffect, useRef } from 'react'
-import { pkIcon } from '@enest/plugin-kit/icons'
+// 文档导航始终浮在编辑区上方，关闭时保留文件树、检索状态和目录授权。
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Sidebar } from './Sidebar.jsx'
 
 const widthKey = 'md.sidebarWidth'
-const defaultWidth = 210
 const minWidth = 180
 const maxWidth = 480
 
 function storage() { return (window.enest || window.zapi)?.storage }
 
-export function SidebarFrame({ open, toggle, triggerRef, ...props }) {
+export function SidebarFrame({ open, onClose, ...props }) {
   const panelRef = useRef(null)
   const dragRef = useRef(null)
   const clickTimer = useRef(0)
@@ -27,22 +26,25 @@ export function SidebarFrame({ open, toggle, triggerRef, ...props }) {
     return () => { active = false }
   }, [])
 
-  useEffect(() => {
-    if (!open) {
-      const binding = window.PluginKit.bindHoverPanel(triggerRef.current, panelRef.current, { delay: 140, hideDelay: 260, handleClick: false })
-      return () => binding.destroy()
-    }
-    const container = panelRef.current.parentElement
+  useLayoutEffect(() => {
+    if (!open) return
+    const panel = panelRef.current
+    panel.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true })
     return () => {
       clearTimeout(clickTimer.current)
       document.body.classList.remove('md-sidebar-resizing')
-      container.style.removeProperty('--md-sidebar-width')
+      panel.style.removeProperty('--md-sidebar-width')
       dragRef.current = null
     }
-  }, [open, triggerRef])
+  }, [open])
 
   const saveWidth = width => {
     changed.current = true
+    if (width == null) {
+      document.documentElement.style.removeProperty('--md-sidebar-width')
+      Promise.resolve().then(() => storage()?.remove?.(widthKey)).catch(() => {})
+      return
+    }
     document.documentElement.style.setProperty('--md-sidebar-width', `${width}px`)
     Promise.resolve().then(() => storage()?.set?.(widthKey, width)).catch(() => {})
   }
@@ -64,8 +66,8 @@ export function SidebarFrame({ open, toggle, triggerRef, ...props }) {
     clearTimeout(clickTimer.current)
     ignoreClick.current = true
     document.body.classList.add('md-sidebar-resizing')
-    drag.next = Math.max(minWidth, Math.min(maxWidth, window.innerWidth - 300, Math.round(drag.width + distance)))
-    panelRef.current.parentElement.style.setProperty('--md-sidebar-width', `${drag.next}px`)
+    drag.next = Math.max(minWidth, Math.min(maxWidth, window.innerWidth - 32, Math.round(drag.width + distance)))
+    panelRef.current.style.setProperty('--md-sidebar-width', `${drag.next}px`)
   }
 
   const finish = event => {
@@ -73,32 +75,31 @@ export function SidebarFrame({ open, toggle, triggerRef, ...props }) {
     if (event.pointerId !== drag?.pointer) return
     dragRef.current = null
     document.body.classList.remove('md-sidebar-resizing')
-    panelRef.current.parentElement.style.removeProperty('--md-sidebar-width')
+    panelRef.current.style.removeProperty('--md-sidebar-width')
     if (ignoreClick.current && event.type === 'pointerup') saveWidth(drag.next)
   }
 
   return (
-    <>
-      <div className={open ? 'md-sidebar-docked' : 'md-sidebar-peek'} ref={panelRef} id="md-sidebar-panel">
-        {!open && (
-          <button type="button" className="pk-iconbtn pk-iconbtn--sm md-sidebar-peek-expand" onClick={toggle} title="固定侧栏" aria-label="固定侧栏"
-            dangerouslySetInnerHTML={{ __html: pkIcon('pin') }} />
-        )}
-        <Sidebar {...props} compact={!open} />
-      </div>
-      {open && (
-        <button type="button" className="md-sidebar-handle" aria-controls="md-sidebar-panel" aria-expanded="true"
-          aria-label="收起侧栏（拖动可调宽，双击恢复默认宽度）" title="收起侧栏 · 拖动调宽 · 双击复位"
-          onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
-          onClick={event => {
-            if (event.detail === 0) { toggle(); return }
-            if (ignoreClick.current) return
-            clearTimeout(clickTimer.current)
-            clickTimer.current = setTimeout(toggle, 240)
-          }}
-          onDoubleClick={() => { clearTimeout(clickTimer.current); saveWidth(defaultWidth) }}
-        />
-      )}
-    </>
+    <div className="md-sidebar-frame" ref={panelRef} id="md-sidebar-panel" hidden={!open}
+      onKeyDown={event => {
+        if (event.nativeEvent.isComposing || event.defaultPrevented || event.target.closest('[role="listbox"]')) return
+        if (event.key !== 'Escape' && !((event.metaKey || event.ctrlKey) && event.key === '\\')) return
+        event.preventDefault()
+        event.stopPropagation()
+        onClose()
+      }}>
+      <Sidebar {...props} open={open} onClose={onClose} />
+      <button type="button" className="md-sidebar-handle" aria-controls="md-sidebar-panel" aria-expanded={open}
+        aria-label="收起侧栏（拖动可调宽，双击恢复默认宽度）" title="收起侧栏 · 拖动调宽 · 双击复位"
+        onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
+        onClick={event => {
+          if (event.detail === 0) { onClose(); return }
+          if (ignoreClick.current) return
+          clearTimeout(clickTimer.current)
+          clickTimer.current = setTimeout(onClose, 240)
+        }}
+        onDoubleClick={() => { clearTimeout(clickTimer.current); saveWidth(null) }}
+      />
+    </div>
   )
 }

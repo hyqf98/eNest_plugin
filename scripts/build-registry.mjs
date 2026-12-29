@@ -36,7 +36,7 @@ export function archiveMetadata(archive, expected, { target = 'universal' } = {}
     }
     if (!validPath(path)) throw new Error(`Invalid archive entry: ${file.name}`)
     if (!['plugin.json', 'index.html', 'assets'].includes(path.split('/')[0])) homeCandidates.push({ path, directory: file.name.endsWith('/') })
-    if (path.split('/').some(part => ['src', 'tests', 'node_modules'].includes(part)) || /\.(map|tsx?|vue)$/i.test(path)) throw new Error(`Development file in archive: ${file.name}`)
+    if (path.split('/').some(part => ['src', 'test', 'tests', 'node_modules'].includes(part)) || /\.(map|tsx?|vue)$/i.test(path)) throw new Error(`Development file in archive: ${file.name}`)
     if (path === 'assets/market/README.md' && file.originalSize > MAX_README_BYTES) throw new Error('README exceeds 512 KiB')
     if (path === DISTRIBUTION_TARGET_FILE && file.originalSize > 4096) throw new Error('Distribution target metadata exceeds 4 KiB')
     return file.name === 'plugin.json' || path === DISTRIBUTION_TARGET_FILE || (!file.name.endsWith('/') && file.name.startsWith('assets/market/'))

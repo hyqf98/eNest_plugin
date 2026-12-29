@@ -25,27 +25,10 @@ export function ErrorBox({ error, onRetry }) {
 export function Empty({ title, hint, children }) {
   return (
     <div className="tb-empty pk-empty-state">
-      <span className="tb-empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('film') }} />
+      <span className="pk-empty-icon tb-empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('film') }} />
       <strong className="pk-empty-title">{title}</strong>
       {hint && <p className="pk-empty-hint">{hint}</p>}
       {children}
-    </div>
-  )
-}
-
-/** 骨架卡片行（+ 顶部转圈提示，避免长时间聚合加载时看不出在进行中） */
-export function SkeletonRow({ count = 8, label = '加载中…' }) {
-  return (
-    <div>
-      <div className="tb-skeleton-hint" role="status" aria-live="polite">
-        <span className="tb-loading-ring" aria-hidden />
-        <span>{label}</span>
-      </div>
-      <div className="tb-row" aria-hidden>
-        {Array.from({ length: count }, (_, i) => (
-          <div key={`sk-${i}`} className="tb-card tb-card-skeleton"><div className="tb-card-poster tb-skeleton" /></div>
-        ))}
-      </div>
     </div>
   )
 }
@@ -54,7 +37,7 @@ export function LoadMore({ loading, hasMore, onLoad }) {
   if (!hasMore) return null
   return (
     <div className="tb-loadmore">
-      <button className="pk-btn pk-btn-sm" disabled={loading} onClick={onLoad}>{loading ? '加载中…' : '加载更多'}</button>
+      <button className="pk-btn pk-btn-sm" disabled={loading} onClick={onLoad}>{loading ? <><span className="enest-runner" aria-hidden="true" />加载中…</> : '加载更多'}</button>
     </div>
   )
 }

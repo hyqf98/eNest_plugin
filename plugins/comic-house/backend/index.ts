@@ -4,7 +4,7 @@
  * 源管理（安装/删除/启停/更新）、跨源业务调用（搜索/排行/详情/章节）、
  * 图片代理（取图转 base64 回前端，绕过页面 CSP img-src 限制）。
  *
- * 存储模型（全部走 host.request storage.get/set，宿主统一插件 KV）：
+ * 存储模型（来源和索引使用宿主存储，离线正文使用插件私有后端目录）：
  *  - `sources.index`   已装源索引 [{key,name,version,enabled,url,installedAt,updatedAt}]
  *  - `source.<key>`    源脚本本体（UTF-8 文本）
  *  - `sourceData.<key>.<dataKey>`  源脚本 this.loadData/saveData 私有数据
@@ -21,7 +21,9 @@
  */
 import { createHash, createHmac, createCipheriv, createDecipheriv, privateDecrypt, randomInt as nodeRandomInt, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
+import { OfflineCache, cacheVictims, commitRecords, fileKey, removeSourceRecords } from '@enest/plugin-kit/backend/offline-cache'
+import { SourceCookies } from '@enest/plugin-kit/backend/source-cookies'
 import { join } from 'node:path'
 import vm from 'node:vm'
 import { Agent, ProxyAgent, setGlobalDispatcher, getGlobalDispatcher } from 'undici'
@@ -45,9 +47,8 @@ const port: ParentPort = maybePort
 let owner: string | undefined
 /** 插件包根（init 时由 BackendContext 注入）；内置源脚本位于 runtime/sources/ */
 let packagePath = ''
-/** 宿主授权数据目录（init 时注入）；磁盘缓存放 {appDataPath}/comic-house/cache/ */
-let appDataPath = ''
-
+/** 当前后端收到宿主 init 后才允许访问离线缓存。 */
+let cache: OfflineCache
 /* ---------------- 代理 ----------------
  * 默认跟随壳代理（宿主注入的 HTTP(S)_PROXY 环境快照，Node fetch 不读 env，
  * 用 undici ProxyAgent 作为全局 dispatcher）；用户可在设置里手动指定代理地址。
@@ -248,6 +249,7 @@ function headersToPlain(input: unknown): Record<string, string> {
 
 async function rawFetch(url: string, method: string, headers: Record<string, string> | undefined, data: unknown, maxBytes: number, cookieSourceKey?: string): Promise<RawResponse> {
   const target = normalizeUrl(url)
+  const session = cookies.request(cookieSourceKey, target)
   await acquireSlot()
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS)
@@ -255,10 +257,7 @@ async function rawFetch(url: string, method: string, headers: Record<string, str
     const h = new Headers()
     for (const [k, v] of Object.entries(headers ?? {})) h.set(k, v)
     if (!h.has('user-agent')) h.set('user-agent', UA)
-    if (cookieSourceKey) {
-      const cookie = cookieHeaderFor(cookieSourceKey, target)
-      if (cookie && !h.has('cookie')) h.set('cookie', cookie)
-    }
+    if (session?.header && !h.has('cookie')) h.set('cookie', session.header)
     const init: RequestInit = { method: method.toUpperCase(), signal: controller.signal, redirect: 'follow', headers: h }
     if (data !== undefined && data !== null && method !== 'GET' && method !== 'HEAD') {
       init.body = coerceBody(data, h)
@@ -272,7 +271,7 @@ async function rawFetch(url: string, method: string, headers: Record<string, str
     if (buf.byteLength > maxBytes) throw new Error(`响应过大（${(buf.byteLength / 1048576).toFixed(1)}MB 超过 ${(maxBytes / 1048576).toFixed(0)}MB 上限）`)
     const responseHeaders: Record<string, string> = {}
     res.headers.forEach((v, k) => { responseHeaders[k.toLowerCase()] = v })
-    if (cookieSourceKey) storeCookiesFromResponse(cookieSourceKey, target, res.headers)
+    session?.receive(res.headers)
     const body = new TextDecoder('utf-8').decode(buf)
     return { status: res.status, headers: responseHeaders, body, bytes: buf }
   } finally {
@@ -301,56 +300,7 @@ function coerceBody(data: unknown, h: Headers): BodyInit {
   return String(data)
 }
 
-/* ---------------- 源 cookie 存储（内存 + KV 持久化） ---------------- */
-type CookieList = Array<{ name: string; value: string; domain: string }>
-type CookieJar = Record<string, Record<string, CookieList>>   // sourceKey -> origin -> cookies
-const cookieJars = new Map<string, Record<string, CookieList>>()
-let cookieJarLoaded = false
-
-function cookieOrigin(url: string): string {
-  try { return new URL(url).origin } catch { return '' }
-}
-async function loadCookieJar(): Promise<void> {
-  if (cookieJarLoaded) return
-  cookieJarLoaded = true
-  const stored = await storageGet('cookies.jar')
-  if (stored && typeof stored === 'object') {
-    for (const [sourceKey, jar] of Object.entries(stored as Record<string, Record<string, CookieList>>)) {
-      cookieJars.set(sourceKey, jar)
-    }
-  }
-}
-async function persistCookieJar(): Promise<void> {
-  const flat: Record<string, Record<string, CookieList>> = {}
-  for (const [sourceKey, jar] of cookieJars) flat[sourceKey] = jar
-  await storageSet('cookies.jar', flat)
-}
-function cookieHeaderFor(sourceKey: string, url: string): string {
-  const list = cookieJars.get(sourceKey)?.[cookieOrigin(url)]
-  if (!list?.length) return ''
-  return list.map(c => `${c.name}=${c.value}`).join('; ')
-}
-function storeCookiesFromResponse(sourceKey: string, url: string, headers: Headers): void {
-  const raw = headers.getSetCookie?.() ?? []
-  if (!raw.length) return
-  const origin = cookieOrigin(url)
-  if (!origin) return
-  let jar = cookieJars.get(sourceKey)
-  if (!jar) { jar = {}; cookieJars.set(sourceKey, jar) }
-  const list = jar[origin] ?? []
-  for (const line of raw) {
-    const [pair] = line.split(';')
-    const idx = pair.indexOf('=')
-    if (idx <= 0) continue
-    const name = pair.slice(0, idx).trim()
-    const value = pair.slice(idx + 1).trim()
-    const existing = list.findIndex(c => c.name === name)
-    if (existing >= 0) list[existing].value = value
-    else list.push({ name, value, domain: origin })
-  }
-  jar[origin] = list
-  void persistCookieJar().catch(() => { /* best effort */ })
-}
+const cookies = new SourceCookies(hostRequest)
 
 /* ---------------- Convert API（Venera 兼容） ---------------- */
 function coerceBytes(input: unknown): Uint8Array {
@@ -679,12 +629,7 @@ function plain(value: unknown, depth = 0): any {
   return out
 }
 
-/* ---------------- 磁盘缓存层（整部漫画离线化） ----------------
- * 目录：{appDataPath}/comic-house/cache/
- *   images/<sourceKey>/<sha256(url)>.<ext>   图片字节
- *   meta/<sourceKey>/<comicId>.json          {comic, chapters:{epId:{images,at}}, info, at}
- * 索引走 KV：`cache.index` = [{sourceKey, comicId, title, bytes, chapters, at}]（LRU 淘汰依据）
- * 配额：单部漫画图片字节合计 + 总量上限（见 CACHE_LIMITS），超限时按最旧漫画整部淘汰。 */
+/** 章节数据按来源和作品隔离，缓存索引用宿主存储。 */
 const CACHE_LIMITS = { maxTotalBytes: 2 * 1024 * 1024 * 1024, maxPerComicBytes: 512 * 1024 * 1024 }
 
 /** 总量上限跟设置页「缓存总量上限」滑块（KV settings.cacheLimitMB，MB）；未配置时用默认 2GB */
@@ -695,75 +640,106 @@ async function cacheTotalLimitBytes(): Promise<number> {
   return mb > 0 ? mb * 1024 * 1024 : CACHE_LIMITS.maxTotalBytes
 }
 
-function cacheRoot(): string {
-  if (!appDataPath) throw new Error('缓存目录不可用（缺少宿主数据目录）')
-  return join(appDataPath, 'comic-house', 'cache')
+function imageFile(url: string) {
+  const ext = /\.(png|webp|gif|avif|jpg|jpeg)(?:\?|$)/i.exec(url)?.[1]?.toLowerCase()
+  return fileKey(url) + (ext && ext !== 'jpeg' ? '.' + ext : '.jpg')
 }
-const cacheImageDir = (sourceKey: string) => join(cacheRoot(), 'images', sourceKey)
-const cacheMetaDir = (sourceKey: string) => join(cacheRoot(), 'meta', sourceKey)
-const cacheImageFile = (sourceKey: string, url: string) => {
-  const ext = /\.(png|webp|gif|avif|jpg|jpeg)(\?|$)/i.exec(url)?.[1]?.toLowerCase()
-  return join(cacheImageDir(sourceKey), createHash('sha256').update(url).digest('hex') + (ext && ext !== 'jpeg' ? '.' + ext : '.jpg'))
-}
-const cacheMetaFile = (sourceKey: string, comicId: string) => join(cacheMetaDir(sourceKey), `${encodeURIComponent(comicId).replace(/[%.]/g, '_')}.json`)
-
-interface CacheChapter { images: string[]; at: number }
+interface CacheChapter { images: string[]; at: number; bytes?: number; legacy?: boolean }
 interface CacheMeta { comic: { id: string; title: string; cover?: string }; info?: unknown; chapters: Record<string, CacheChapter>; at: number; bytes?: number }
-interface CacheIndexEntry { sourceKey: string; comicId: string; title: string; bytes: number; chapters: number; at: number }
+interface CacheIndexEntry { sourceKey: string; comicId: string; title: string; bytes: number; chapters: number; at: number; private?: boolean }
 
 async function readCacheMeta(sourceKey: string, comicId: string): Promise<CacheMeta | null> {
-  try { return JSON.parse(await readFile(cacheMetaFile(sourceKey, comicId), 'utf-8')) as CacheMeta } catch { return null }
+  let raw = await cache.read(sourceKey, comicId, 'meta.json')
+  const legacy = !raw
+  if (legacy) {
+    // 必须有宿主保存的同源索引和匹配的作品标识才读旧缓存。删除索引后不能再次读出。
+    const index = await loadCacheIndex()
+    if (!index.some(row => !row.private && row.sourceKey === sourceKey && row.comicId === comicId)) return null
+    const name = encodeURIComponent(comicId).replace(/[%.]/g, '_') + '.json'
+    raw = await cache.readLegacy('meta', sourceKey, name)
+  }
+  if (!raw) return null
+  const meta: CacheMeta = JSON.parse(raw.toString('utf8'))
+  if (meta?.comic?.id !== comicId || !meta.chapters) return null
+  if (legacy) for (const chapter of Object.values(meta.chapters)) chapter.legacy = true
+  return meta
 }
 async function writeCacheMeta(sourceKey: string, comicId: string, meta: CacheMeta): Promise<void> {
-  await mkdir(cacheMetaDir(sourceKey), { recursive: true })
-  await writeFile(cacheMetaFile(sourceKey, comicId), JSON.stringify(meta))
+  await cache.write(sourceKey, comicId, 'meta.json', JSON.stringify(meta))
+  imageMeta = undefined
 }
 async function loadCacheIndex(): Promise<CacheIndexEntry[]> {
   const v = await storageGet('cache.index')
   return Array.isArray(v) ? v as CacheIndexEntry[] : []
 }
 async function saveCacheIndex(list: CacheIndexEntry[]): Promise<void> {
-  await storageSet('cache.index', list)
+  await commitRecords(hostRequest, [{ op: 'set', key: 'cache.index', value: list }])
+  imageMeta = undefined
 }
-/** LRU 淘汰：总量超限按最旧整部删除（图片目录 + meta + 索引行） */
 async function evictCacheIfNeeded(): Promise<void> {
-  let list = await loadCacheIndex()
-  let total = list.reduce((s, e) => s + (e.bytes || 0), 0)
-  const limitBytes = await cacheTotalLimitBytes()
-  const victims = list.filter(e => total - (e.bytes || 0) >= limitBytes * 0.9).sort((a, b) => a.at - b.at)
-  for (const v of victims) {
-    await rm(cacheImageDir(v.sourceKey), { recursive: true, force: true }).catch(() => {})
-    await rm(cacheMetaFile(v.sourceKey, v.comicId), { force: true }).catch(() => {})
-    total -= v.bytes || 0
-    list = list.filter(e => !(e.sourceKey === v.sourceKey && e.comicId === v.comicId))
-  }
-  if (victims.length) await saveCacheIndex(list)
-}
-/** 覆盖写图片到缓存；返回字节体积。目录按需创建。 */
-async function writeCacheImage(sourceKey: string, url: string, mime: string, bytes: Uint8Array): Promise<void> {
-  await mkdir(cacheImageDir(sourceKey), { recursive: true })
-  const file = cacheImageFile(sourceKey, url)
-  const existing = await stat(file).then(s => s.size, () => 0)
-  if (existing === bytes.byteLength) return   // 已有同尺寸文件视为命中，避免重复写
-  await writeFile(file, bytes)
+  const list = await loadCacheIndex()
+  const victims = cacheVictims(list, await cacheTotalLimitBytes())
+  for (const victim of victims) await cache.remove(victim.sourceKey, victim.comicId)
+  if (victims.length) await saveCacheIndex(list.filter(row => !victims.includes(row)))
 }
 function emitCacheProgress(sourceKey: string, comicId: string, payload: Record<string, unknown>): void {
   port.postMessage({ event: 'cache.progress', data: { sourceKey, comicId, ...payload } })
 }
 
-/** 缓存单张图片：命中缓存直接读盘，否则走源代理后写盘。返回 base64（在线/离线统一出口） */
-async function imageViaCache(src: SourceInstance, comicId: string, epId: string, url: string, opts?: { write?: boolean }): Promise<{ mime: string; base64: string; cached: boolean }> {
-  const file = cacheImageFile(src.key, url)
-  if (appDataPath) {
-    const hit = await readFile(file).then(b => ({ mime: sniffImageMime(b), base64: Buffer.from(b).toString('base64'), cached: true }), () => null)
-    if (hit) return hit
+/** 同一部作品的连续图片请求共享一次旧索引核对。改写或删除后立即失效。 */
+let imageMeta: { source: string; comicId: string; pending: Promise<CacheMeta | null> } | undefined
+async function readImage(src: SourceInstance, rawUrl: string, comicId: string, epId: string) {
+  if (comicId) {
+    const file = imageFile(rawUrl)
+    const bytes = await cache.read(src.key, comicId, file)
+    if (bytes) return { bytes, mime: sniffImageMime(bytes), cached: true }
+    if (!imageMeta || imageMeta.source !== src.key || imageMeta.comicId !== comicId) {
+      imageMeta = { source: src.key, comicId, pending: readCacheMeta(src.key, comicId) }
+    }
+    const chapter = (await imageMeta.pending)?.chapters?.[epId]
+    if (chapter?.legacy && chapter.images.includes(rawUrl)) {
+      const legacy = await cache.readLegacy('images', src.key, file)
+      // 再次点击缓存时把旧图片写入作品的新目录，不能让新索引依赖被替换的旧章节。
+      if (legacy) return { bytes: legacy, mime: sniffImageMime(legacy), cached: false }
+    }
   }
-  const fetched = await methods['image.load']([src.key, url, comicId, epId])
-  const bytes = Buffer.from((fetched as { base64: string }).base64, 'base64')
-  if (opts?.write !== false && appDataPath) {
-    await writeCacheImage(src.key, url, (fetched as { mime: string }).mime, bytes).catch(() => { /* 磁盘满不阻塞阅读 */ })
+  let target = resolveAgainst(src.baseUrl, rawUrl)
+  let headers: Record<string, string> | undefined
+  const cfg = await imageRequestConfig(src, rawUrl, comicId, epId)
+  if (cfg?.url) target = resolveAgainst(src.baseUrl, String(cfg.url))
+  if (cfg?.headers && typeof cfg.headers === 'object') headers = headersToPlain(cfg.headers)
+  const method = typeof cfg?.method === 'string' && cfg.method ? cfg.method : 'GET'
+  let res: RawResponse
+  try {
+    res = await rawFetch(target, method, headers, cfg?.data, MAX_IMAGE_BYTES, src.key)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    void hostRequest('log.write', { level: 'warn', source: 'comic-house', message: `image.load 失败 ${msg} | url=${target.slice(0, 160)} | headers=${JSON.stringify(Object.keys(headers ?? {}))}` }).catch(() => {})
+    throw e
   }
-  return { mime: (fetched as { mime: string }).mime, base64: (fetched as { base64: string }).base64, cached: false }
+  if (res.status >= 400) {
+    void hostRequest('log.write', { level: 'warn', source: 'comic-house', message: `image.load HTTP ${res.status} | url=${target.slice(0, 160)}` }).catch(() => {})
+    throw new Error(`图片加载失败 HTTP ${res.status}`)
+  }
+  const mimeRaw = (res.headers['content-type'] ?? '').split(';')[0].trim() || 'image/jpeg'
+  const mime = /image|octet-stream/.test(mimeRaw) ? mimeRaw : 'image/jpeg'
+  return { bytes: res.bytes, mime, cached: false }
+}
+
+/** 下载时直接落盘，不为插件内部调用往返编码大图。 */
+async function imageViaCache(src: SourceInstance, comicId: string, epId: string, url: string): Promise<number> {
+  cache.check(src.key, comicId)
+  const result = await readImage(src, url, comicId, epId)
+  cache.check(src.key, comicId)
+  if (!result.cached) await cache.write(src.key, comicId, imageFile(url), result.bytes)
+  return result.bytes.length
+}
+function imageReply(mime: string, bytes: Uint8Array, cached = false) {
+  const base64 = Buffer.from(bytes).toString('base64')
+  if (base64.length <= IMAGE_CHUNK_BASE64) return { mime, base64, cached }
+  const chunks: string[] = []
+  for (let i = 0; i < base64.length; i += IMAGE_CHUNK_BASE64) chunks.push(base64.slice(i, i + IMAGE_CHUNK_BASE64))
+  return { mime, chunks, chunked: true, cached }
 }
 /** 从魔数探图片 MIME（缓存文件名扩展可能不准） */
 function sniffImageMime(b: Buffer): string {
@@ -783,13 +759,15 @@ interface SourceInstance {
   baseUrl?: string
   instance: any
   imageConfigCache: Map<string, unknown>
-  dataCache?: Map<string, unknown>
+  dataCache: Map<string, unknown>
+  dispose(): void
 }
 interface SourceMeta { key: string; name: string; version: string; enabled: boolean; url?: string; installedAt: number; updatedAt: number; adult?: boolean }
 
 let sourcesIndex: SourceMeta[] | null = null
 let sourceWrites = Promise.resolve()
 const instances = new Map<string, SourceInstance>()
+const loadingSources = new Map<string, Promise<SourceInstance>>()
 
 async function loadSourcesIndex(): Promise<SourceMeta[]> {
   if (sourcesIndex) return sourcesIndex
@@ -826,6 +804,7 @@ async function instantiateSource(probeKey: string, script: string): Promise<Sour
   // key 引用体：发现真实 key 后更新，data 读写前缀即时生效
   const keyRef = { value: probeKey }
   const dataCache = new Map<string, unknown>()
+  let disposed = false
   const pendingSaves = new Map<string, unknown>()
   let flushTimer: ReturnType<typeof setTimeout> | null = null
   const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -855,6 +834,7 @@ async function instantiateSource(probeKey: string, script: string): Promise<Sour
       return entry.default
     }
     saveData(dataKey: unknown, value: unknown): unknown {
+      if (disposed) return
       const k = String(dataKey)
       dataCache.set(k, value)
       // 设备指纹等键必须立即落盘：源脚本常在 saveData 后立刻发请求，
@@ -880,10 +860,11 @@ async function instantiateSource(probeKey: string, script: string): Promise<Sour
       return undefined
     }
     deleteData(dataKey: unknown): void {
+      if (disposed) return
       const k = String(dataKey)
       dataCache.delete(k)
       pendingSaves.delete(k)
-      void storageSet(dataKeyOf(k), '').catch(() => { /* best effort */ })
+      void commitRecords(hostRequest, [{ op: 'remove', key: dataKeyOf(k) }]).catch(() => {})
     }
     get isLogged(): boolean { return false }
     translate(text: unknown): unknown { return text }
@@ -891,6 +872,7 @@ async function instantiateSource(probeKey: string, script: string): Promise<Sour
 
   const state: { baseUrl?: string } = {}
   async function sendSourceRequest(method: string, url: unknown, headers: unknown, data: unknown, asBytes: boolean) {
+    if (disposed) throw new Error('来源已关闭')
     const target = resolveAgainst(state.baseUrl, String(url ?? ''))
     const res = await rawFetch(target, method, headersToPlain(headers), data, MAX_TEXT_BYTES, keyRef.value)
     return { status: res.status, headers: res.headers, body: asBytes ? bytesToArrayBuffer(res.bytes) : res.body }
@@ -904,20 +886,20 @@ async function instantiateSource(probeKey: string, script: string): Promise<Sour
     patch: (url: unknown, headers?: unknown, data?: unknown) => sendSourceRequest('PATCH', url, headers, data, false),
     sendRequest: (method: unknown, url: unknown, headers?: unknown, data?: unknown) => sendSourceRequest(String(method ?? 'GET').toUpperCase(), url, headers, data, false),
     fetchBytes: (method: unknown, url: unknown, headers?: unknown, data?: unknown) => sendSourceRequest(String(method ?? 'GET').toUpperCase(), url, headers, data, true),
-    setCookies: async (url: unknown, cookies: unknown) => {
-      const origin = cookieOrigin(normalizeUrl(url))
-      const list = (Array.isArray(cookies) ? cookies : []).map((c: any) => ({
+    setCookies: async (url: unknown, values: unknown) => {
+      if (disposed) return
+      const origin = new URL(normalizeUrl(url)).origin
+      const list = (Array.isArray(values) ? values : []).map((c: any) => ({
         name: String(c?.name ?? ''), value: String(c?.value ?? ''), domain: String(c?.domain ?? origin),
       })).filter(c => c.name)
-      let jar = cookieJars.get(keyRef.value)
-      if (!jar) { jar = {}; cookieJars.set(keyRef.value, jar) }
-      jar[origin] = list
-      await persistCookieJar()
+      await cookies.set(keyRef.value, origin, list)
     },
-    getCookies: (url: unknown) => (cookieJars.get(keyRef.value)?.[cookieOrigin(String(url ?? ''))] ?? []).map(c => ({ ...c })),
+    getCookies: (url: unknown) => {
+      try { return cookies.get(keyRef.value, new URL(String(url)).origin) }
+      catch { return [] }
+    },
     deleteCookies: async (url: unknown) => {
-      const jar = cookieJars.get(keyRef.value)
-      if (jar) { delete jar[cookieOrigin(normalizeUrl(url))]; await persistCookieJar() }
+      if (!disposed) await cookies.set(keyRef.value, new URL(normalizeUrl(url)).origin, [])
     },
   }
 
@@ -941,9 +923,9 @@ async function instantiateSource(probeKey: string, script: string): Promise<Sour
     const body = init?.body
     const res = await sendSourceRequest(method, url, headers, body, false)
     const consume = (kind: 'text' | 'json' | 'arrayBuffer') => async () => {
-      if (kind === 'json') return JSON.parse(res.body)
-      if (kind === 'arrayBuffer') return bytesToArrayBuffer(textToBytesForJson(res.body))
-      return res.body
+      if (kind === 'arrayBuffer') return typeof res.body === 'string' ? bytesToArrayBuffer(textToBytesForJson(res.body)) : res.body
+      const text = typeof res.body === 'string' ? res.body : new TextDecoder().decode(res.body)
+      return kind === 'json' ? JSON.parse(text) : text
     }
     return {
       ok: res.status >= 200 && res.status < 300,
@@ -985,13 +967,18 @@ async function instantiateSource(probeKey: string, script: string): Promise<Sour
     console: sandboxConsole,
     log: logFn,
     setTimeout: (cb: () => void, ms?: unknown) => {
-      const t = setTimeout(() => { try { cb() } catch (e) { sandboxConsole.error(e) } }, Number(ms ?? 0))
+      if (disposed) return
+      const t = setTimeout(() => {
+        timers.delete(t)
+        try { cb() } catch (e) { sandboxConsole.error(e) }
+      }, Number(ms ?? 0))
       timers.add(t)
       t.unref?.()
       return t
     },
     clearTimeout: (t: unknown) => { clearTimeout(t as ReturnType<typeof setTimeout>); timers.delete(t as ReturnType<typeof setTimeout>) },
     setInterval: (cb: () => void, ms?: unknown) => {
+      if (disposed) return { cancel() {} }
       const t = setInterval(() => { try { cb() } catch (e) { sandboxConsole.error(e) } }, Math.max(50, Number(ms ?? 1000)))
       timers.add(t)
       const handle = { cancel: () => { clearInterval(t); timers.delete(t) } }
@@ -1003,38 +990,56 @@ async function instantiateSource(probeKey: string, script: string): Promise<Sour
     sendMessage: () => Promise.reject(new Error('sendMessage 暂不支持')),
   }
 
-  const context = vm.createContext(sandbox)
-  // 末尾追加实例化语句：class 声明在 V8 里是全局词法绑定，globalThis 扫不到
-  const bootstrap = `${script}\n;globalThis.__comicHouseInstance = new ${className}();`
-  const compiled = new vm.Script(bootstrap, { filename: `source:${probeKey}.js` })
-  compiled.runInContext(context, { timeout: 30_000 })
-  const instance = (sandbox as any).__comicHouseInstance
-  delete (sandbox as any).__comicHouseInstance
-  if (!instance || typeof instance !== 'object') throw new Error('源脚本实例化失败')
-
-  const key = String(instance.key ?? '').trim()
-  if (!key) throw new Error('数据源未声明 key')
-  keyRef.value = key
-  const baseUrl = guessBaseUrl(script)
-  state.baseUrl = baseUrl
-
-  const src: SourceInstance = {
-    key,
-    name: String(instance.name ?? key),
-    version: String(instance.version ?? '1.0.0'),
-    baseUrl,
-    instance,
-    imageConfigCache: new Map(),
-    dataCache,
+  function dispose() {
+    disposed = true
+    if (flushTimer) clearTimeout(flushTimer)
+    for (const timer of timers) clearTimeout(timer)
+    timers.clear()
+    pendingSaves.clear()
+    dataCache.clear()
   }
-  // 预加载该源全部私有数据到内存缓存：Venera 的 loadData 是同步语义，
-  // 源脚本用 loadData 缓存设备指纹（_device/_pseudoid/_deviceinfo）等，
-  // 若首次读取返回 undefined 会重新生成 → 指纹每次变化 → 源站风控 210。
-  await prefetchSourceData(src)
-  if (typeof instance.init === 'function') {
-    await withTimeout(Promise.resolve(instance.init()), 15_000, `源 ${key} init 超时`)
+
+  try {
+    const context = vm.createContext(sandbox)
+    // 末尾追加实例化语句：class 声明在 V8 里是全局词法绑定，globalThis 扫不到
+    const bootstrap = `${script}\n;globalThis.__comicHouseInstance = new ${className}();`
+    const compiled = new vm.Script(bootstrap, { filename: `source:${probeKey}.js` })
+    compiled.runInContext(context, { timeout: 30_000 })
+    const instance = (sandbox as any).__comicHouseInstance
+    delete (sandbox as any).__comicHouseInstance
+    if (!instance || typeof instance !== 'object') throw new Error('源脚本实例化失败')
+
+    const key = String(instance.key ?? '').trim()
+    if (!key) throw new Error('数据源未声明 key')
+    if (probeKey !== '__probe__' && key !== probeKey) throw new Error('来源标识已变化，请重新安装')
+    keyRef.value = key
+    await cookies.load()
+    cookies.open(key)
+    const baseUrl = guessBaseUrl(script)
+    state.baseUrl = baseUrl
+
+    const src: SourceInstance = {
+      key,
+      name: String(instance.name ?? key),
+      version: String(instance.version ?? '1.0.0'),
+      baseUrl,
+      instance,
+      imageConfigCache: new Map(),
+      dataCache,
+      dispose,
+    }
+    // 预加载该源全部私有数据到内存缓存：Venera 的 loadData 是同步语义，
+    // 源脚本用 loadData 缓存设备指纹（_device/_pseudoid/_deviceinfo）等，
+    // 若首次读取返回 undefined 会重新生成 → 指纹每次变化 → 源站风控 210。
+    await prefetchSourceData(src)
+    if (typeof instance.init === 'function') {
+      await withTimeout(Promise.resolve(instance.init()), 15_000, `源 ${key} init 超时`)
+    }
+    return src
+  } catch (error) {
+    dispose()
+    throw error
   }
-  return src
 }
 
 async function getSource(key: string): Promise<SourceInstance> {
@@ -1043,11 +1048,21 @@ async function getSource(key: string): Promise<SourceInstance> {
   if (!meta.enabled) throw new Error(`数据源已停用：${meta.name}`)
   const cached = instances.get(key)
   if (cached) return cached
-  const script = await loadSourceScript(key)
-  if (!script) throw new Error(`数据源脚本丢失：${key}`)
-  const src = await instantiateSource(key, script)
-  instances.set(key, src)
-  return src
+  const pending = loadingSources.get(key)
+  if (pending) return pending
+  const loading = (async () => {
+    const script = await loadSourceScript(key)
+    if (!script) throw new Error('数据源脚本丢失：' + key)
+    const src = await instantiateSource(key, script)
+    if (src.key !== key || !sourcesIndex?.includes(meta)) {
+      src.dispose()
+      throw new Error('来源已变更，请重新打开')
+    }
+    instances.set(key, src)
+    return src
+  })().finally(() => loadingSources.delete(key))
+  loadingSources.set(key, loading)
+  return loading
 }
 
 /* ---------------- 结果归一化 ---------------- */
@@ -1203,26 +1218,29 @@ function toPlainJson(value: unknown, seen = new WeakSet<object>()): unknown {
   }
 }
 
-/** 预加载源私有数据到内存（让同步 loadData 首次即命中） */
-async function prefetchSourceData(src: SourceInstance): Promise<void> {
-  if (!src.dataCache) return
+/** 区分键名含点号的来源，避免在移除 a 时清掉 a.b 的数据。 */
+async function sourceDataKeys(source: string, others: SourceMeta[]) {
+  const prefix = 'sourceData.' + source + '.'
   try {
-    const list = await hostRequest('storage.list', { prefix: src.dataPrefix })
-    const entries = Array.isArray(list) ? list as Array<{ key: string; value?: unknown }> : []
-    for (const e of entries) {
-      if (typeof e?.key !== 'string') continue
-      const short = e.key.slice(src.dataPrefix.length)
-      if (e.value !== undefined && e.value !== null) src.dataCache.set(short, e.value)
-    }
-  } catch {
-    // 宿主不支持带前缀枚举时，至少预取源脚本常用的指纹类键
-    for (const k of ['_device', '_pseudoid', '_deviceinfo', 'token', 'setting']) {
-      const v = await storageGet(src.dataPrefix + k).catch(() => null)
-      if (v !== null && v !== undefined) src.dataCache.set(k, v)
-    }
+    const keys = await hostRequest('storage.keys', { prefix }) as string[]
+    const nested = others.filter(row => row.key.startsWith(source + '.')).map(row => 'sourceData.' + row.key + '.')
+    return keys.filter(key => key.startsWith(prefix) && !nested.some(other => key.startsWith(other)))
+  } catch (error) {
+    if (!String(error).includes('Unsupported backend host control')) throw error
+    return ['_device', '_pseudoid', '_deviceinfo', 'token', 'setting'].map(key => prefix + key)
   }
 }
 
+async function prefetchSourceData(src: SourceInstance): Promise<void> {
+  const keys = await sourceDataKeys(src.key, await loadSourcesIndex())
+  const prefix = 'sourceData.' + src.key + '.'
+  for (let start = 0; start < keys.length; start += 6) {
+    await Promise.all(keys.slice(start, start + 6).map(async key => {
+      const value = await storageGet(key)
+      if (value != null) src.dataCache.set(key.slice(prefix.length), value)
+    }))
+  }
+}
 /** 批量安装内置源文件（同 key 已装视为就绪） */
 async function installBuiltinFiles(dir: string, files: string[]): Promise<SourceMeta[]> {
   const installed: SourceMeta[] = []
@@ -1247,18 +1265,29 @@ async function installScript(script: string, nameHint: string, url: string, upda
     throw new Error('不是有效的 Venera/VeneraNext 数据源（缺少 ComicSource 子类声明）')
   }
   const probe = await instantiateSource(updateKey ?? '__probe__', trimmed)
-  const { key, name, version } = probe
-  if (updateKey && key !== updateKey) throw new Error(`更新后源 key 已变化（${key} ≠ ${updateKey}），请删除后重新安装`)
-  const index = await loadSourcesIndex()
-  const existing = index.find(s => s.key === key)
-  if (existing && !updateKey) throw new Error(`数据源「${name}」已安装（key: ${key}）`)
-  const meta: SourceMeta = existing
-    ? { ...existing, name: name || existing.name, version, ...(url && { url }), updatedAt: Date.now(), adult: ADULT_KEYS.has(key) }
-    : { key, name: name || nameHint || key, version, ...(url && { url }), enabled: true, installedAt: Date.now(), updatedAt: Date.now(), adult: ADULT_KEYS.has(key) }
-  await storageSet(`source.${key}`, script)
-  await saveSourcesIndex(existing ? index.map(item => item.key === key ? meta : item) : [...index, meta])
-  instances.set(key, probe)
-  return meta
+  try {
+    const { key, name, version } = probe
+    if (updateKey && key !== updateKey) throw new Error(`更新后源 key 已变化（${key} ≠ ${updateKey}），请删除后重新安装`)
+    const index = await loadSourcesIndex()
+    const existing = index.find(s => s.key === key)
+    if (existing && !updateKey) throw new Error(`数据源「${name}」已安装（key: ${key}）`)
+    const meta: SourceMeta = existing
+      ? { ...existing, name: name || existing.name, version, ...(url && { url }), updatedAt: Date.now(), adult: ADULT_KEYS.has(key) }
+      : { key, name: name || nameHint || key, version, ...(url && { url }), enabled: true, installedAt: Date.now(), updatedAt: Date.now(), adult: ADULT_KEYS.has(key) }
+    const next = existing ? index.map(item => item.key === key ? meta : item) : [...index, meta]
+    await commitRecords(hostRequest, [
+      { op: 'set', key: 'source.' + key, value: script },
+      { op: 'set', key: 'sources.index', value: next }
+    ])
+    sourcesIndex = next
+    instances.get(key)?.dispose()
+    if (meta.enabled) instances.set(key, probe)
+    else { instances.delete(key); probe.dispose() }
+    return meta
+  } catch (error) {
+    probe.dispose()
+    throw error
+  }
 }
 
 /* ---------------- backend.call 方法表 ---------------- */
@@ -1267,7 +1296,8 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   'sources.list': async () => {
     let index = await loadSourcesIndex()
     // 首启自动安装：仅装通用源拷贝漫画（成人源由用户在仓库区自行选择安装）
-    if (!index.length) {
+    // 空数组表示用户已卸载全部来源，仅从未写过索引时初始化。
+    if (!index.length && await storageGet('sources.index') == null) {
       const dir = builtinSourcesDir()
       if (dir) {
         const auto = ['copy_manga']
@@ -1303,6 +1333,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     const dir = builtinSourcesDir()
     if (!dir) throw new Error('内置源目录不可用，请重新安装插件包')
     const k = String(key)
+    if (!k || /[\\/:\0]/.test(k) || k === '.' || k === '..') throw new Error('请选择有效的内置来源')
     const script = await readFile(join(dir, `${k}.js`), 'utf-8').catch(() => null)
     if (!script) throw new Error(`没有这个内置源：${k}`)
     return installScript(script, '', '')
@@ -1328,62 +1359,34 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     const meta = index.find(s => s.key === String(key))
     if (!meta) throw new Error(`未安装数据源：${String(key)}`)
     await saveSourcesIndex(index.map(item => item === meta ? { ...item, enabled: Boolean(enabled) } : item))
-    if (!enabled) instances.delete(String(key))
+    if (!enabled) {
+      instances.get(String(key))?.dispose()
+      instances.delete(String(key))
+    }
     return { ok: true }
   },
   'sources.remove': async ([key]) => {
     const k = String(key)
     const index = await loadSourcesIndex()
-    const meta = index.find(s => s.key === k)
-    if (!meta) throw new Error(`未安装数据源：${k}`)
-    await saveSourcesIndex(index.filter(s => s.key !== k))
-    instances.delete(k)
-    // 宿主后端通道只提供 storage.get/set（无 remove），且 serializeJson 拒绝 null；
-    // 用空串占位表示已删除，loadSourceScript 会判定为空脚本。
-    await storageSet(`source.${k}`, '')
-
-    // ---- 连带清理该源的全部业务数据 ----
-    const cleaned = { history: 0, favorites: 0, progress: 0, cache: 0, sourceData: 0 }
-    // 1) 阅读历史（含进度合并条目）
-    const history = await storageGet('history').catch(() => null)
-    if (Array.isArray(history)) {
-      const kept = (history as Array<Record<string, unknown>>).filter(h => h?.sourceKey !== k)
-      cleaned.history = (history as unknown[]).length - kept.length
-      if (cleaned.history) await storageSet('history', kept)
+    const meta = index.find(source => source.key === k)
+    if (!meta) throw new Error('找不到已安装的来源')
+    const next = index.filter(source => source.key !== k)
+    // 先摘下来源再等在途读取结束。失败时保留入口，便于重试。
+    sourcesIndex = next
+    try {
+      await loadingSources.get(k)?.catch(() => {})
+      instances.get(k)?.dispose()
+      instances.delete(k)
+      const keys = await sourceDataKeys(k, next)
+      await cache.remove(k)
+      const cacheIndex = await loadCacheIndex()
+      const cleaned = await cookies.remove(k, remaining => removeSourceRecords(hostRequest, k, next, cacheIndex, remaining, keys))
+      imageMeta = undefined
+      return { ok: true, name: meta.name, cleaned }
+    } catch (error) {
+      sourcesIndex = index
+      throw error
     }
-    // 2) 收藏
-    const favs = await storageGet('favorites').catch(() => null)
-    if (Array.isArray(favs)) {
-      const kept = (favs as Array<Record<string, unknown>>).filter(f => f?.sourceKey !== k)
-      cleaned.favorites = (favs as unknown[]).length - kept.length
-      if (cleaned.favorites) await storageSet('favorites', kept)
-    }
-    // 3) 阅读进度
-    const progress = await storageGet('reading.progress').catch(() => null)
-    if (progress && typeof progress === 'object') {
-      const out: Record<string, unknown> = {}
-      for (const [pk, pv] of Object.entries(progress as Record<string, unknown>)) {
-        if (!pk.startsWith(`${k}::`)) out[pk] = pv
-        else cleaned.progress++
-      }
-      if (cleaned.progress) await storageSet('reading.progress', out)
-    }
-    // 4) 漫画缓存（目录 + 索引）
-    await rm(cacheImageDir(k), { recursive: true, force: true }).catch(() => {})
-    const cacheIndex = await loadCacheIndex()
-    const cacheKept = cacheIndex.filter(e => e.sourceKey !== k)
-    cleaned.cache = cacheIndex.length - cacheKept.length
-    if (cleaned.cache) await saveCacheIndex(cacheKept)
-    // 5) 源私有数据（loadData/saveData 的键，含设备指纹）
-    for (const dataKey of ['_device', '_pseudoid', '_deviceinfo', 'token', 'setting']) {
-      await storageSet(`sourceData.${k}.${dataKey}`, '').catch(() => {})
-    }
-    cleaned.sourceData = 1
-    // 6) cookie
-    const jars = cookieJars.get(k)
-    if (jars) { cookieJars.delete(k); void persistCookieJar().catch(() => {}) }
-
-    return { ok: true, name: meta.name, cleaned }
   },
   'sources.update': async ([key]) => {
     const k = String(key)
@@ -1460,7 +1463,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
       .map((r, i) => r.status === 'fulfilled'
         ? r.value
         : { sourceKey: enabled[i].key, sourceName: enabled[i].name, adult: !!enabled[i].adult, sections: [], error: String((r as PromiseRejectedResult).reason).slice(0, 80) })
-      .filter(x => x.sections.length > 0 || x.error)
+      .filter(x => x.sections.length > 0 || 'error' in x && x.error)
   },
   /** 聚合排行：每个源取其首选项排行榜（并行，失败源跳过） */
   'ranking.aggregate': async ([page]) => {
@@ -1656,7 +1659,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   'comic.chapter': async ([key, comicId, epId]) => {
     const src = await getSource(String(key))
     // 缓存优先：整章已离线时直接回图片列表（image.load 会命中磁盘）
-    if (appDataPath) {
+    if (cache) {
       const meta = await readCacheMeta(src.key, String(comicId))
       const cached = meta?.chapters?.[String(epId)]
       if (cached?.images?.length) return { images: cached.images, cached: true }
@@ -1676,36 +1679,8 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
       void hostRequest('log.write', { level: 'warn', source: 'comic-house', message: `image.load 收到空 URL（comic=${comicId} ep=${epId}）` }).catch(() => {})
       throw new Error('图片地址为空（源返回了空占位）')
     }
-    let target = resolveAgainst(src.baseUrl, String(url))
-    let headers: Record<string, string> | undefined
-    const cfg = await imageRequestConfig(src, String(url), String(comicId ?? ''), String(epId ?? ''))
-    if (cfg?.url) target = resolveAgainst(src.baseUrl, String(cfg.url))
-    if (cfg?.headers && typeof cfg.headers === 'object') headers = headersToPlain(cfg.headers)
-    const method = typeof cfg?.method === 'string' && cfg.method ? cfg.method : 'GET'
-    let res: RawResponse
-    try {
-      res = await rawFetch(target, method, headers, cfg?.data, MAX_IMAGE_BYTES, src.key)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      void hostRequest('log.write', { level: 'warn', source: 'comic-house', message: `image.load 失败 ${msg} | url=${target.slice(0, 160)} | headers=${JSON.stringify(Object.keys(headers ?? {}))}` }).catch(() => {})
-      throw e
-    }
-    if (res.status >= 400) {
-      void hostRequest('log.write', { level: 'warn', source: 'comic-house', message: `image.load HTTP ${res.status} | url=${target.slice(0, 160)}` }).catch(() => {})
-      throw new Error(`图片加载失败 HTTP ${res.status}`)
-    }
-    const mimeRaw = (res.headers['content-type'] ?? '').split(';')[0].trim() || 'image/jpeg'
-    const mime = /image|octet-stream/.test(mimeRaw) ? mimeRaw : 'image/jpeg'
-    const base64 = Buffer.from(res.bytes).toString('base64')
-    // 大图分块：base64 超过单条预算时切片返回，前端按序拼接（画质不损失）
-    if (base64.length > IMAGE_CHUNK_BASE64) {
-      const chunks: string[] = []
-      for (let i = 0; i < base64.length; i += IMAGE_CHUNK_BASE64) {
-        chunks.push(base64.slice(i, i + IMAGE_CHUNK_BASE64))
-      }
-      return { mime, chunked: true, chunks }
-    }
-    return { mime, base64 }
+    const result = await readImage(src, rawUrl, String(comicId ?? ''), String(epId ?? ''))
+    return imageReply(result.mime, result.bytes, result.cached)
   },
   /* ----- 缓存（整部漫画离线化） ----- */
   /** 缓存单章：图片逐张落盘 + meta 记账；进度经 cache.progress 事件推送 */
@@ -1724,6 +1699,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     emitCacheProgress(src.key, k, { phase: 'start', totalChapters: chapters.length, doneChapters: 0 })
     let done = 0, failed = 0
     for (const ch of chapters) {
+      cache.check(src.key, k)
       try {
         await cacheChapterInternal(src, k, ch.id, () => details)
         done++
@@ -1745,15 +1721,14 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   },
   /** 已缓存列表（LRU 索引） */
   'cache.list': async () => (await loadCacheIndex()).sort((a, b) => b.at - a.at),
-  /** 删除单部缓存；comicId 传空清空全部 */
+  /** 删除单部缓存；只有设置页显式传两个空字符串时才清空全部。 */
   'cache.remove': async ([key, comicId]) => {
-    const k = String(key), c = String(comicId ?? '')
-    if (c) {
-      await rm(cacheImageDir(k), { recursive: true, force: true }).catch(() => {})
-      await rm(cacheMetaFile(k, c), { force: true }).catch(() => {})
-      await saveCacheIndex((await loadCacheIndex()).filter(e => !(e.sourceKey === k && e.comicId === c)))
+    const source = String(key), item = String(comicId ?? '')
+    if (item) {
+      await cache.remove(source, item)
+      await saveCacheIndex((await loadCacheIndex()).filter(row => row.sourceKey !== source || row.comicId !== item))
     } else {
-      await rm(cacheRoot(), { recursive: true, force: true }).catch(() => {})
+      await cache.remove()
       await saveCacheIndex([])
     }
     return { ok: true }
@@ -1802,8 +1777,7 @@ async function cacheChapterInternal(src: SourceInstance, comicId: string, epId: 
   if (!images.length) throw new Error('本章没有图片')
   let bytes = 0
   for (let i = 0; i < images.length; i++) {
-    const { base64 } = await imageViaCache(src, comicId, epId, images[i])
-    bytes += Math.round(base64.length * 3 / 4)
+    bytes += await imageViaCache(src, comicId, epId, images[i])
     emitCacheProgress(src.key, comicId, { phase: 'image', epId, totalImages: images.length, doneImages: i + 1 })
   }
   const meta = (await readCacheMeta(src.key, comicId)) ?? {
@@ -1814,9 +1788,9 @@ async function cacheChapterInternal(src: SourceInstance, comicId: string, epId: 
     if (d?.title) meta.comic.title = d.title
     if (d?.cover) meta.comic.cover = d.cover
   }
-  meta.chapters[epId] = { images, at: Date.now() }
+  meta.bytes = Math.max(0, (meta.bytes ?? 0) - (meta.chapters[epId]?.bytes ?? 0)) + bytes
+  meta.chapters[epId] = { images, bytes, at: Date.now() }
   meta.at = Date.now()
-  meta.bytes = (meta.bytes ?? 0) + bytes
   if ((meta.bytes ?? 0) > CACHE_LIMITS.maxPerComicBytes) throw new Error('单部漫画缓存超出上限')
   await writeCacheMeta(src.key, comicId, meta)
   await refreshCacheIndexEntry(src.key, comicId, meta)
@@ -1829,7 +1803,7 @@ async function refreshCacheIndexEntry(sourceKey: string, comicId: string, meta: 
   const rest = list.filter(e => !(e.sourceKey === sourceKey && e.comicId === comicId))
   if (meta && Object.keys(meta.chapters).length) {
     rest.push({
-      sourceKey, comicId,
+      sourceKey, comicId, private: true,
       title: meta.comic?.title ?? comicId,
       bytes: meta.bytes ?? 0,
       chapters: Object.keys(meta.chapters).length,
@@ -1879,12 +1853,12 @@ function categoryRankingDefaults(src: SourceInstance): string[] {
 port.on('message', ({ data: request }) => {
   if (request.type === 'init') {
     if (!owner && typeof request.pluginId === 'string') owner = request.pluginId
-    const ctx = (request as { context?: { protocolVersion?: number; packagePath?: string; appDataPath?: string } }).context
+    const ctx = (request as { context?: { protocolVersion?: number; packagePath?: string; appDataPath?: string; pluginDataPath?: string } }).context
     // 协议版本校验（backend.md：不能在缺少上下文时静默改用旧实现）
     if (ctx && ctx.protocolVersion !== 1) throw new Error(`Unsupported backend protocol version: ${ctx.protocolVersion}`)
     if (ctx?.packagePath) packagePath = ctx.packagePath
-    if (ctx?.appDataPath) appDataPath = ctx.appDataPath
-    void loadCookieJar().catch(() => { /* best effort */ })
+    if (ctx?.appDataPath) cache = new OfflineCache({ appDataPath: ctx.appDataPath, pluginDataPath: ctx.pluginDataPath }, 'comic-house')
+    void cookies.load().catch(() => {})
     // 恢复用户代理配置（默认跟随壳）
     void loadProxyConfig().then(cfg => {
       if (cfg.mode !== 'shell') applyProxy(cfg.mode, cfg.url)
@@ -1911,9 +1885,16 @@ port.on('message', ({ data: request }) => {
     const handler = methods[request.method!]
     if (!handler) throw new Error(`Unknown backend method: ${request.method}`)
     if (/^sources\.(list|install\w+|setEnabled|remove|update)$/.test(request.method!)) {
-      const operation = sourceWrites.then(() => handler(request.args ?? []))
+      const args = request.args ?? []
+      const operation = sourceWrites.then(() => request.method === 'sources.remove'
+        ? cache.run(request.method, args, () => handler(args))
+        : handler(args))
       sourceWrites = operation.then(() => undefined, () => undefined)
       return operation
+    }
+    if (['cache.chapter', 'cache.comic', 'cache.remove'].includes(request.method!)) {
+      const args = request.args ?? []
+      return cache.run(request.method!, args, () => handler(args))
     }
     return handler(request.args ?? [])
   })().then(

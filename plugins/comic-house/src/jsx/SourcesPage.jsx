@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { call } from '../js/api.js'
+import { call, removeSource } from '../js/api.js'
 import { notifyError, notifyOk } from '../js/notify.js'
-import { ErrorBox, Loading } from './widgets.jsx'
+import { ErrorBox, Loading, RefreshButton } from './widgets.jsx'
 
 /** 数据源页：源仓库（内置+官方+社区合并单列表，tag 区分，已装置顶）+ 手动添加 */
-export function SourcesPage({ sources, onChanged }) {
+export function SourcesPage({ sources, onChanged, onRefresh }) {
+  const [adding, setAdding] = useState(false)
+
   return (
     <div className="ch-sources">
-      <RepoSection sources={sources} onChanged={onChanged} />
-      <ImportSection onChanged={onChanged} />
+      <div hidden={adding}><RepoSection onAdd={() => setAdding(true)} sources={sources} onChanged={onChanged} onRefresh={onRefresh} /></div>
+      <ImportSection open={adding} onClose={() => setAdding(false)} onChanged={onChanged} />
     </div>
   )
 }
 
 /* ---------------- 源仓库（合并列表） ---------------- */
-function RepoSection({ sources, onChanged }) {
+function RepoSection({ onAdd, sources, onChanged, onRefresh }) {
   const [builtin, setBuiltin] = useState([])
   const [remote, setRemote] = useState([])
   const [loading, setLoading] = useState(true)
@@ -76,7 +78,7 @@ function RepoSection({ sources, onChanged }) {
   const uninstall = async (key) => {
     setBusyName(key); setError('')
     try {
-      const r = await call('sources.remove', [key])
+      const r = await removeSource(key)
       const c = r?.cleaned
       if (c) {
         const parts = []
@@ -115,8 +117,12 @@ function RepoSection({ sources, onChanged }) {
 
   return (
     <section className="ch-src-card">
-      <h3>源仓库{installedCount ? <span className="pk-muted ch-src-count">已装 {installedCount}</span> : null}</h3>
-      {loading && <Loading label="加载源列表中…" />}
+      <div className="ch-repo-title">
+        <h3>源仓库{installedCount ? <span className="pk-muted ch-src-count">已装 {installedCount}</span> : null}</h3>
+        <button type="button" className="pk-btn pk-btn-sm" onClick={onAdd} disabled={!!busyName}>添加源</button>
+        <RefreshButton label="刷新漫画源" disabled={loading || Boolean(busyName)} onClick={() => Promise.all([onRefresh(), reload()])} />
+      </div>
+      {loading && <Loading compact label="正在加载漫画源…" />}
       {error && <ErrorBox message={error} onRetry={() => void reload()} />}
       {!loading && !error && (
         <ul className="ch-repo-list">
@@ -139,7 +145,7 @@ function RepoSection({ sources, onChanged }) {
                 <div className="ch-src-actions">
                   {(!installed || updatable) && (
                     <button className={`pk-btn pk-btn-sm${updatable ? ' ch-update-btn' : ''}`} disabled={!!busyName} onClick={() => void install(e)}>
-                      {busyName === e.name ? '处理中…' : installed ? '更新' : '安装'}
+                      {busyName === e.name ? <><span className="enest-runner" aria-hidden="true" />处理中…</> : installed ? '更新' : '安装'}
                     </button>
                   )}
                   {installed && (
@@ -160,7 +166,7 @@ function RepoSection({ sources, onChanged }) {
               </li>
             )
           })}
-          {!entries.length && <div className="ch-empty">仓库为空</div>}
+          {!entries.length && <div className="pk-empty-state is-compact"><span>仓库为空</span></div>}
         </ul>
       )}
       {!loading && !error && (
@@ -171,22 +177,24 @@ function RepoSection({ sources, onChanged }) {
 }
 
 /* ---------------- 手动添加 ---------------- */
-function ImportSection({ onChanged }) {
+function ImportSection({ open, onChanged, onClose }) {
   const [mode, setMode] = useState('url')  // url | text
   const [url, setUrl] = useState('')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [okMsg, setOkMsg] = useState('')
+  if (!open) return null
 
   const submit = async () => {
-    setBusy(true); setError(''); setOkMsg('')
+    setBusy(true); setError('')
     try {
       const meta = mode === 'url'
         ? await call('sources.installFromUrl', [url.trim()])
         : await call('sources.installFromText', [text])
       notifyOk(`已安装：${meta.name}`)
-      setUrl(''); setText('')
+      if (mode === 'url') setUrl('')
+      else setText('')
+      onClose()
       await onChanged()
     } catch (e) {
       notifyError(e)
@@ -203,14 +211,16 @@ function ImportSection({ onChanged }) {
             className="pk-input"
             type="url"
             placeholder="输入 .js 源或仓库 index.json 地址"
+            autoFocus disabled={busy}
             value={url}
             onChange={e => setUrl(e.target.value)}
             aria-label="数据源地址"
           />
           <button className="pk-btn pk-btn-primary" type="submit" disabled={busy || !url.trim()}>
-            {busy ? '添加中…' : '新增'}
+            {busy ? <><span className="enest-runner" aria-hidden="true" />添加中…</> : '新增'}
           </button>
-          <button type="button" className="pk-btn" onClick={() => setMode('text')}>粘贴脚本</button>
+          <button type="button" className="pk-btn" disabled={busy} onClick={onClose}>取消</button>
+          <button type="button" className="pk-btn" disabled={busy} onClick={() => setMode('text')}>粘贴脚本</button>
         </form>
       ) : (
         <form className="ch-import-form" onSubmit={e => { e.preventDefault(); void submit() }}>
@@ -218,18 +228,20 @@ function ImportSection({ onChanged }) {
             className="pk-input"
             rows={4}
             placeholder="粘贴源脚本（class X extends ComicSource {…}）"
+            autoFocus disabled={busy}
             value={text}
             onChange={e => setText(e.target.value)}
             aria-label="源脚本"
           />
           <button className="pk-btn pk-btn-primary" type="submit" disabled={busy || !text.trim()}>
-            {busy ? '添加中…' : '新增'}
+            {busy ? <><span className="enest-runner" aria-hidden="true" />添加中…</> : '新增'}
           </button>
-          <button type="button" className="pk-btn" onClick={() => setMode('url')}>改用地址</button>
+          <button type="button" className="pk-btn" disabled={busy} onClick={onClose}>取消</button>
+          <button type="button" className="pk-btn" disabled={busy} onClick={() => setMode('url')}>改用地址</button>
         </form>
       )}
       {error && <ErrorBox message={error} />}
-      <p className="pk-muted ch-note">仅支持 http(s) 地址</p>
+      <p className="pk-muted ch-note">{mode === 'url' ? '支持 HTTP 或 HTTPS 地址' : '请粘贴完整的数据源脚本'}</p>
     </section>
   )
 }

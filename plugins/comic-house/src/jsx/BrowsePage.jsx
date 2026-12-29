@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadSearchHistory, saveSearchTerm, removeSearchTerm, clearSearchHistory } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
-import { ComicGrid, ComicParts, GridSkeleton, ErrorBox, LoadMore, CoverImage, FavToggle } from './widgets.jsx'
+import { ComicGrid, ComicProgress, Loading, CoverImage, FavToggle, RefreshButton } from './widgets.jsx'
 
-/** 浏览页：顶行（页签 + 搜索框 + 源切换）；内容 = 发现 / 排行 / 搜索结果（内联） */
-export function BrowsePage({ latest, sources, activeSource, sourceName, onSourceChange, onOpenSources, onOpenComic, searching, onSearching }) {
-  const [tab, setTab] = useState('explore')          // explore | ranking
-  // 搜索词由侧栏搜索框持有：App 传入时用传入值，否则回落到本页旧的内联搜索态
-  const [localSearching, setLocalSearching] = useState(null)
-  const searchKeyword = searching !== undefined ? searching : localSearching
-  const setSearchKeyword = onSearching ?? setLocalSearching
+/** 浏览模式由左侧导航控制，来源筛选与搜索共用一行。 */
+export function BrowsePage({ latest, sources, mode, onSourceChange, onOpenSources, onOpenComic, searching, onSearching, searchBox }) {
+  const [filter, setFilter] = useState(null)
+  const [reload, setReload] = useState(0)
+  const [loading, setLoading] = useState(true)
 
   if (!sources.filter(s => s.enabled).length) {
     return (
@@ -22,32 +20,34 @@ export function BrowsePage({ latest, sources, activeSource, sourceName, onSource
     )
   }
 
-  const activeTab = searchKeyword ? 'search' : tab
-
+  const explore = !searching && mode === 'browse'
+  const refreshLabel = searching ? '刷新搜索结果' : explore ? '刷新当前书架' : '刷新排行'
   return (
     <div className="ch-browse">
-      <div className="ch-browse-tabs">
-        <button
-          className={activeTab === 'explore' ? 'ch-seg pk-active' : 'ch-seg'}
-          onClick={() => { setTab('explore'); setSearchKeyword(null) }}
-        >发现</button>
-        <button
-          className={activeTab === 'ranking' ? 'ch-seg pk-active' : 'ch-seg'}
-          onClick={() => { setTab('ranking'); setSearchKeyword(null) }}
-        >排行</button>
-        {latest && <button type="button" className="ch-latest" title={latest.title}
+      <div className="ch-browse-tools">
+        {searching ? (
+          <button type="button" className="pk-btn pk-btn-ghost" onClick={() => onSearching(null)}>
+            <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />返回漫画架
+          </button>
+        ) : explore ? (
+          <FilterBar active={filter} onFilter={setFilter} onSourceChange={onSourceChange} />
+        ) : <h2>排行</h2>}
+        <RefreshButton label={refreshLabel} disabled={loading} onClick={() => setReload(value => value + 1)} />
+        {searchBox}
+      </div>
+      {/* 仅重读当前内容。保留来源、分类和搜索输入，切换页面时由各面板撤销订阅。 */}
+      <div className="ch-browse-scroll" key={reload}>
+        {latest && explore && !filter && <button type="button" className="ch-latest" title={latest.title}
           onClick={() => onOpenComic({ sourceKey: latest.sourceKey, id: latest.comicId, title: latest.title })}>
           <span>最近浏览</span><strong>{latest.title}</strong>
           {latest.lastEpTitle && <small>{latest.lastEpTitle}</small>}
         </button>}
-      </div>
-      <div className="ch-browse-scroll">
-        {searchKeyword !== null ? (
-          <SearchResults keyword={searchKeyword} onOpen={onOpenComic} />
-        ) : tab === 'explore' ? (
-          <ExplorePane onOpen={onOpenComic} />
+        {searching ? (
+          <SearchResults keyword={searching} onOpen={onOpenComic} onLoading={setLoading} />
+        ) : explore ? (
+          <ExplorePane filter={filter} onOpen={onOpenComic} onLoading={setLoading} />
         ) : (
-          <RankingPane onOpen={onOpenComic} />
+          <RankingPane onOpen={onOpenComic} onLoading={setLoading} />
         )}
       </div>
     </div>
@@ -55,8 +55,9 @@ export function BrowsePage({ latest, sources, activeSource, sourceName, onSource
 }
 
 /* ---------------- 站内搜索框（历史 + 在线建议 + 模糊匹配下拉） ---------------- */
-export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
-  const [value, setValue] = useState('')
+export function SearchBox({ keyword, sourceKey, onSearching }) {
+  const [value, setValue] = useState(keyword ?? '')
+  useEffect(() => { setValue(keyword ?? '') }, [keyword])
   const [history, setHistory] = useState([])
   const [online, setOnline] = useState([])   // 在线建议（标题）
   const [onlineLoading, setOnlineLoading] = useState(false)
@@ -65,8 +66,7 @@ export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
   const [activeIdx, setActiveIdx] = useState(-1)
   const boxRef = useRef(null)
   const inputRef = useRef(null)
-  const onlineReq = useRef(0)
-  const composing = useRef(false)   // 输入法组合态：拼音未上屏时不触发查询
+  const [composing, setComposing] = useState(false)
 
   useEffect(() => {
     void loadSearchHistory().then(setHistory).catch(() => {})
@@ -79,51 +79,34 @@ export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
     return () => document.removeEventListener('mousedown', onDoc)
   }, [])
 
-  // 在线建议：输入防抖 400ms 拉源搜索；输入法组合期间（拼音未上屏）不查询
-  // 注意：中文字符信息密度高，1 个字即触发查询（英文仍建议 2 字符以上，但由防抖天然节流）
+  // 建议只对应当前下拉框的关键词和来源。关闭、清空、切源时丢弃迟到的结果。
   useEffect(() => {
     const q = value.trim()
-    if (!q || composing.current) {
-      if (composing.current) return          // 等 compositionend 再查，避免用拼音串去搜
-      setOnline([]); setOnlineLoading(false); setOnlineFailed(false); return
-    }
-    const seq = ++onlineReq.current
-    setOnlineLoading(true)
-    const timer = setTimeout(() => {
-      call('search.load', [sourceKey, q, 1], { timeoutMs: 20_000 }).then(
-        result => {
-          if (seq !== onlineReq.current) return
-          const titles = [...new Set((result?.comics ?? []).slice(0, 6).map(c => c.title))]
-          setOnline(titles)
-          setOnlineLoading(false)
-          setOnlineFailed(false)
-        },
-        () => {
-          // 失败不清空已有建议，避免中文上屏后建议「消失」
-          if (seq === onlineReq.current) { setOnlineLoading(false); setOnlineFailed(true) }
-        }
-      )
-    }, 400)
-    return () => { clearTimeout(timer); }
-  }, [value, sourceKey])
+    const enabled = open && !composing && !!q
+    setOnline([])
+    setOnlineFailed(false)
+    setOnlineLoading(enabled)
+    setActiveIdx(-1)
+    if (!enabled) return
 
-  // 输入法上屏：拿到最终中文再查一次
-  const onCompositionEnd = (e) => {
-    composing.current = false
-    const q = (e.currentTarget.value || '').trim()
-    if (!q) return
-    const seq = ++onlineReq.current
-    setOnlineLoading(true)
-    call('search.load', [sourceKey, q, 1], { timeoutMs: 20_000 }).then(
-      result => {
-        if (seq !== onlineReq.current) return
-        const titles = [...new Set((result?.comics ?? []).slice(0, 6).map(c => c.title))]
-        setOnline(titles)
-        setOnlineLoading(false)
-      },
-      () => { if (seq === onlineReq.current) setOnlineLoading(false) }
-    )
-  }
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const result = await call('search.load', [sourceKey, q, 1], { timeoutMs: 20_000 })
+        if (cancelled) return
+        const titles = (result?.comics ?? []).slice(0, 6).map(comic => comic.title)
+        setOnline([...new Set(titles)])
+      } catch {
+        if (!cancelled) setOnlineFailed(true)
+      } finally {
+        if (!cancelled) setOnlineLoading(false)
+      }
+    }, 400)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [value, sourceKey, composing, open])
 
   // 两段建议：历史记录（本地匹配）与最佳匹配（在线搜索）
   const histSuggestions = useMemo(() => {
@@ -135,7 +118,8 @@ export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
   const onlineSuggestions = useMemo(() => {
     return online.filter(t => !histSuggestions.some(h => h === t)).slice(0, 6)
   }, [online, histSuggestions])
-  const hasAny = histSuggestions.length > 0 || onlineSuggestions.length > 0 || onlineLoading || value.trim().length > 0
+  const hasSuggestions = histSuggestions.length > 0 || onlineSuggestions.length > 0
+  const showEmpty = !hasSuggestions && !onlineLoading && value.trim().length > 0 && !composing
 
   const submit = (term) => {
     const kw = (term ?? value).trim()
@@ -147,6 +131,12 @@ export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
   }
 
   const onKeyDown = (e) => {
+    if (composing || e.nativeEvent.isComposing) return
+    if (e.key === 'Escape' && open) {
+      e.preventDefault()
+      setOpen(false)
+      return
+    }
     const all = [...histSuggestions, ...onlineSuggestions]
     if (!open || !all.length) {
       if (e.key === 'Enter') submit()
@@ -155,7 +145,6 @@ export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, all.length - 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx(i => Math.max(i - 1, -1)) }
     else if (e.key === 'Enter') { e.preventDefault(); submit(activeIdx >= 0 ? all[activeIdx] : undefined) }
-    else if (e.key === 'Escape') setOpen(false)
   }
 
   return (
@@ -168,21 +157,19 @@ export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
         value={value}
         aria-label="搜索漫画"
         onChange={e => {
-          // 组合输入中（拼音阶段）仍更新文本，但标记组合态以抑制在线查询
-          composing.current = e.nativeEvent?.isComposing === true
           setValue(e.target.value)
           setOpen(true)
           setActiveIdx(-1)
         }}
-        onCompositionStart={() => { composing.current = true }}
-        onCompositionEnd={onCompositionEnd}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
       />
       {value && (
-        <button type="button" className="ch-searchbox-clear" aria-label="清空" onClick={() => { setValue(''); inputRef.current?.focus() }} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
+        <button type="button" className="ch-searchbox-clear" aria-label="清空" onClick={() => { setValue(''); onSearching(null); inputRef.current?.focus() }} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
       )}
-      {open && hasAny && (
+      {open && (hasSuggestions || onlineLoading || showEmpty) && (
         <div className="ch-searchbox-drop" role="listbox">
           {histSuggestions.length > 0 && (
             <>
@@ -218,11 +205,8 @@ export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
             <>
               <div className="ch-searchbox-drop-head">
                 <span className="pk-muted">最佳匹配</span>
-                {onlineLoading && <span className="ch-searchbox-spin" aria-label="搜索建议加载中" />}
               </div>
-              {onlineLoading && onlineSuggestions.length === 0 && (
-                <div className="ch-searchbox-item ch-searchbox-loading-row">正在从当前数据源获取建议…</div>
-              )}
+              {onlineLoading && <Loading compact label="正在获取搜索建议…" />}
               {onlineSuggestions.map((t, i) => (
                 <div
                   key={t}
@@ -235,14 +219,13 @@ export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
                   <span className="ch-searchbox-item-text">{t}</span>
                 </div>
               ))}
-              {!onlineLoading && onlineSuggestions.length === 0 && value.trim().length >= 1 && (
-                <div className="ch-searchbox-item ch-searchbox-loading-row">
-                  {onlineFailed ? '未能获取建议，' : '暂无匹配建议，'}按回车搜索「{value.trim()}」
-                </div>
-              )}
             </>
           )}
-
+          {showEmpty && (
+            <div className="pk-empty-state is-compact" role="status">
+              <span>{onlineFailed ? '未能获取建议' : '暂无匹配建议'}，按回车搜索「{value.trim()}」</span>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -256,12 +239,13 @@ function fuzzyMatch(target, q) {
 }
 
 /* ---------------- 搜索结果（内联内容区） ---------------- */
-function SearchResults({ keyword, onOpen }) {
+function SearchResults({ keyword, onOpen, onLoading }) {
   // 聚合搜索：并行查所有启用源，每源一完成就追加显示（搜一个出一个）
   const [groups, setGroups] = useState([])   // [{sourceKey, sourceName, comics, error}]
-  const [progress, setProgress] = useState({ done: 0, total: 0, active: false })
+  const [progress, setProgress] = useState({ done: 0, total: 0, active: true })
   const streamRef = useRef('')   // 当前流 ID（先于事件到达的限制：started 事件带 streamId）
   const reqRef = useRef(0)
+  useEffect(() => onLoading(progress.active), [onLoading, progress.active])
 
   useEffect(() => {
     const enest = window.enest || window.zapi
@@ -286,9 +270,14 @@ function SearchResults({ keyword, onOpen }) {
       r => {
         if (seq !== reqRef.current) return
         streamRef.current = r?.streamId ?? ''
-        setProgress({ done: 0, total: r?.total ?? 0, active: true })
+        // 没有可用来源时，完成事件可能在请求返回前到达。
+        setProgress({ done: 0, total: r?.total ?? 0, active: Boolean(r?.total && r.streamId) })
       },
-      e => { notifyError(e); setProgress({ done: 0, total: 0, active: false }) }
+      e => {
+        if (seq !== reqRef.current) return
+        notifyError(e)
+        setProgress({ done: 0, total: 0, active: false, failed: true })
+      }
     )
     return () => { enest?.off?.('backend.event', onEvent); reqRef.current++ }
   }, [keyword])
@@ -296,17 +285,23 @@ function SearchResults({ keyword, onOpen }) {
   const withResults = groups.filter(g => g.comics.length > 0)
   const failed = groups.filter(g => g.error)
   const totalComics = withResults.reduce((s, g) => s + g.comics.length, 0)
-  const idle = !progress.active && groups.length > 0
+  const idle = !progress.active
+  const searchFailed = progress.failed || (failed.length > 0 && failed.length === groups.length)
   const empty = idle && totalComics === 0
+
+  const progressLabel = progress.total ? `正在搜索 ${progress.done}/${progress.total} 个数据源…` : '正在搜索…'
+  if (progress.active && !withResults.length) {
+    const percent = progress.total > 0 ? progress.done / progress.total * 100 : undefined
+    return <div className="pk-loading-state" role="status" data-determinate={percent != null}
+      style={percent == null ? undefined : { '--enest-progress': percent + '%' }}>{progressLabel}</div>
+  }
 
   return (
     <div className={empty ? 'ch-empty-results' : undefined}>
-      {progress.active && (
-        <div className="ch-agg-status pk-muted">
-          <span className="ch-searchbox-spin" aria-hidden /> 并行搜索中 {progress.done}/{progress.total || '?'} 个数据源…
-        </div>
-      )}
-      {progress.active && groups.length === 0 && <GridSkeleton />}
+      {progress.active && <div className="ch-search-progress" role="status">
+        <ComicProgress label="搜索数据源" done={progress.done} total={progress.total} />
+        {progressLabel}
+      </div>}
       {withResults.map(g => (
         <section className="ch-part" key={g.sourceKey}>
           <h3 className="ch-part-title">
@@ -317,8 +312,8 @@ function SearchResults({ keyword, onOpen }) {
         </section>
       ))}
       {empty && <div className="pk-empty-state">
-        <strong className="pk-empty-title">暂无搜索结果</strong>
-        <p className="pk-empty-hint">没有找到「{keyword}」相关漫画，可以换个关键词试试。</p>
+        <strong className="pk-empty-title">{searchFailed ? '搜索失败' : '暂无搜索结果'}</strong>
+        <p className="pk-empty-hint">{searchFailed ? '请检查数据源后重试。' : `没有找到「${keyword}」相关漫画，可以换个关键词试试。`}</p>
       </div>}
       {idle && failed.length > 0 && (
         <div className="ch-agg-failed pk-muted">
@@ -329,123 +324,72 @@ function SearchResults({ keyword, onOpen }) {
   )
 }
 
-/* ---------------- 聚合筛选栏（第一行切源，第二行该源的分类/榜单） ---------------- */
-function FilterBar({ onFilter, active }) {
-  const [dims, setDims] = useState(null)
-  const [picked, setPicked] = useState('')   // '' = 全部源
-
+/** 同一来源的推荐及分类集中在一组。选择来源本身时只展示该来源的推荐。 */
+function FilterBar({ active, onFilter, onSourceChange }) {
+  const [groups, setGroups] = useState([])
   useEffect(() => {
     let alive = true
     call('filters.aggregate', [], { timeoutMs: 60_000 }).then(
-      list => {
-        if (!alive) return
-        const items = list ?? []
-        setDims(items)
-        // 默认保持「全部源」：第二行汇总展示所有源的筛选条件
-      },
-      () => { if (alive) setDims([]) }
+      list => { if (alive) setGroups(list ?? []) },
+      error => { if (alive) notifyError(error) }
     )
     return () => { alive = false }
   }, [])
 
-  if (!dims || !dims.length) return null
-  const current = dims.find(d => d.sourceKey === picked)
-
+  const options = groups.map(group => {
+    const name = group.sourceName + (group.adult ? ' · 成人' : '')
+    const entries = [
+      { kind: 'source', label: name },
+      ...(group.rankings ?? []).map(value => ({ kind: 'ranking', value, label: '排行 · ' + value })),
+      ...(group.categories ?? []).map(category => ({ kind: 'category', value: category.param, label: category.label })),
+    ]
+    return {
+      key: group.sourceKey,
+      name,
+      entries: entries.map((entry, index) => ({ ...entry, key: group.sourceKey, name, id: group.sourceKey + ':' + index })),
+    }
+  })
   return (
-    <div className="ch-filterbar">
-      {/* 第一行：数据源切换 */}
-      <div className="ch-filter-row ch-filter-sources" role="tablist" aria-label="数据源">
-        <button
-          className={!picked ? 'ch-seg pk-active' : 'ch-seg'}
-          onClick={() => { setPicked(''); onFilter(null) }}
-        >全部源</button>
-        {dims.map(d => (
-          <button
-            key={d.sourceKey}
-            className={picked === d.sourceKey ? 'ch-seg pk-active' : 'ch-seg'}
-            onClick={() => { setPicked(d.sourceKey); onFilter(null) }}
-            title={d.sourceName}
-          >
-            {d.sourceName}{d.adult ? ' ·成人' : ''}
-          </button>
+    <div className="ch-filter-picker">
+      <select value={active?.id ?? ''} aria-label="选择漫画源或分类" onChange={event => {
+        const next = options.flatMap(group => group.entries).find(entry => entry.id === event.target.value)
+        onFilter(next ?? null)
+        onSourceChange(next?.key)
+      }}>
+        <option value="">全部漫画源</option>
+        {options.map(group => (
+          <optgroup key={group.key} label={group.name}>
+            {group.entries.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+          </optgroup>
         ))}
-      </div>
-
-      {/* 第二行：筛选条件（默认折叠，点「更多」展开） */}
-      <FilterTermsView
-        groups={current ? [current] : dims}
-        active={active}
-        onFilter={onFilter}
-      />
+      </select>
     </div>
   )
 }
 
-/** 筛选条件行：每源一行，默认只显示前 6 项，可展开/收起 */
-function FilterTermsView({ groups, active, onFilter }) {
-  const [expanded, setExpanded] = useState({})   // { sourceKey: bool }
-  const usable = groups.filter(d => (d.rankings?.length ?? 0) + (d.categories?.length ?? 0) > 0)
-  if (!usable.length) return null
-  return (
-    <>
-      {usable.map(d => {
-        const all = [
-          ...d.rankings.map(r => ({ kind: 'ranking', label: r, value: r })),
-          ...d.categories.map(c => ({ kind: 'category', label: c.label, value: c.param })),
-        ]
-        const LIMIT = 6
-        const open = !!expanded[d.sourceKey]
-        const shown = open ? all : all.slice(0, LIMIT)
-        const hidden = all.length - shown.length
-        return (
-          <div className="ch-filter-row ch-filter-terms" key={d.sourceKey}>
-            <span className="ch-filter-source pk-muted" title={d.sourceName}>
-              {d.sourceName}{d.adult ? '·成人' : ''}
-            </span>
-            {shown.map(t => (
-              <button
-                key={`${t.kind}-${t.value}`}
-                className={active?.kind === t.kind && active.key === d.sourceKey && active.value === t.value ? 'ch-seg pk-active' : 'ch-seg'}
-                onClick={() => onFilter({ kind: t.kind, key: d.sourceKey, name: d.sourceName, value: t.value, label: t.label })}
-              >{t.label}</button>
-            ))}
-            {/* 「更多 +N」带剩余数量，属于状态文字，保留原文；相邻的「收起」是同一个展开/收起开关，一起保留文字 */}
-            {hidden > 0 && (
-              <button className="ch-seg ch-filter-more" onClick={() => setExpanded(prev => ({ ...prev, [d.sourceKey]: true }))}>
-                更多 +{hidden}
-              </button>
-            )}
-            {open && all.length > LIMIT && (
-              <button className="ch-seg ch-filter-more" onClick={() => setExpanded(prev => ({ ...prev, [d.sourceKey]: false }))}>
-                收起
-              </button>
-            )}
-          </div>
-        )
-      })}
-    </>
-  )
-}
-
 /* ---------------- 发现（聚合所有源） ---------------- */
-function ExplorePane({ onOpen }) {
-  const [filter, setFilter] = useState(null)
+function ExplorePane({ onOpen, filter, onLoading }) {
+  const source = filter?.kind === 'source' ? filter.key : ''
+  const showHome = !filter || !!source
   const [agg, setAgg] = useState({ loading: true, items: [] })
   const [filtered, setFiltered] = useState({ loading: false, comics: [], label: '' })
+  const loading = showHome ? agg.loading : filtered.loading
+  useEffect(() => onLoading(loading), [loading, onLoading])
 
   useEffect(() => {
+    // 从分类返回时复用已加载的书架。分类内刷新不再同时请求所有推荐。
+    if (!showHome || !agg.loading) return
     let alive = true
-    setAgg({ loading: true, items: [] })
     call('home.aggregate', [], { timeoutMs: 180_000 }).then(
       items => { if (alive) setAgg({ loading: false, items: items ?? [] }) },
       e => { if (alive) { notifyError(e); setAgg({ loading: false, items: [] }) } }
     )
     return () => { alive = false }
-  }, [])
+  }, [showHome, agg.loading])
 
   // 筛选态：按选中维度加载单个源的内容
   useEffect(() => {
-    if (!filter) { setFiltered({ loading: false, comics: [], label: '' }); return }
+    if (!filter || source) { setFiltered({ loading: false, comics: [], label: '' }); return }
     let alive = true
     setFiltered({ loading: true, comics: [], label: filter.label })
     call('filters.load', [filter.key, filter.kind, filter.value, 1], { timeoutMs: 120_000 }).then(
@@ -453,33 +397,28 @@ function ExplorePane({ onOpen }) {
       e => { if (alive) { notifyError(e); setFiltered({ loading: false, comics: [], label: filter.label }) } }
     )
     return () => { alive = false }
-  }, [filter])
+  }, [filter, source])
 
-  const bar = <FilterBar onFilter={setFilter} active={filter} />
-
-  if (filter) {
+  if (filter && !source) {
+    if (filtered.loading) return <Loading label="正在加载分类内容…" />
     return (
-      <div className={filtered.loading || filtered.comics.length ? undefined : 'ch-empty-results'}>
-        {bar}
-        {filtered.loading ? <GridSkeleton /> : (
-          <section className="ch-part">
-            <h3 className="ch-part-title">{filter.name} · {filtered.label}<span className="pk-muted ch-timeline-count">{filtered.comics.length}</span></h3>
-            <ComicGrid comics={filtered.comics} onOpen={onOpen} empty="该分类没有内容" />
-          </section>
-        )}
+      <div className={filtered.comics.length ? undefined : 'ch-empty-results'}>
+        <section className="ch-part">
+          <h3 className="ch-part-title">{filter.name} · {filtered.label}<span className="pk-muted ch-timeline-count">{filtered.comics.length}</span></h3>
+          <ComicGrid comics={filtered.comics} onOpen={onOpen} empty="该分类没有内容" />
+        </section>
       </div>
     )
   }
 
-  if (agg.loading) return <div>{bar}<GridSkeleton /><GridSkeleton count={6} /></div>
-  const shown = agg.items.filter(x => x.sections?.length)
+  if (agg.loading) return <Loading label="正在加载推荐内容…" />
+  const shown = agg.items.filter(x => x.sections?.length && (!source || x.sourceKey === source))
   if (!shown.length) return <div className="pk-empty-state">
     <strong className="pk-empty-title">暂无推荐内容</strong>
     <p className="pk-empty-hint">请检查数据源是否可访问。</p>
   </div>
   return (
     <div>
-      {bar}
       <div className="ch-parts">
       {shown.map(item => (
         <div key={item.sourceKey}>
@@ -493,13 +432,15 @@ function ExplorePane({ onOpen }) {
   )
 }
 
-/** 书架按接口次序排版。首个封面横向展开，其他作品沿横轴浏览。 */
+/** 书架按接口次序排版。每次翻过一组完整封面。 */
 function ComicShelf({ section, source, onOpen }) {
   const track = useRef(null)
   const books = section.comics.slice(0, 12)
   const move = direction => {
     const row = track.current
-    if (row) row.scrollBy({ left: row.clientWidth * 0.78 * direction })
+    if (!row) return
+    const gap = parseFloat(getComputedStyle(row).columnGap) || 0
+    row.scrollBy({ left: (row.clientWidth + gap) * direction })
   }
   if (!books.length) return null
   return (
@@ -507,8 +448,8 @@ function ComicShelf({ section, source, onOpen }) {
       <div className="ch-shelf-heading">
         <h3 className="ch-part-title">{section.title}<span className="pk-muted ch-timeline-count">{source.sourceName}{source.adult ? ' · 成人' : ''}</span></h3>
         {books.length > 1 && <div className="ch-shelf-controls">
-          <button type="button" aria-label="向前浏览" onClick={() => move(-1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronLeft', 16) }} />
-          <button type="button" aria-label="向后浏览" onClick={() => move(1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronRight', 16) }} />
+          <button type="button" onClick={() => move(-1)}>上一页</button>
+          <button type="button" onClick={() => move(1)}>下一页</button>
         </div>}
       </div>
       <div ref={track} className="ch-grid ch-grid-hot" tabIndex={0} aria-label={section.title}>
@@ -531,8 +472,9 @@ function ComicShelf({ section, source, onOpen }) {
 }
 
 /* ---------------- 排行（聚合所有源） ---------------- */
-function RankingPane({ onOpen }) {
+function RankingPane({ onOpen, onLoading }) {
   const [agg, setAgg] = useState({ loading: true, items: [] })
+  useEffect(() => onLoading(agg.loading), [onLoading, agg.loading])
   useEffect(() => {
     let alive = true
     setAgg({ loading: true, items: [] })
@@ -542,9 +484,9 @@ function RankingPane({ onOpen }) {
     )
     return () => { alive = false }
   }, [])
-  if (agg.loading) return <div><GridSkeleton /><GridSkeleton count={6} /></div>
+  if (agg.loading) return <Loading label="正在加载排行内容…" />
   const shown = agg.items.filter(x => x.comics?.length)
-  if (!shown.length) return <div className="pk-empty-state">暂无排行数据</div>
+  if (!shown.length) return <div className="pk-empty-state"><span>暂无排行数据</span></div>
   return (
     <div className="ch-parts">
       {shown.map(item => (

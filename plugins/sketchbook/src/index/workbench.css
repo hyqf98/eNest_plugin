@@ -103,7 +103,7 @@ html, body { background: transparent; }
 .sk-work-main {
   position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) 48px;
   min-height: 0;
   box-shadow: inset 12px 0 16px -16px var(--sk-edge-soft);
 }
@@ -120,14 +120,49 @@ html, body { background: transparent; }
   background-size: 100% 58px;
   background-repeat: round;
 }
+/* 三张纸签夹在右侧页边。当前纸签多露出一截，深浅纸色都沿用本页墨色。 */
 .sk-index {
-  justify-content: center;
-  gap: clamp(15px, 4vw, 44px);
-  padding: clamp(16px, 4vh, 32px) 0 8px;
+  grid-area: 1 / 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  align-items: end;
+  gap: clamp(6px, 1.8vh, 16px);
+  padding-block: 8px;
+  overflow: hidden auto;
+  scrollbar-width: none;
 }
-.sk-index button { color: var(--sk-ink-soft); font-size: 16px; }
-.sk-index { gap: clamp(4px, 1vw, 12px); }
-.sk-work-scroll { padding: 0 var(--gutter); }
+#sk-tab-note { --slip: var(--sk-honey); --tilt: -1deg; }
+#sk-tab-icons { --slip: var(--sk-marker); --tilt: 1deg; }
+#sk-tab-colors { --slip: var(--sk-clay); --tilt: -1.5deg; }
+.sk-index button {
+  --tint: 23%;
+  rotate: var(--tilt);
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 78%;
+  margin-right: -2px;
+  padding: 13px 2px 13px 0;
+  font: 600 15px/1.25 var(--font-heading);
+  color: var(--sk-ink);
+  background: var(--sk-fibres), var(--sk-paper-light), color-mix(in srgb, var(--slip) var(--tint), var(--sk-paper));
+  border: 1px solid var(--sk-edge-faint);
+  border-radius: 9px 0 0 6px;
+  box-shadow: var(--sk-shadow-slip);
+  cursor: pointer;
+}
+.sk-index button span { writing-mode: vertical-rl; letter-spacing: .1em; white-space: nowrap; }
+.sk-index button:hover { --tint: 32%; }
+.sk-index button[aria-selected='true'] {
+  --tint: 40%;
+  width: 96%;
+  rotate: none;
+  box-shadow: inset 3px 0 var(--slip), var(--sk-shadow-card);
+}
+.sk-index button:focus-visible { outline: 2px dashed currentColor; outline-offset: -4px; }
+.sk-work-scroll { grid-area: 1 / 1; padding: 0 var(--gutter); }
 .sk-work-scroll > section { padding-block: 20px 24px; }
 .sk-work-scroll > section:focus-visible { outline-offset: -2px; }
 
@@ -217,6 +252,8 @@ html, body { background: transparent; }
 .sk-icon-tools .sk-input { width: 100%; padding-left: 34px; }
 .sk-icon-tools output, .sk-swatch code { font: 12px/1.5 var(--font-mono); color: var(--sk-ink-soft); }
 .sk-icons { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+.sk-icons-empty:not([hidden]) { display: grid; justify-items: center; gap: 8px; padding-block: 20px; color: var(--sk-ink-soft); }
+.sk-icons-empty svg { color: var(--sk-marker); }
 .sk-icon-cell {
   display: grid;
   justify-items: center;
@@ -230,54 +267,49 @@ html, body { background: transparent; }
 .sk-icon-cell:hover svg { color: var(--sk-marker); }
 .sk-swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(102px, 1fr)); gap: 18px 14px; }
 .sk-swatch { display: grid; gap: 2px; padding: 5px; text-align: left; font-size: 13px; color: var(--sk-ink); background: transparent; border: 0; border-radius: 10px; }
-button.sk-swatch { cursor: pointer; }
+button.sk-swatch { position: relative; cursor: pointer; }
 button.sk-swatch:hover { background: var(--sk-paper-shade); }
 .sk-swatch code { overflow-wrap: anywhere; font-size: 12px; }
-.sk-copy-feedback { grid-column: 1 / -1; color: var(--sk-marker); font-size: 12px; }
-.sk-swatch:first-child { grid-column: 1 / -1; }
+.sk-copy-feedback {
+  position: absolute;
+  inset: 9px auto auto 9px;
+  padding: 2px 5px;
+  color: var(--sk-ink);
+  background: var(--sk-paper);
+  border-radius: 4px;
+  font-size: 12px;
+}
+button.sk-swatch:focus-visible { outline: 2px solid var(--sk-marker); outline-offset: 2px; }
 .sk-swatch i {
   height: 52px;
   margin-bottom: 4px;
   border-radius: var(--appearance-control-radius);
-  border: 1px solid var(--sk-edge-faint);
+  border: 1px solid var(--sk-edge-soft);
   box-shadow: var(--sk-shadow-hair);
 }
 .sk-swatch code { user-select: all; }
 
-/* 低矮窗口压缩留白，窄窗把书脊左页改为页顶工具栏。 */
+/* 小窗把桌布留在窄幅左页，右页从顶到底都能试写和试色。 */
 @media (max-height: 540px) {
   .sk-work-rail { gap: 12px; padding-block: 12px; }
   .sk-work-desks label { min-height: 33px; padding-block: 3px; }
-  .sk-index { padding-top: 10px; }
+  .sk-index button { padding-block: 9px; font-size: 14px; gap: 5px; }
   .sk-note-editor .sk-note-body { height: calc(var(--rule) * 3); }
   .sk-note-bar, .sk-note-tools { padding-block: 12px; }
 }
-@media (max-width: 680px), (max-height: 410px) {
+@media (max-width: 680px), (max-height: 440px) {
   .sk-work, :root[data-launch-mode='quick'] .sk-work { --inset: 8px; --gutter: 16px; }
-  .sk-work-inner { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .sk-work-rail {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    padding: 9px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--sk-edge-faint);
-    box-shadow: none;
-  }
+  .sk-work-inner { grid-template-columns: 80px minmax(0, 1fr); }
+  .sk-work-rail { gap: 12px; padding: 12px 5px; }
+  .sk-work-main { grid-template-columns: minmax(0, 1fr) 38px; }
   .sk-work-main::before { display: none; }
-  .sk-work-mode button { padding: 4px 9px; }
-  .sk-work-save-status { max-width: 200px; }
-  .sk-work-desks { display: flex; align-items: center; gap: 6px; margin: 0; overflow-x: auto; }
-  .sk-work-desks > * { flex: none; }
-  .sk-work-desks legend { float: left; padding: 0 6px 0 0; font-size: 14px; }
-  .sk-work-desks label { min-height: 28px; padding: 3px 6px; gap: 6px; }
-  .sk-work-desks i { width: 26px; height: 19px; }
-  .sk-work-desks span, .sk-work-desks svg { display: none; }
-  .sk-work-desks input:checked ~ span { display: inline; }
-  .sk-work-main { box-shadow: none; }
-  .sk-index { padding: 8px 0 0; }
-  .sk-index button { font-size: 14px; }
+  .sk-work-mode { flex-direction: column; }
+  .sk-work-mode button { padding: 5px 1px; font-size: 12px; }
+  .sk-work-desks legend { margin-inline: auto; padding: 0 0 6px; font-size: 13px; }
+  .sk-work-desks label { flex-direction: column; justify-content: center; gap: 3px; padding: 5px 1px; font-size: 11px; }
+  .sk-work-desks svg { display: none; }
+  .sk-work-desks input:checked ~ i { outline: 1.5px solid var(--sk-marker); outline-offset: 1px; }
+  .sk-note { --note-pad: 10px; }
   .sk-note-tools { gap: 4px; }
   .sk-note-tools .sk-btn { padding-inline: 8px; }
   .sk-swatches { gap: 14px 10px; }
@@ -286,7 +318,7 @@ button.sk-swatch:hover { background: var(--sk-paper-shade); }
   .sk-work-scroll > section { padding-block: 13px; }
   .sk-note-editor { padding-top: 4px; }
   .sk-note-editor .sk-note-title { font-size: 20px; height: 34px; }
-  .sk-note-editor .sk-note-body { --rule: 27px; height: calc(var(--rule) * 2); }
+  .sk-note-editor .sk-note-body { --rule: 27px; height: calc(var(--rule) * 4); }
   .sk-note-bar, .sk-note-tools { padding-block: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -294,12 +326,57 @@ button.sk-swatch:hover { background: var(--sk-paper-shade); }
 }
 :root[data-anim='low'] .sk-work-desks label { transition: none; }
 
-/* 小窗收短纸张顶部的留白，便签操作和色板保持可滚动。 */
+/* 矮窗仍保留四行正文，右侧纸签与内容独立滚动。 */
 @media (max-height: 440px) {
   .sk-work-inner { --gutter: 12px; }
-  .sk-work-rail { padding: 5px 10px; gap: 3px; }
-  .sk-index { padding-top: 4px; }
-  .sk-index button { padding-block: 4px; }
+  .sk-work-rail { padding-block: 6px; gap: 6px; }
+  .sk-work-desks { gap: 3px; }
+  .sk-work-mode button { padding-block: 3px; }
+  .sk-work-desks label { padding-block: 2px; min-height: 30px; gap: 2px; line-height: 1.25; }
+  .sk-work-desks i { width: 30px; height: 19px; }
+  .sk-index button { padding-block: 4px; gap: 4px; font-size: 13px; }
   .sk-work-scroll > section { padding-block: 10px; }
   .sk-note-bar, .sk-note-tools { padding-block: 5px; }
+}
+@media (max-height: 338px) {
+  .sk-index { padding-block: 4px; }
+  .sk-index button { padding-block: 2px; }
+  .sk-note-editor .sk-note-body { --rule: 25px; margin-top: 3px; }
+  .sk-note-editor .sk-note-title { height: 28px; font-size: 18px; }
+  .sk-note-page > small { margin-top: 6px; }
+}
+@media (max-height: 300px) {
+  .sk-index button { padding-block: 10px; }
+  .sk-index button span { display: none; }
+}
+
+/* 小窗把纸签放在内容上方，切页时保留左页的试色和右页的草稿。 */
+.sk-work-main:has(.sk-index[aria-orientation='horizontal']) {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+.sk-index[aria-orientation='horizontal'] {
+  grid-area: 1 / 1;
+  flex-direction: row;
+  overflow: auto hidden;
+  gap: 6px;
+  padding: 6px var(--gutter);
+}
+.sk-index[aria-orientation='horizontal'] button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  width: auto;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 13px;
+  border-radius: 6px;
+  rotate: none;
+}
+.sk-index[aria-orientation='horizontal'] button span { display: inline; writing-mode: horizontal-tb; letter-spacing: 0; }
+.sk-index[aria-orientation='horizontal'] + .sk-work-scroll { grid-area: 2 / 1; }
+.sk-index[aria-orientation='horizontal'] + .sk-work-scroll > section { padding-block: 8px; }
+@media (max-width: 520px) {
+  .sk-index button svg { display: none; }
 }

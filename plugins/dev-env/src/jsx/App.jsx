@@ -17,9 +17,9 @@ import { ConfigPanel } from './ConfigPanel.jsx'
 import { MigrateDialog } from './MigrateDialog.jsx'
 import { PackageManagerPanel } from './PackageManagerPanel.jsx'
 import { TaskBar } from './TaskBar.jsx'
-import { Glyph } from './icons.jsx'
+import { FamilyIcon, Glyph } from './icons.jsx'
 
-const { Button, Input, MoreMenu, Segmented, Select, Dialog, DialogContent, DialogTitle, DialogDescription, SettingsGear } = UI
+const { Button, Input, MoreMenu, Segmented, Select, Dialog, DialogContent, DialogTitle, DialogDescription } = UI
 const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
 const DISPLAY_DEFAULTS = { showUnavailable: true }
 const normalizeDisplay = prefs => ({ showUnavailable: prefs.showUnavailable !== false })
@@ -33,6 +33,20 @@ const FAMILY_OPTIONS = [
   { value: 'gradle', label: 'Gradle' }, { value: 'go', label: 'Go' }, { value: 'rust', label: 'Rust' }
 ]
 
+const EXAMPLE_PATHS = {
+  node: 'node-v22', python: 'python-3.13', uv: 'uv', conda: 'miniconda3', java: 'jdk-17',
+  maven: 'apache-maven-3.9', gradle: 'gradle-8', go: 'go', rust: 'rustup'
+}
+
+// 事件可能比启动回执更早返回。先按任务标识保留输出，再补上名称和取消能力。
+function updateTask(tasks, taskId, update) {
+  const previous = tasks.find(task => task.taskId === taskId)
+  const current = update(previous ?? { taskId, label: taskId, lines: [], running: true })
+  const all = previous ? tasks.map(task => task === previous ? current : task) : [...tasks, current]
+  const finished = all.filter(task => !task.running).slice(-5)
+  return all.filter(task => task.running || finished.includes(task))
+}
+
 function newId() { return Math.random().toString(36).slice(2, 10) }
 
 export function App() {
@@ -41,6 +55,7 @@ export function App() {
   const [snapshot, setSnapshot] = useState(null)
   const [selected, setSelected] = useState(null) // { kind: 'family'|'pm', family?, pm?, id? }
   const [detail, setDetail] = useState(null)
+  const [reloadCount, setReloadCount] = useState(0)
   const [tab, setTab] = useState('deps')
   const [search, setSearch] = useState('')
   const [packageSearch, setPackageSearch] = useState('')
@@ -50,9 +65,15 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const display = usePreferences('display.v1', DISPLAY_DEFAULTS, normalizeDisplay)
   const [addForm, setAddForm] = useState(EMPTY_ADD_FORM)
+  const [addError, setAddError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const familyName = FAMILY_OPTIONS.find(option => option.value === addForm.family)?.label
+  const examplePath = (snapshot?.platform === 'win32' ? 'C:/Tools/' : '/opt/') + EXAMPLE_PATHS[addForm.family]
   const seqRef = useRef(0)
 
-  const say = (text, kind = '') => setStatus({ text, kind })
+  // 面板的加载依赖状态回调。搜索输入、任务日志和错误提示都不能触发重复探测。
+  const say = useCallback((text, kind = '') => setStatus({ text, kind }), [])
+  const reloadDetail = useCallback(() => setReloadCount(count => count + 1), [])
 
   const loadCustom = useCallback(async () => {
     try {
@@ -79,7 +100,7 @@ export function App() {
       setSnapshot(snap)
       const installedCount = snap.families.filter(family => family.installed).length
       const pmCount = snap.packageManagers.filter(pm => pm.available).length
-      say(`探测完成：${installedCount} 个环境家族 · ${pmCount} 个包管理器`)
+      say(`${installedCount} 个环境 · ${pmCount} 个包管理器`, 'summary')
       setSelected(prev => {
         if (!prev) return null
         const available = prev.kind === 'pm' ? snap.packageManagers.some(pm => pm.available && pm.id === prev.pm)
@@ -93,6 +114,7 @@ export function App() {
 
   /* —— 自定义环境路径 —— */
   const changeAddOpen = useCallback(open => {
+    setAddError('')
     setAddOpen(open)
     if (!open) setAddForm(EMPTY_ADD_FORM)
   }, [])
@@ -101,10 +123,13 @@ export function App() {
     const family = addForm.family
     const label = addForm.label.trim() || (FAMILY_OPTIONS.find(option => option.value === family)?.label ?? family)
     const rootPath = addForm.rootPath.trim()
-    if (!absoluteDirectory(rootPath, snapshot?.platform)) { say('请输入包含盘符或根目录的完整路径', 'error'); return }
+    if (!absoluteDirectory(rootPath, snapshot?.platform)) { setAddError('请输入包含盘符或根目录的完整路径'); return }
     const entry = { id: newId(), family, label, rootPath }
     const paths = [...customEnvs, entry]
-    if (!await saveCustom(paths)) return
+    setSaving(true)
+    const saved = await saveCustom(paths)
+    setSaving(false)
+    if (!saved) { setAddError('路径保存失败，请重试'); return }
     changeAddOpen(false)
     say(`已添加自定义环境 ${label}`)
     void refresh(true, paths)
@@ -116,46 +141,48 @@ export function App() {
   }, [customEnvs, refresh, saveCustom])
 
   /* —— 任务事件订阅 —— */
-  const taskHandlersRef = useRef(null)
-  useEffect(() => {
-    const handleTask = (message) => {
-      if (message?.event !== 'task') return
-      const data = message.data ?? {}
-      if (data.type === 'task.output') {
-        setTasks(prev => prev.map(task => task.taskId === data.taskId
-          ? { ...task, lastLine: data.chunk, lines: [...task.lines.slice(-120), data.chunk] }
-          : task))
-      } else if (data.type === 'task.end') {
-        setTasks(prev => prev.map(task => task.taskId === data.taskId
-          ? { ...task, running: false, ok: data.ok !== false, note: data.note }
-          : task))
-        say(data.ok !== false ? (data.note ?? '任务完成') : (data.note ?? '任务失败'), data.ok !== false ? '' : 'error')
-        void refresh(true)
-      }
+  const handleTask = useCallback(message => {
+    if (message?.event !== 'task') return
+    const data = message.data ?? {}
+    if (!data.taskId) return
+    if (data.type === 'task.output') {
+      setTasks(prev => updateTask(prev, data.taskId, task => ({
+        ...task, lastLine: data.chunk, lines: [...task.lines.slice(-119), data.chunk]
+      })))
+    } else if (data.type === 'task.end') {
+      setTasks(prev => updateTask(prev, data.taskId, task => ({
+        ...task, running: false, ok: data.ok !== false, note: data.note
+      })))
+      say(data.note || (data.ok === false ? '任务失败' : '任务完成'), data.ok === false ? 'error' : '')
+      void refresh(true)
     }
-    const pushTask = (spec, taskId) => {
-      setTasks(prev => [...prev.slice(-4), { taskId, label: spec.__label ?? taskId, lastLine: '', lines: [], running: true, ok: null, note: null }])
-    }
-    taskHandlersRef.current = { pushTask }
-    return onBackendEvent(handleTask)
-  }, [refresh])
+  }, [refresh, say])
+  useEffect(() => onBackendEvent(handleTask), [handleTask])
 
-  const runTask = useCallback(async (spec) => {
+  const runTask = useCallback(async spec => {
     const label = spec.__label ?? spec.kind
-    try {
-      const result = await backend.taskRun(spec, null)
-      if (result?.taskId) taskHandlersRef.current?.pushTask({ ...spec, __label: label }, result.taskId)
-      say(`${label} 已开始`, 'busy')
-      return result
-    } catch (error) {
-      say(`${label} 启动失败：${error.message}`, 'error')
-      throw error
+    const cancellable = !['clean.run', 'pm.clean', 'migrate.run'].includes(spec.kind)
+    say(label + ' 正在启动', 'busy')
+    const result = await backend.taskRun(spec, handleTask)
+    if (result?.taskId) {
+      setTasks(prev => updateTask(prev, result.taskId, task => ({ ...task, label, cancellable })))
+      say('')
     }
-  }, [])
+    return result
+  }, [handleTask, say])
 
-  const cancelTask = useCallback(async (taskId) => {
-    try { await backend.taskCancel(taskId); say(`已请求取消 ${taskId}`) } catch (error) { say(error.message, 'error') }
-  }, [])
+  const cancelTask = useCallback(async taskId => {
+    const markCancelling = cancelling => setTasks(prev => prev.map(task =>
+      task.taskId === taskId && task.running ? { ...task, cancelling } : task))
+    markCancelling(true)
+    try {
+      const result = await backend.taskCancel(taskId)
+      if (!result?.ok) throw new Error('任务已结束或无法中断，请查看任务输出')
+    } catch (error) {
+      markCancelling(false)
+      say(error.message, 'error')
+    }
+  }, [say])
 
   /* —— 详情加载 —— */
   const detailRevision = useRef(0)
@@ -174,10 +201,11 @@ export function App() {
 
   const selectedKey = selected ? `${selected.kind}:${selected.family ?? selected.pm ?? ''}:${selected.id ?? ''}` : ''
   useEffect(() => {
-    setDetail(null)
+    // 同一目标刷新时保留已有路径和用量，换目标时丢弃旧结果。
+    setDetail(previous => selected && previous?.instance?.id === (selected.id ?? `pm:${selected.pm}`) ? previous : null)
     void loadDetail(selected)
     return () => { detailRevision.current++ }
-  }, [selected, loadDetail])
+  }, [selected, loadDetail, snapshot, reloadCount])
   // 换目标时页签回到第一项；详情异步返回不触发这里，避免把用户已选的页签重置。
   const firstTargetRef = useRef(true)
   useEffect(() => {
@@ -223,22 +251,24 @@ export function App() {
   const tabs = [{ value: 'deps', label: '依赖' }, { value: 'clean', label: '清理' }, { value: 'configs', label: '配置' }]
     .filter(item => cap[item.value])
   const activeTab = cap[tab] ? tab : tabs[0]?.value
+  const showSearch = !selected || selected.kind === 'pm' || activeTab === 'deps'
 
   return (
     <main className="app">
       <header>
         {selected && <Button className="env-back" onClick={() => { setSelected(null); setPackageSearch('') }}>返回总览</Button>}
-        <div className="dev-searchbox">
+        {showSearch && <div className="dev-searchbox">
           <span className="dev-searchbox-icon" aria-hidden="true"><Glyph name="search" size={15} /></span>
           <Input id="search" type="search" placeholder={selected ? '搜索包名' : '搜索环境、版本或路径'} aria-label="搜索" value={selected ? packageSearch : search}
             onChange={(event) => selected ? setPackageSearch(event.target.value) : setSearch(event.target.value)} />
-        </div>
+        </div>}
         <div className="head-actions">
-          <span className="head-summary muted">{snapshot ? `${platformLabel(snapshot.platform)} · ${snapshot.families.filter(f => f.installed).length} 个家族` : '探测中…'}</span>
-          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-          <MoreMenu label="⋯" ariaLabel="更多操作" items={[
+          {snapshot && !selected && status.kind === 'summary' && <span className="head-summary muted">{platformLabel(snapshot.platform)} · {status.text}</span>}
+          {!selected && <Button variant="primary" onClick={() => changeAddOpen(true)}>添加路径</Button>}
+          <Button onClick={() => setSettingsOpen(true)}>设置</Button>
+          <MoreMenu label="更多" ariaLabel="更多操作" items={[
             { key: 'reprobe', label: '重新探测全部', onSelect: () => void refresh() },
-            { key: 'reload', label: '刷新详情', hidden: !selected, onSelect: () => { if (selected) void loadDetail(selected) } }
+            { key: 'reload', label: '刷新详情', hidden: !selected, onSelect: reloadDetail }
           ]} />
         </div>
       </header>
@@ -247,10 +277,11 @@ export function App() {
         {!selected || !snapshot ? <EnvList
           snapshot={snapshot} onSelect={setSelected} search={search} loadError={status.kind === 'error' ? status.text : ''}
           showUnavailable={display.value.showUnavailable}
-          customEnvs={customEnvs} onRemoveCustom={removeCustom} onAddCustom={() => changeAddOpen(true)}
+          customEnvs={customEnvs} onRemoveCustom={removeCustom}
         /> : <section className="detail" aria-label="环境详情">
           {selected.kind === 'pm' ? (
-            <PackageManagerPanel selected={selected} snapshot={snapshot} search={packageSearch} say={say} runTask={runTask} detail={detail} />
+            <PackageManagerPanel selected={selected} snapshot={snapshot} search={packageSearch} say={say} runTask={runTask}
+              detail={detail} reloadCount={reloadCount} onRefresh={reloadDetail} />
           ) : (
             <>
               <DetailHeader detail={detail} family={selectedFamily} selected={selected} />
@@ -270,7 +301,10 @@ export function App() {
 
       <TaskBar tasks={tasks} onCancel={cancelTask} />
 
-      <footer className="status" role="status" data-kind={status.kind}>{status.text}</footer>
+      <footer className="status" role="status" data-kind={status.kind} hidden={Boolean(selected) && status.kind === 'summary'}>
+        {snapshot && status.kind === 'busy' && !tasks.some(task => task.running) && <span className="enest-runner" aria-hidden="true" />}
+        {snapshot || status.kind === 'error' ? status.text : null}
+      </footer>
 
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="开发环境设置" status={display.status}>
         <SettingsGroup title="环境列表">
@@ -280,21 +314,23 @@ export function App() {
         </SettingsGroup>
       </SettingsFrame>
 
-      <Dialog open={addOpen} onOpenChange={changeAddOpen}>
+      <Dialog open={addOpen} onOpenChange={open => { if (!saving) changeAddOpen(open) }}>
         <DialogContent className="dev-dialog">
-          <DialogTitle>添加自定义环境路径</DialogTitle>
+          <DialogTitle><FamilyIcon family={addForm.family} />添加自定义环境路径</DialogTitle>
           <DialogDescription>把不在常规位置的开发环境登记进来（只读展示，不修改系统）。</DialogDescription>
           <div className="form">
-            <label>家族</label>
-            <Select value={addForm.family} onChange={(family) => setAddForm(prev => ({ ...prev, family }))} options={FAMILY_OPTIONS} ariaLabel="家族" />
+            <label>工具</label>
+            <Select value={addForm.family} onChange={(family) => setAddForm(prev => ({ ...prev, family }))} options={FAMILY_OPTIONS} ariaLabel="工具" disabled={saving} />
             <label>名称</label>
-            <Input value={addForm.label} placeholder="如 JDK 21（Custom）" onChange={(event) => setAddForm(prev => ({ ...prev, label: event.target.value }))} />
+            <Input aria-label="名称" disabled={saving} value={addForm.label} placeholder={familyName} onChange={(event) => setAddForm(prev => ({ ...prev, label: event.target.value }))} />
             <label>路径</label>
-            <Input className="pk-mono" value={addForm.rootPath} placeholder={snapshot?.platform === 'win32' ? 'C:/Java/jdk-21' : '/opt/jdk-21'} onChange={(event) => setAddForm(prev => ({ ...prev, rootPath: event.target.value }))} />
+            <Input aria-label="路径" disabled={saving} className="pk-mono" value={addForm.rootPath} placeholder={examplePath}
+              onChange={event => { setAddError(''); setAddForm(prev => ({ ...prev, rootPath: event.target.value })) }} />
+            <p className="dev-path-note" role="status" data-error={!!addError}>{addError || '请填写绝对路径，包含盘符或根目录。'}</p>
           </div>
           <div className="dialog-actions">
-            <Button onClick={() => changeAddOpen(false)}>取消</Button>
-            <Button variant="primary" onClick={() => void addCustom()}>保存</Button>
+            <Button disabled={saving} onClick={() => changeAddOpen(false)}>取消</Button>
+            <Button variant="primary" disabled={saving} onClick={() => void addCustom()}>登记路径</Button>
           </div>
         </DialogContent>
       </Dialog>

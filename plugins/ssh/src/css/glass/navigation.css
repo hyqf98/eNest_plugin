@@ -72,9 +72,9 @@
   background: var(--ssh-row-hover);
 }
 :root:not([data-paper]) #app[data-workbench] .rail-btn:is(.active,[aria-current="true"],[aria-pressed="true"]) {
-  color: var(--accent-contrast, #fff);
-  background: var(--ssh-brand);
-  box-shadow: 0 2px 4px rgb(32 91 201 / 18%);
+  color: var(--ssh-brand-ink);
+  background: var(--ssh-row-selected);
+  box-shadow: none;
 }
 #app[data-workbench] .rail-btn[aria-disabled="true"] { opacity: .48; cursor: not-allowed; }
 #app[data-workbench] .rail-btn svg { width: 20px; height: 20px; display: block; }
@@ -104,6 +104,7 @@
   transition: border-color var(--wb-feedback), box-shadow var(--wb-feedback);
 }
 :root[data-launch-mode=quick] .app[data-workbench] .side-search-box { display: none; }
+:root[data-launch-mode=quick] .app[data-workbench] .side-search-row { flex: none; }
 .app[data-workbench] .side-search-box :is(span, svg) { display: block; flex: none; }
 .app[data-workbench] .side-search-box:hover { border-color: var(--ssh-field-border-hover); }
 .app[data-workbench] .side-search-box:focus-within {
@@ -251,39 +252,15 @@
   font-weight: var(--ssh-weight-semibold);
 }
 
-/* 服务器总览横向使用整个窗口，连接树沿用现有抽屉控制器。 */
-#app[data-workbench].overview-visible {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-}
-#app.overview-visible > #sidebar { grid-area: 1 / 1; display: contents; }
-#app.overview-visible > .main { grid-area: 2 / 1; }
-#app.overview-visible #side-rail {
-  display: flex;
-  flex-direction: row;
-  gap: 6px;
-  align-items: center;
-  width: 100%;
-  height: 46px;
-  padding: 6px 10px;
-  overflow: auto hidden;
-}
-#app.overview-visible #side-rail .rail-divider { width: 1px; height: 20px; }
+/* 总览和会话沿用同一条导航。总览的连接列表由紧凑抽屉接管。 */
 #app.overview-visible #side-rail .rail-collapse { display: none; }
-#app.overview-visible > #sidebar > #side-body { position: absolute; inset: 60px auto 8px 8px; background: var(--ssh-glass-strong); backdrop-filter: var(--pk-glass-blur); box-shadow: var(--ssh-overlay-shadow); }
-#app.overview-visible .wb-navigation-scrim { inset: 55px 0 0; }
 #side-rail .rail-name { display: none; }
-@media (min-width: 890px) {
-  #app.overview-visible #side-rail [data-navigation] {
-    width: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-  }
-  #app.overview-visible #side-rail .rail-name { display: inline; white-space: nowrap; font-size: 12px; }
+#side-rail [data-navigation="terminal"], #side-rail [data-navigation="library"] {
+  margin-top: 7px;
 }
-@media (max-height: 440px) {
-  #app.overview-visible #side-rail { height: 38px; padding: 3px 7px; gap: 3px; }
+@media (max-height: 475px) {
+  #app[data-workbench] #side-rail { gap: 2px; padding-block: 4px; }
+  #app[data-workbench] #side-rail .rail-btn { height: 28px; margin-top: 0; }
+  #app[data-workbench] #side-rail .rail-btn svg { width: 17px; height: 17px; }
   #app.overview-visible .session-tabs { min-height: 38px; height: 38px; padding-block: 2px; }
 }

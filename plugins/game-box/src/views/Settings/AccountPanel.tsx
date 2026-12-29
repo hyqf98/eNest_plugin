@@ -92,7 +92,7 @@ export function AccountPanel() {
         </div>
       )}
 
-      {busy === 'logout' || busy === 'forget' ? <Spinner label={busy === 'logout' ? '正在退出…' : '正在处理…'} /> : null}
+      {busy === 'logout' || busy === 'forget' ? <Spinner compact label={busy === 'logout' ? '正在退出…' : '正在处理…'} /> : null}
 
       <ConfirmDialog
         open={logoutOpen}

@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import type {
   AppSettings,
   EngineInstallOutcome,
@@ -20,11 +18,11 @@ import {
   postEvent,
   receiveHostResponse,
 } from './runtime'
-import { ensurePluginPaths, helperTarget, resolveExistingHelper } from './paths'
+import { ensurePluginPaths, helperTarget, pluginPaths, resolveExistingHelper, resolveLibraryFile } from './paths'
 import { libraryStore, loadSettings, migrateDefaultFit, updateSettings } from './store'
 import { createVideoSession, releaseVideoSession } from './mediaProxy'
 import { asRecord, errorMessage, fail, isHttpUrl, optionalString, requireBoolean, requireString } from './util'
-import { listSources, searchSource, cancelSearch, detailSource, setSourceEnabled, invalidateSourceKey, resolveAsset } from './sources/registry'
+import { listSources, searchSource, cancelSearch, detailSource, setSourceEnabled, invalidateSourceKey, resolveAsset, shutdownSources } from './sources/registry'
 import {
   cancelDownload,
   importLocalWallpaper,
@@ -79,6 +77,7 @@ port.on('message', ({ data }) => {
 
 installSignalHandlers()
 onShutdown(async () => {
+  shutdownSources()
   shutdownDownloads()
   await rotationService.dispose().catch(() => {})
   await engineManager.dispose().catch(() => {})
@@ -89,7 +88,9 @@ onShutdown(async () => {
 async function initializeServices(): Promise<void> {
   await ensurePluginPaths()
   await loadSettings()
-  await libraryStore.load()
+  await libraryStore.load().catch(error => {
+    void logMessage('warn', 'library', '壁纸库暂时不可用：' + errorMessage(error))
+  })
   await loadInstalledScripts().catch(error => {
     void logMessage('warn', 'source-scripts', `加载源脚本失败：${errorMessage(error)}`)
   })
@@ -135,9 +136,14 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
 
     case 'settings.update': {
       const patch = asRecord(args[0]) ?? {}
+      // 目录变更只能通过宿主目录选择器或明确选择的默认目录写入。
+      delete patch.libraryPath
+      const previousRefs = patch.sourceKeyRefs ? (await loadSettings()).sourceKeyRefs : null
       const settings = await updateSettings(patch)
       const keyRefs = asRecord(patch.sourceKeyRefs)
-      if (keyRefs) for (const sourceId of Object.keys(keyRefs)) invalidateSourceKey(sourceId)
+      if (keyRefs) {
+        for (const sourceId of Object.keys({ ...previousRefs, ...keyRefs })) invalidateSourceKey(sourceId)
+      }
       if (patch.backgroundEnabled === false) {
         await rotationService.stop()
         await engineManager.stop()
@@ -168,13 +174,13 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
       const params = asRecord(args[0])
       if (!params) fail('INVALID_ARGUMENT', 'sources.search 需要参数对象')
       const sourceId = requireString(params.sourceId, 'sourceId', 80)
-      cancelSearch(sourceId)
       return searchSource({
         sourceId,
         query: optionalString(params.query, 'query', 512),
         page: Number.isSafeInteger(params.page) ? Number(params.page) : 1,
         perPage: Number.isSafeInteger(params.perPage) ? Number(params.perPage) : 24,
         filters: normalizeFilters(params.filters),
+        refresh: params.refresh === true,
         requestId: optionalString(params.requestId, 'requestId', 80) ?? 'search',
       })
     }
@@ -222,9 +228,7 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
         const libraryItem = libraryStore.get(params.libraryId)
         if (!libraryItem) fail('LIBRARY_FILE_MISSING', '本地视频不存在')
         const settings = await loadSettings()
-        if (!settings.libraryPath) fail('LIBRARY_NOT_CONFIGURED', '请先设置壁纸库目录')
-        const filePath = join(settings.libraryPath, libraryItem.fileName)
-        if (!existsSync(filePath)) fail('LIBRARY_FILE_MISSING', '本地视频文件已丢失')
+        const filePath = await resolveLibraryFile(settings.libraryPath, libraryItem)
         const session = await createVideoSession({ filePath })
         return { ...session, poster: libraryItem.item.thumbUrl || undefined }
       }
@@ -274,8 +278,8 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
     case 'scripts.uninstall': {
       const params = asRecord(args[0])
       if (!params) fail('INVALID_ARGUMENT', 'scripts.uninstall 需要参数对象')
-      await uninstallSourceScript(requireString(params.id, 'id', 80))
-      return { ok: true }
+      const unusedKey = await uninstallSourceScript(requireString(params.id, 'id', 80))
+      return { ok: true, unusedKey }
     }
 
     case 'scripts.setEnabled': {
@@ -365,12 +369,26 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
     case 'wallpaper.setStatic': {
       const params = asRecord(args[0])
       if (!params) fail('INVALID_ARGUMENT', 'wallpaper.setStatic 需要参数对象')
+      const displayIds = params.displayIds
+      if (!Array.isArray(displayIds) || !displayIds.length || displayIds.some(id => typeof id !== 'string') || displayIds.length > 8) {
+        fail('INVALID_ARGUMENT', '请选择最多 8 个有效显示器')
+      }
+      const confirmed = params.confirmedDisplayIds
+      if (process.platform === 'win32' || process.platform === 'darwin') {
+        const prefix = process.platform === 'win32' ? 'win:' : 'mac:'
+        if (!Array.isArray(confirmed) || !confirmed.length || confirmed.length > 64 || new Set(confirmed).size !== confirmed.length ||
+          confirmed.some(id => typeof id !== 'string' || !id.startsWith(prefix) || id.length > 1024) ||
+          !(displayIds.length === 1 && displayIds[0] === 'all') && displayIds.some(id => !confirmed.includes(id))) {
+          fail('INVALID_ARGUMENT', '请刷新后重新确认目标显示器')
+        }
+      }
       const fit = typeof params.fit === 'string' && (WALLPAPER_FITS as readonly string[]).includes(params.fit) ? params.fit as AppSettings['defaultFit'] : undefined
       return staticWallpaperService.setStatic({
         libraryId: optionalString(params.libraryId, 'libraryId', 100),
         path: optionalString(params.path, 'path', 4096),
         fit,
-        displayIds: Array.isArray(params.displayIds) ? params.displayIds.filter((id): id is string => typeof id === 'string').slice(0, 8) : undefined,
+        displayIds,
+        confirmedDisplayIds: Array.isArray(confirmed) ? confirmed : undefined,
       })
     }
 
@@ -478,7 +496,7 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
         arch: process.arch,
         node: process.version,
         session: process.platform === 'linux' ? staticWallpaperService.capabilities().session : process.platform === 'darwin' ? 'macOS' : 'Windows',
-        dataRoot: currentScope().context.appDataPath,
+        dataRoot: pluginPaths().data,
         helperTarget: target ?? 'unsupported',
         helperInstalled: Boolean(helper),
         helperPath: helper ?? undefined,

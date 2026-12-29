@@ -3,7 +3,7 @@
  * 页面对象 { id, render(root, ctx), destroy }，由 pages/index.js 路由懒加载。
  * 子模块：state（共享状态与门禁）/ table（列与数据）/ dialogs（全部弹窗）/ context-menu（行右键菜单）。
  */
-import { el, capTitle, searchField, helpDisclosure } from '@mw/components.js'
+import { el, loadingBar, capTitle, searchField, helpDisclosure } from '@mw/components.js'
 import { RMQ_SEGMENT, RMQ_SEGMENT_LABEL } from '@mw/constants.js'
 import { createState } from './state.js'
 import { createTable } from './table.js'
@@ -17,7 +17,7 @@ export default {
 
     root.innerHTML = ''
 
-    const loading = el('div', { class: 'loading-bar' })
+    const loading = loadingBar('读取主题')
     const searchLabel = s.isRmq ? '筛选名称' : '筛选 Topic 名称'
     const search = el('input', {
       type: 'search', placeholder: searchLabel, 'aria-label': searchLabel,

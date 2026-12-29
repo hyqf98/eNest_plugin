@@ -15,9 +15,9 @@
 .sa-mode-segment .sa-icon { width: 15px; height: 15px; }
 .sa-session-pill[data-idle="true"] i { animation: none; background: var(--sa-text-3); }
 .sa-stage-busy {
-  position: absolute; inset: 0; z-index: 4; display: flex; align-items: center;
-  justify-content: center; gap: 9px; background: color-mix(in oklab, var(--sa-card) 76%, transparent);
-  backdrop-filter: blur(2px); color: var(--text); font-size: 12px;
+  position: absolute; inset: 0; z-index: 4;
+  background: color-mix(in oklab, var(--sa-card) 76%, transparent);
+  backdrop-filter: blur(2px);
 }
 .sa-stage-art {
   position: relative; z-index: 1; flex: 1; min-height: 0;
@@ -312,13 +312,14 @@
 }
 :root[data-mode="quick"] .sa-session-pill { box-shadow: none; }
 :root[data-mode="quick"] .sa-capture-bottom { display: flex; flex: 1; min-height: 112px; }
-:root[data-mode="quick"] .sa-side-card.recent { flex: 1; min-height: 0; padding: 10px 12px 12px; border-radius: 12px; box-shadow: none; }
+:root[data-mode="quick"] .sa-side-card.recent { flex: 1; min-height: 0; padding: 6px 0; }
 :root[data-mode="quick"] .sa-side-head { flex: none; gap: 8px; min-height: 28px; margin-bottom: 6px; color: var(--text); font-size: 1em; font-weight: 600; }
 :root[data-mode="quick"] .sa-side-head small { margin-right: auto; font-size: 10px; font-weight: normal; color: var(--sa-text-3); }
 :root[data-mode="quick"] .sa-side-head button { display: inline-flex; align-items: center; min-height: 24px; font-weight: normal; }
 :root[data-mode="quick"] .sa-side-head .sa-icon { width: 12px; height: 12px; }
 :root[data-mode="quick"] .sa-recent-strip {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+  /* 720 像素小窗每行放 4 张，最近 8 条记录分成两行。 */
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr));
   align-content: start; gap: 8px; overflow: hidden auto; padding: 3px;
 }
 :root[data-mode="quick"] .sa-recent-card {

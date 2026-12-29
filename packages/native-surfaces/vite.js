@@ -3,6 +3,7 @@ import { join, resolve, relative, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const assets = fileURLToPath(new URL('./assets/', import.meta.url))
+const pluginKit = fileURLToPath(new URL('../plugin-kit/', import.meta.url))
 
 /** Materialize real public files for both Vite and the host's restricted source-preview root. */
 export async function prepareNativeSurfaceAssets(root) {
@@ -16,12 +17,22 @@ export async function prepareNativeSurfaceAssets(root) {
     const path = relative(base, await realpath(destination))
     if (path.startsWith('..') || isAbsolute(path)) throw new Error('Native surface assets escaped plugin root')
   }
+  // 辅助窗口只能访问插件自己的资源。开发预览与打包均将加载样式和帧图放在贴图页旁。
+  const files = new Map()
   for (const entry of await readdir(assets, { withFileTypes: true })) {
     if (!entry.isFile() || !/\.(html|js|css)$/.test(entry.name)) throw new Error('Unexpected native surface asset')
-    const target = resolve(destination, entry.name)
+    files.set(entry.name, join(assets, entry.name))
+  }
+  for (const name of ['loading.css', 'runner.svg', 'sprout.svg']) {
+    const source = join(pluginKit, name)
+    if (!(await lstat(source)).isFile()) throw new Error('Loading asset must be a regular file')
+    files.set(name, source)
+  }
+  for (const [name, source] of files) {
+    const target = resolve(destination, name)
     const previous = await lstat(target).catch(error => { if (error.code !== 'ENOENT') throw error; return null })
     if (previous && (!previous.isFile() || previous.isSymbolicLink())) throw new Error('Native surface asset destination must be a regular file')
-    await cp(join(assets, entry.name), target, { force: true, dereference: false })
+    await cp(source, target, { force: true, dereference: false })
   }
   return destination
 }

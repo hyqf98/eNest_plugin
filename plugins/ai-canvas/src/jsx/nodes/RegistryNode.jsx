@@ -12,6 +12,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { readPickedFile } from '@enest/plugin-kit/file-inputs'
 import { Handle, Position } from '@xyflow/react'
 import { getNodeDef } from '../../js/nodeRegistry.mjs'
 import { PORT_KIND, PARAM_TYPE, summarizeParam } from '../../js/nodeSchema.mjs'
@@ -33,7 +34,7 @@ function ImageThumb({ assetId, onOpen, large = false }) {
     assetPreviewUrl(assetId).then(u => { if (alive) setUrl(u) }).catch(() => {})
     return () => { alive = false }
   }, [assetId])
-  if (!url) return <div className={`ac-thumb ${large ? 'ac-thumb-lg' : ''} ac-thumb-loading`} aria-hidden>…</div>
+  if (!url) return <div className={`ac-thumb ${large ? 'ac-thumb-lg' : ''}`} aria-hidden />
   return <>
     <button type="button" className={`ac-thumb ${large ? 'ac-thumb-lg' : ''}`}
       onClick={() => onOpen(assetId)} title="点击放大" {...previewEvents}>
@@ -364,10 +365,12 @@ export function RegistryNode({ id, data, selected }) {
           : <span className="ac-node-title" title={`${def.description || def.title}（双击改名）`}
               onDoubleClick={e => { e.stopPropagation(); setTitleDraft(title); setEditingTitle(true) }}>{title}</span>}
         <span className="ac-node-tools">
-          {canRun && <button type="button" className={`ac-run pk-iconbtn pk-iconbtn--sm ${running ? 'ac-run-busy' : ''}`}
+          {canRun && <button type="button" className="ac-run pk-iconbtn pk-iconbtn--sm"
             aria-label={running ? '运行中' : '运行此节点'}
             title={running ? '运行中…' : '运行此节点'} disabled={running || actions?.workflowRunning}
-            onClick={() => actions?.onRunNode(id)} dangerouslySetInnerHTML={{ __html: pkIcon(running ? 'spinner' : 'play') }} />}
+            onClick={() => actions?.onRunNode(id)}>
+            {running ? <span className="enest-runner" aria-hidden="true" /> : <span dangerouslySetInnerHTML={{ __html: pkIcon('play') }} />}
+          </button>}
           <button type="button" className="ac-del pk-iconbtn pk-iconbtn--sm" title="删除节点" aria-label="删除节点"
             onClick={() => actions?.onDeleteNodes([id])} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
         </span>
@@ -403,7 +406,7 @@ export async function pickLocalImage() {
   const handles = await enest.localFiles.pick({ kind: 'file', multiple: false, access: 'read' })
   const handle = Array.isArray(handles) ? handles[0] : handles
   if (!handle?.id) return null
-  const dataUrl = await enest.localFiles.read({ handleId: handle.id, encoding: 'dataUrl', maxBytes: 32 * 1024 * 1024 })
+  const dataUrl = await readPickedFile(enest.localFiles, handle, { encoding: 'dataUrl' })
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) throw new Error('所选文件不是图片')
   const { bytes, mime } = fromDataUrl(dataUrl)
   if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mime)) throw new Error('仅支持 PNG / JPEG / WebP / GIF')

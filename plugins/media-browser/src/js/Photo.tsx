@@ -42,6 +42,6 @@ export function Photo({ src, fallback, alt = '', onFailure, ...rest }: ImgHTMLAt
     return () => abort.abort()
   }, [src, fallback])
   useEffect(() => { if (failed) onFailure?.() }, [failed, onFailure])
-  if (failed) return <span className="mb-unavailable">暂无预览</span>
+  if (failed) return <span className="mb-unavailable pk-empty-state is-compact"><span>暂无预览</span></span>
   return <img {...rest} src={url || undefined} alt={alt} draggable={false} decoding="async" onError={() => setFailed(true)} />
 }

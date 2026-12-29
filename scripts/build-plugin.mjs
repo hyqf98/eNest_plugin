@@ -48,5 +48,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = input.filter(value => value !== '--runtime' && !value.startsWith('--target='))
   const runtime = process.argv.includes('--runtime')
   const sourceIndex = pluginSourceIndex()
-  for (const id of args.length ? args : pluginIds()) console.log(`Built ${id}: ${await buildPlugin(id, { runtime, target, sourceIndex })}`)
+  for (const id of args.length ? args : pluginIds()) {
+    // 只有宿主已连接本插件的开发页面时才略过前端打包。插件的构建钩子继续准备原生附件。
+    if (args.length === 1 && id === process.env.ENEST_DEV_BACKEND && !runtime && target === 'universal') {
+      const { source, manifest } = resolvePluginSource(id, root, sourceIndex)
+      if (manifest.backend && !manifest.background) {
+        const directory = distributionDirectory(source, target, root)
+        await buildBackend(source, directory, { root, target, development: true })
+        console.log('Built development backend ' + id)
+        continue
+      }
+    }
+    console.log(`Built ${id}: ${await buildPlugin(id, { runtime, target, sourceIndex })}`)
+  }
 }

@@ -407,6 +407,8 @@ export const METHODS = {
   historyRanges: 'history.ranges',
   historySeries: 'history.series',
   historyMoment: 'history.moment',
+  historyLegacy: 'history.legacy',
+  historyImport: 'history.import',
   historyClear: 'history.clear',
   historyConfig: 'history.config',
 } as const

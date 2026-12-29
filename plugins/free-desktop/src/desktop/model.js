@@ -19,7 +19,7 @@ function block(input){
   const type=regionTypes[input.kind]
   return {id:input.id,kind:input.kind,screen:input.screen,title:smallText(input.title)?input.title:type.title,rect:rect(input.rect),...type.fields(input,ref)}
 }
-export function initial(){return {version:1,revision:0,dock:{side:'bottom',screen:'primary',targets:[]},wallpaper:null,blocks:[block({kind:'collection',id:'inbox',screen:'primary',rect:{x:.06,y:.22,w:.42,h:.49}}),block({kind:'clock',id:'time',screen:'primary',rect:{x:.55,y:.22,w:.30,h:.22}}),block({kind:'note',id:'memo',screen:'primary',rect:{x:.55,y:.49,w:.34,h:.28}})]}}
+export function initial(){return {version:1,revision:0,dock:{side:'bottom',screen:'primary',targets:[]},wallpaper:null,blocks:[block({kind:'collection',id:'inbox',screen:'primary',rect:{x:.06,y:.22,w:.42,h:.55}}),block({kind:'clock',id:'time',screen:'primary',rect:{x:.55,y:.22,w:.34,h:.22}}),block({kind:'note',id:'memo',screen:'primary',rect:{x:.55,y:.49,w:.34,h:.28}})]}}
 export function readLayout(raw){
   if(raw==null)return initial()
   if(raw.version!==1||!Number.isSafeInteger(raw.revision)||raw.revision<0||!Array.isArray(raw.blocks)||raw.blocks.length>48||!sides.includes(raw.dock?.side)||!validId(raw.dock?.screen)||!Array.isArray(raw.dock.targets)||raw.dock.targets.length>48||raw.wallpaper!==null&&!validId(raw.wallpaper))throw Error('布局格式不受支持，未写入任何数据')

@@ -2,7 +2,7 @@ import '@enest/plugin-kit'
 
 window.PluginKit.useAppearanceLayout({
   plugin: 'ccswitch', family: 'collection', scope: '#root',
-  regions: { navigation: '.cc-app-switcher, .cc-compact-nav', toolbar: '.toolbar', main: '.content', auxiliary: '.drawer-panel', status: '.toasts' }
+  regions: { navigation: '.cc-navigation, .cc-heading', toolbar: '.toolbar', main: '.content', auxiliary: '.drawer-panel', status: '.toasts' }
 })
 import './css/main.css'
 import '@enest/plugin-kit/responsive.css'

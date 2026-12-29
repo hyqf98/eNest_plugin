@@ -154,6 +154,10 @@ function createState(doc, { opts, live = true, typewriter = false, editing = fal
       markdown({ base: markdownLanguage, extensions: [inlineMarkdownSyntax], codeLanguages: languages, addKeymap: false }),
       keymap.of([...tableNavigationKeymap, ...formatKeymap, ...historyKeymap, ...searchKeymap, ...defaultKeymap, indentWithTab]),
       EditorView.lineWrapping, placeholder('开始书写…'), searchLabels, searchInput, blockPointerSelection,
+      // CodeMirror 自行滚动选区，不读取浏览器的滚动留白。与工具栏和查找面板共用同一安全距离。
+      EditorView.scrollMargins.of(view => ({
+        bottom: parseFloat(getComputedStyle(view.scrollDOM).scrollPaddingBottom) || 0,
+      })),
       liveField.init(state => initialLiveState(state, opts, live, editing)),
       createInlinePlugin(liveField),
       typewriterField.init(() => typewriter), typewriterScroll, compositionGuard,

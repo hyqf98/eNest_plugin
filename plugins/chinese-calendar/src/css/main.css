@@ -549,10 +549,11 @@ button.chip:hover { filter: brightness(0.94); }
 .wx { position: relative; display: inline-flex; }
 .wx-empty {
   display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 1px 9px;
-  border: 1px solid transparent; border-radius: var(--pk-control-radius);
-  background: var(--pk-action-bg); color: var(--muted-2); font-size: 11px;
+  border: 0; border-radius: var(--pk-control-radius);
+  background: transparent; color: var(--muted-2); font-size: 11px;
 }
-.wx-empty:hover { color: var(--accent); background: var(--pk-action-hover); }
+.wx-empty:hover, .wx-empty[aria-expanded='true'] { color: var(--accent); background: var(--pk-action-hover); }
+.wx-empty:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .wx-empty svg { width: 14px; height: 14px; }
 .wx-chip {
   display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 1px 9px 1px 6px;

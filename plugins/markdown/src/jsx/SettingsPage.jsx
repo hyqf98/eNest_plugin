@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call } from '../js/rpc.js'
-import { describeImageDir } from '../js/imageDir.js'
+import { chooseImageDirectory, describeImageDir } from '../js/imageDir.js'
 import { importUserThemeFromPicker, saveUserTheme, deleteUserTheme } from '../js/preferences.js'
 import { TOKEN_VAULT_KEY } from '../js/migration.js'
 import { modLabel } from '@enest/plugin-kit/workbench'
@@ -164,7 +164,7 @@ const SHORTCUT_GROUPS = [
   },
 ]
 
-export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThemeChange, onThemesChanged, imageDir, onRefreshImageDir, settings = {}, onSettingChange }) {
+export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThemeChange, onThemesChanged, imageDir, settings = {}, onSettingChange }) {
   const [section, setSection] = useState('uploaders')
   const [cfg, setCfg] = useState(null)
   const [configFailed, setConfigFailed] = useState(false)
@@ -184,8 +184,25 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
   const [themeBusy, setThemeBusy] = useState(false)
   const [themeMsg, setThemeMsg] = useState(null)
   const [localImageDir, setLocalImageDir] = useState(settings.localImageDir ?? '')
+  const [choosingDir, setChoosingDir] = useState(false)
+  const [directoryError, setDirectoryError] = useState('')
 
   useEffect(() => { setLocalImageDir(settings.localImageDir ?? '') }, [settings.localImageDir])
+
+  async function chooseDirectory() {
+    if (choosingDir) return
+    setChoosingDir(true)
+    setDirectoryError('')
+    try {
+      const path = await chooseImageDirectory(localImageDir, api(), imageDir?.path)
+      setLocalImageDir(path)
+      onSettingChange?.('localImageDir', path)
+    } catch (error) {
+      if (!String(error.message).includes('operation cancelled')) setDirectoryError(error.message || '请选择可写的图片目录')
+    } finally {
+      setChoosingDir(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -409,7 +426,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
                 </label>
               ))}
             </div>
-            {uploaderNotice && <p className={`md-set-hint${configFailed || switchFailed ? ' md-test-fail' : ''}`} role="status">{uploaderNotice}</p>}
+            {uploaderNotice && <p className={`md-set-hint${configFailed || switchFailed ? ' md-test-fail' : ''}`} role="status">{(switching || (!cfg && !configFailed)) && <span className="enest-runner" aria-hidden="true" />}{uploaderNotice}</p>}
             {!cfg && configFailed && (
               <Button onClick={() => {
                 setConfigFailed(false)
@@ -429,7 +446,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
               </label>
               <p className="md-set-hint">请打开 PicList 并启用本机接口。默认端口为 36677。</p>
               <div className="md-set-actions">
-                <Button disabled={switching || Boolean(testing)} onClick={() => void test('piclist')}>{testing === 'piclist' ? '测试中…' : '测试连通'}</Button>
+                <Button disabled={switching || Boolean(testing)} onClick={() => void test('piclist')}>{testing === 'piclist' ? <><span className="enest-runner" aria-hidden="true" />测试中…</> : '测试连通'}</Button>
                 {testResult?.which === 'piclist' && <span role="status" className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
               </div>
             </section>
@@ -457,7 +474,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
               {githubField('pathTemplate', '路径模板', 'images/{date}/{name}', 'images/{date}/{name}', '可用 {date} 与 {name}')}
               {githubField('cdn', '加速域名（可选）', 'https://cdn.jsdelivr.net/gh/user/repo@main')}
               <div className="md-set-actions">
-                <Button disabled={switching || Boolean(testing)} onClick={() => void test('github')}>{testing === 'github' ? '测试中…' : '测试上传'}</Button>
+                <Button disabled={switching || Boolean(testing)} onClick={() => void test('github')}>{testing === 'github' ? <><span className="enest-runner" aria-hidden="true" />测试中…</> : '测试上传'}</Button>
                 {testResult?.which === 'github' && <span role="status" className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
               </div>
             </section>
@@ -488,7 +505,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
               />
               <div className="md-set-actions">
                 <Button variant="primary" onClick={() => void save({ script: { code: script } }).then(() => alert('脚本已保存')).catch(reportSaveFailure)}><SettingsIcon name="save" />保存脚本</Button>
-                <Button disabled={switching || Boolean(testing)} onClick={() => void test('script')}>{testing === 'script' ? '测试中…' : '测试脚本'}</Button>
+                <Button disabled={switching || Boolean(testing)} onClick={() => void test('script')}>{testing === 'script' ? <><span className="enest-runner" aria-hidden="true" />测试中…</> : '测试脚本'}</Button>
                 {testResult?.which === 'script' && <span role="status" className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
               </div>
             </section>
@@ -496,15 +513,19 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
           <section className="md-set-section">
             <h3><label htmlFor="md-image-dir">本地图片目录</label></h3>
             <div className="md-set-row">
-              <Input id="md-image-dir" value={localImageDir} placeholder="留空使用默认目录，例如 ~/图片 或 ./assets"
-                onChange={event => setLocalImageDir(event.target.value)}
-                onBlur={event => onSettingChange?.('localImageDir', event.target.value.trim())} />
-              <Button onClick={() => onRefreshImageDir?.()}><SettingsIcon name="refresh" />重新解析</Button>
+              <Input id="md-image-dir" value={localImageDir} placeholder={paths?.imageDir || '输入路径定位目录，例如 ~/图片'} disabled={choosingDir}
+                onChange={event => { setLocalImageDir(event.target.value); setDirectoryError('') }}
+                onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) void chooseDirectory() }} />
+              <Button disabled={choosingDir} onClick={chooseDirectory}><SettingsIcon name="folder" />选择目录</Button>
+              <Button disabled={choosingDir || (!localImageDir && !settings.localImageDir)} onClick={() => {
+                setLocalImageDir(''); setDirectoryError(''); onSettingChange?.('localImageDir', '')
+              }}>使用默认</Button>
             </div>
+            {directoryError && <p className="md-set-hint md-test-fail" role="alert">{directoryError}</p>}
             <p className={`md-set-hint${imageDir?.error ? ' md-test-fail' : ''}`} role="status">
               当前生效：<code>{describeImageDir(imageDir) || '解析中…'}</code>
             </p>
-            <p className="md-set-hint">粘贴图片选「存本地」时使用此目录。支持绝对路径和用户目录（~），相对路径从插件数据目录算起。</p>
+            <p className="md-set-hint">点击「选择目录」确认图片保存位置。相对路径从插件数据目录算起。</p>
           </section>
         </div>
       )}
@@ -553,7 +574,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
             />
             <div className="md-set-actions">
               <Button variant="primary" onClick={() => void importTheme()} disabled={themeBusy || !newThemeName.trim() || !newThemeCss.trim()}>
-                {themeBusy ? '处理中…' : '导入并应用'}
+                {themeBusy ? <><span className="enest-runner" aria-hidden="true" />处理中…</> : '导入并应用'}
               </Button>
               {themeMsg && <span role="status" className={themeMsg.ok ? 'md-test-ok' : 'md-test-fail'}>{themeMsg.message}</span>}
             </div>
@@ -630,7 +651,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
                 <dt>插件数据目录</dt><dd><code>{paths.dataRoot}</code></dd>
                 <dt>本地图片目录</dt><dd><code>{imageDir?.path || paths.assetsDir}</code></dd>
               </dl>
-            ) : <p role="status" className={paths ? 'md-test-fail' : 'md-set-hint'}>{paths ? '无法读取数据目录，请重新打开设置。' : '正在读取数据目录…'}</p>}
+            ) : <p role="status" className={paths ? 'md-test-fail' : 'md-set-hint'}>{paths ? '无法读取数据目录，请重新打开设置。' : <><span className="enest-runner" aria-hidden="true" />正在读取数据目录…</>}</p>}
             <p className="md-set-hint">图片缓存在插件数据目录的 cache 文件夹，默认图片目录是 assets 文件夹。</p>
             <p className="md-set-hint">eNest 单独保存此插件的设置、最近文件、速记和导入的主题。个人访问令牌由 eNest 密钥库加密保存。</p>
           </section>

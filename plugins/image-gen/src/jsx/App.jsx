@@ -1,26 +1,27 @@
 /**
- * App — AI 生图主组件：视图路由（chat/library）+ 会话状态 + 生成编排 + lightbox + 设置弹窗。
+ * App — AI 生图主组件：视图路由（会话、灵感、预览库）+ 会话状态 + 生成编排 + lightbox + 设置弹窗。
  * 会话 KV：索引 image-gen.sessions.v1 + 分键 image-gen.session.<id>；防抖 600ms 写入。
  * Quick 模式：隐藏会话栏/预览库/设置齿轮，单会话直进，↗ 主窗口打开。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { startActivity } from '@enest/plugin-kit/activity'
-import { SessionRail } from './SessionRail.jsx'
+import { StudioNav, SessionRail } from './SessionRail.jsx'
 import { ChatView } from './ChatView.jsx'
 import { LibraryView } from './LibraryView.jsx'
 import { InspirationView } from './InspirationView.jsx'
 import { Lightbox } from './Lightbox.jsx'
 import { SettingsDialog, loadTemplates, loadSaveDir } from './SettingsDialog.jsx'
-import {
-  GalleryIcon, LightbulbIcon, MenuIcon, MessageIcon, SettingsIcon
-} from '../ui/icons.jsx'
 import { loadProviders, getDefaultProvider } from '../js/providers.mjs'
-import { persistAttachment } from '../js/attachments.mjs'
+import { releaseHandles } from '@enest/plugin-kit/file-inputs'
+import { addImageFile, prepareAttachment, restoreAttachments } from '../js/attachments.mjs'
 import { operationLabel, resolveOperation } from '../js/operation.mjs'
 import { loadLlm, optimizePrompt, isLlmConfigured } from '../js/promptOptimizer.mjs'
 import { renderPrompt, recipeFromRecord, loadMine, addMine, removeMine } from '../js/recipes.mjs'
-import { runGeneration, loadSessionIndex, loadSession, persistSession, deleteSession } from '../js/agent.mjs'
-import { loadRecords, removeRecord, removeRecordByAsset, deleteAsset, getAsset, assetPreviewUrl } from '../js/assets.mjs'
+import {
+  runGeneration, loadSessionIndex, loadSession, persistSession, saveReferenceMessage,
+  renameStoredSession, deleteSession, deleteGeneratedImage, withoutImage
+} from '../js/agent.mjs'
+import { loadRecords, getAsset, assetPreviewUrl } from '../js/assets.mjs'
 import { saveAssetToDirectory } from '../js/backendBridge.mjs'
 import { DEFAULT_GIF_OPTIONS, getGifOptions, supportsGifOutput } from '../js/gifOutput.mjs'
 
@@ -89,12 +90,15 @@ export function App() {
   const [dragOver, setDragOver] = useState(false)
 
   /* refs（回调与防抖读写最新值） */
-  const messagesRef = useRef(messages); messagesRef.current = messages
-  const activeIdRef = useRef(activeId); activeIdRef.current = activeId
+  const messagesRef = useRef(messages)
+  const activeIdRef = useRef(activeId)
   const sessionsRef = useRef(sessions); sessionsRef.current = sessions
   const providersRef = useRef(providers); providersRef.current = providers
   const saveDirRef = useRef(saveDir); saveDirRef.current = saveDir
-  const runningRef = useRef(running); runningRef.current = running
+  const runningRef = useRef(running)
+  const switchingRef = useRef(false)
+  const pendingSession = useRef(null)
+  const preparingMessage = useRef(null)
   const abortRef = useRef(null)
   const persistTimer = useRef(0)
   /* 需要「把光标放回输入框」时设置，Composer 监听它来聚焦（可附带选区） */
@@ -104,11 +108,59 @@ export function App() {
     kitRef.current?.toast(message, kind)
   }, [])
 
+  const showError = useCallback(error => {
+    toast(error instanceof Error ? error.message : String(error), 'error')
+  }, [toast])
+
+  // 只保存已经编辑过的消息。切换会话时，编号和消息必须一起替换。
+  const showSession = useCallback((id, list) => {
+    activeIdRef.current = id
+    messagesRef.current = list
+    setActiveId(id)
+    setMessages(list)
+  }, [])
+
+  const saveCurrent = useCallback(async () => {
+    clearTimeout(persistTimer.current)
+    const pending = pendingSession.current
+    if (!pending) return
+    pending.writing ??= persistSession(pending)
+    try {
+      await pending.writing
+      if (pendingSession.current === pending) pendingSession.current = null
+    } finally {
+      pending.writing = null
+    }
+  }, [])
+
+  const editMessages = useCallback(change => {
+    const list = change(messagesRef.current)
+    messagesRef.current = list
+    setMessages(list)
+    pendingSession.current = { id: activeIdRef.current, messages: list }
+    clearTimeout(persistTimer.current)
+    persistTimer.current = setTimeout(() => { void saveCurrent().catch(showError) }, 600)
+  }, [saveCurrent, showError])
+
+  useEffect(() => {
+    const flush = async () => {
+      await preparingMessage.current
+      await saveCurrent()
+    }
+    const offClose = api?.onBeforeClose?.(flush)
+    const offSuspend = api?.onBeforeSuspend?.(flush)
+    return () => {
+      offClose?.()
+      offSuspend?.()
+      clearTimeout(persistTimer.current)
+    }
+  }, [api, saveCurrent])
+
   /* —— 初始化 —— */
   useEffect(() => {
     const kit = PluginKit.create({
       title: 'AI 生图',
-      quickPlaceholder: '描述要生成的画面 · Enter 发送',
+      quickPlaceholder: '输入画面描述',
       height: 560,
       prefs: true,
       defaults: { defaultSize: 'auto', defaultN: 1, defaultQuality: 'auto' },
@@ -140,8 +192,9 @@ export function App() {
         // Quick 单会话直进：不回放历史列表，主窗口模式恢复最近会话
         if (kit.mode !== 'quick' && index.length) {
           const first = index[0]
-          setActiveId(first.id)
-          setMessages(await loadSession(first.id))
+          const initial = await loadSession(first.id)
+          if (!alive) return
+          showSession(first.id, initial)
         }
         setReady(true)
       } catch (err) {
@@ -163,7 +216,7 @@ export function App() {
 
   /* —— Quick onEnter：带入文本/图片 —— */
   useEffect(() => {
-    api?.onEnter?.(event => {
+    return api?.onEnter?.(event => {
       const text = typeof event?.payload === 'string' ? event.payload : event?.payload?.type === 'text' ? event.payload.text : ''
       if (text) setInput(text)
       const images = event?.input?.images ?? []
@@ -175,22 +228,21 @@ export function App() {
     })
   }, [])
 
-  /* —— 会话持久化（防抖 600ms）—— */
-  const schedulePersist = useCallback(() => {
-    clearTimeout(persistTimer.current)
-    persistTimer.current = setTimeout(() => {
-      const id = activeIdRef.current
-      if (!id) return
-      void persistSession({ id, messages: messagesRef.current }).catch(() => {})
-    }, 600)
-  }, [])
+  // 发送、切换和删除共用同一份会话，异步读写期间禁止交叉执行。
+  const changeSession = useCallback(async operation => {
+    if (runningRef.current) { toast('生成中，停止等待后才能切换会话'); return }
+    if (switchingRef.current) return
+    switchingRef.current = true
+    try {
+      await saveCurrent()
+      await operation()
+    } catch (error) {
+      showError(error)
+    } finally {
+      switchingRef.current = false
+    }
+  }, [saveCurrent, showError, toast])
 
-  useEffect(() => {
-    if (!ready) return
-    schedulePersist()
-  }, [messages, ready, schedulePersist])
-
-  /* —— 会话操作 —— */
   /* 标题 = 首条提示词截 24 字，与 agent.mjs 的 persistSession 同一规则。
      建会话那一刻就用上：persistSession 只写 KV 不通知界面，否则列表里会一直挂着「新会话」，
      要等下次打开才变。 */
@@ -204,57 +256,54 @@ export function App() {
     return id
   }, [])
 
-  const newSession = useCallback(() => {
-    if (runningRef.current) { toast('生成中，请先停止'); return }
-    clearTimeout(persistTimer.current)
+  // 会话加载成功后再切换视图，让挂载后的输入卡接收焦点。
+  const goToChat = useCallback(() => {
+    setView('chat')
+    collapseRailIfDrawer()
+    setFocusRequest({ token: Date.now() })
+  }, [collapseRailIfDrawer])
+
+  const switchView = next => {
+    if (next === 'chat') return goToChat()
+    if (runningRef.current) { toast('生成中，停止等待后才能切换视图'); return }
+    collapseRailIfDrawer()
+    setView(next)
+  }
+
+  const newSession = useCallback(() => changeSession(async () => {
     const id = uid()
-    setActiveId(id)
-    activeIdRef.current = id
-    setMessages([])
+    await persistSession({ id, messages: [] })
+    showSession(id, [])
     setSessions(prev => [{ id, title: '新会话', updatedAt: Date.now() }, ...prev])
-    setInput(''); setAttachments([])
+    setInput('')
+    setAttachments([])
     setOutputOptions(DEFAULT_OUTPUT_OPTIONS)
-  }, [toast])
+    goToChat()
+  }), [changeSession, showSession, goToChat])
 
-  const selectSession = useCallback(async id => {
-    if (id === activeIdRef.current || runningRef.current) return
-    clearTimeout(persistTimer.current)
-    void persistSession({ id: activeIdRef.current, messages: messagesRef.current }).catch(() => {})
-    setActiveId(id)
-    activeIdRef.current = id
-    setMessages(await loadSession(id))
-  }, [])
+  const selectSession = useCallback(id => changeSession(async () => {
+    if (id !== activeIdRef.current) showSession(id, await loadSession(id))
+    goToChat()
+  }), [changeSession, showSession, goToChat])
 
-  const removeSession = useCallback(async id => {
-    clearTimeout(persistTimer.current)
-    await deleteSession(id)
+  const removeSession = useCallback(id => changeSession(async () => {
     const next = sessionsRef.current.filter(s => s.id !== id)
+    const removingCurrent = id === activeIdRef.current
+    const target = next[0]?.id ?? ''
+    const list = removingCurrent && target ? await loadSession(target) : []
+    await deleteSession(id)
     setSessions(next)
-    // 删的是当前会话：切到下一个并加载它的消息，与 selectSession 同一顺序
-    // （先切 id、再一次 setMessages 加载结果）。原先这里只 setMessages([]) 而不加载，
-    // 随后防抖持久化会用空数组覆盖下一个会话的分键——它的全部消息就没了。
-    if (id === activeIdRef.current) {
-      const target = next[0]?.id ?? ''
-      setActiveId(target)
-      activeIdRef.current = target
-      setMessages(target ? await loadSession(target) : [])
-    }
-  }, [])
+    if (removingCurrent) showSession(target, list)
+  }), [changeSession, showSession])
 
   const renameSession = useCallback((id, title) => {
     const name = String(title ?? '').trim().slice(0, 40)
     if (!name) return
-    // renamed 标记：用户起的名字不再被「首条提示词」规则覆盖（界面推导与 persistSession 都认它）
-    setSessions(prev => prev.map(s => (s.id === id ? { ...s, title: name, renamed: true } : s)))
-    void (async () => {
-      // 重命名直接改索引标题（分键不动）
-      try {
-        const storage = (window.enest || window.zapi).storage
-        const index = await loadSessionIndex()
-        await storage.set('image-gen.sessions.v1', index.map(s => (s.id === id ? { ...s, title: name, renamed: true } : s)))
-      } catch { /* 下次写入会重新同步 */ }
-    })()
-  }, [])
+    void changeSession(async () => {
+      await renameStoredSession(id, name)
+      setSessions(prev => prev.map(s => s.id === id ? { ...s, title: name, renamed: true } : s))
+    })
+  }, [changeSession])
 
   /* 会话列表标题：没手动改过名的，以「当前消息的首条提示词」为准推导，而不是只信索引里存的那份。
      索引标题由 persistSession 写进 KV，但它不通知界面；而「先新建会话、再发首条消息」这条路径上
@@ -276,6 +325,7 @@ export function App() {
     const prompt = (overridePrompt ?? input).trim()
     const atts = overrideAttachments ?? attachments
     if (!prompt && !atts.length) return
+    if (switchingRef.current || !ready) return
     if (runningRef.current) { toast('正在生成中'); return }
     const provider = getDefaultProvider(providersRef.current)
     if (!provider) {
@@ -303,29 +353,46 @@ export function App() {
       return
     }
     const sessionId = ensureSession(prompt)
-    const userMsg = { id: uid(), role: 'user', prompt, requestOptions, attachments: atts.map(a => ({ assetId: a.dataUrl, name: a.name })) }
+    const controller = new AbortController()
+    abortRef.current = controller
+    runningRef.current = true
+    setRunning(true)
+    let userMsg = { id: uid(), role: 'user', prompt, requestOptions, attachments: [] }
+    if (atts.length) {
+      // 等待上次防抖保存结束，再提交图片和本条消息，防止旧快照覆盖图片引用。
+      const prepare = saveCurrent().then(() => saveReferenceMessage(sessionId, messagesRef.current, userMsg, atts))
+      preparingMessage.current = prepare
+      try {
+        userMsg = await prepare
+      } catch (error) {
+        abortRef.current = null
+        runningRef.current = false
+        setRunning(false)
+        showError(error)
+        return
+      } finally {
+        preparingMessage.current = null
+      }
+    }
     const assistantId = uid()
     const assistantMsg = { id: assistantId, role: 'assistant', status: 'running', receivedBytes: 0, requestOptions }
-    setMessages(prev => [...prev, userMsg, assistantMsg])
+    editMessages(prev => [...prev, userMsg, assistantMsg])
     if (!overrideOptions) { setInput(''); setAttachments([]) }
 
-    const controller = new AbortController()
     // 生成接口没有总字节数。只显示请求的张数，避免推测百分比或上传提示词。
     const activity = startActivity('图片生成')
     activity.update(null, requestOptions.n)
     controller.signal.addEventListener('abort', () => activity.end(), { once: true })
-    abortRef.current = controller
-    runningRef.current = true
-    setRunning(true)
-    const patch = (patchObj) => setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, ...patchObj } : m)))
+    const patch = (patchObj) => editMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, ...patchObj } : m)))
     try {
+      controller.signal.throwIfAborted()
       const result = await runGeneration({
         provider, prompt, sessionId,
         attachments: atts.map(a => ({ dataUrl: a.dataUrl, name: a.name })),
         ...requestOptions,
         saveDir: saveDirRef.current,
         signal: controller.signal,
-        onProgress: bytes => setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, receivedBytes: (m.receivedBytes ?? 0) + bytes } : m)))
+        onProgress: bytes => editMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, receivedBytes: (m.receivedBytes ?? 0) + bytes } : m)))
       })
       activity.end('success')
       patch({
@@ -349,7 +416,7 @@ export function App() {
       runningRef.current = false
       setRunning(false)
     }
-  }, [input, attachments, outputOptions, nCount, size, prefs, ensureSession, toast])
+  }, [input, attachments, outputOptions, nCount, size, prefs, ensureSession, toast, ready, editMessages, saveCurrent, showError])
 
   /* —— 重试（同参数重跑出新消息）—— */
   const retryAt = useCallback(async (index) => {
@@ -364,13 +431,14 @@ export function App() {
     const overrideOptions = userMsg.requestOptions ?? {
       outputFormat: 'image', size: resultMeta?.size ?? 'auto', quality: resultMeta?.quality ?? 'auto', n: resultMeta?.n ?? 1
     }
-    // 附件 assetId 是 data: 前缀（会话内快照），直接复用
-    await send({
-      overridePrompt: userMsg.prompt,
-      overrideAttachments: (userMsg.attachments ?? []).map(a => ({ id: uid(), dataUrl: a.assetId, name: a.name })),
-      overrideOptions
-    })
-  }, [send])
+    try {
+      const overrideAttachments = await restoreAttachments(userMsg)
+      if (list !== messagesRef.current) return
+      await send({ overridePrompt: userMsg.prompt, overrideAttachments, overrideOptions })
+    } catch (error) {
+      showError(error)
+    }
+  }, [send, showError])
 
   /* —— 图片操作 —— */
   const buildLightboxItems = useCallback(async (items) => {
@@ -426,34 +494,32 @@ export function App() {
     }
   }, [api, toast])
 
-  const deleteImageAsset = useCallback(async (assetId) => {
-    try {
-      await deleteAsset(assetId)
-      // 预览库记录也要落库删除：原先只 setRecords 过滤了内存状态，KV 里的记录还在，
-      // 下次打开预览库就是一张指向已删资产的破图
-      await removeRecordByAsset(assetId)
-      setMessages(prev => prev.map(m => {
-        if (m.role !== 'assistant' || !Array.isArray(m.images)) return m
-        const images = m.images.filter(img => img.assetId !== assetId)
-        if (images.length === m.images.length) return m
-        return { ...m, images, status: images.length ? m.status : 'error', error: images.length ? m.error : '图片已删除' }
-      }))
-      setRecords(prev => prev.filter(r => r.assetId !== assetId))
-      toast('已删除', 'success')
-    } catch (err) {
-      toast(err instanceof Error ? err.message : String(err), 'error')
+  const deleteImages = useCallback(items => changeSession(async () => {
+    for (const item of items) {
+      const { assetId, sessionId } = item
+      await deleteGeneratedImage(assetId, sessionId ?? activeIdRef.current)
+      const list = withoutImage(messagesRef.current, assetId)
+      messagesRef.current = list
+      setMessages(list)
+      setRecords(prev => prev.filter(record => record.assetId !== assetId))
+      setLightbox(prev => {
+        if (!prev) return null
+        const remaining = prev.items.filter(image => image.assetId !== assetId)
+        return remaining.length ? { items: remaining, index: Math.min(prev.index, remaining.length - 1) } : null
+      })
     }
-    }, [toast])
+    toast('已删除', 'success')
+  }), [changeSession, toast])
 
   /** 以此图继续：首图转 Composer 附件，占位切换 */
-    const continueWithImage = useCallback(async (assetId) => {
+  const continueWithImage = useCallback(async (assetId) => {
     try {
       const asset = await getAsset(assetId)
       if (!asset) { toast('图片不存在或已删除', 'error'); return }
       if (isGifAsset(asset)) { toast('暂不支持继续编辑 GIF 动图，请下载保留原图'); return }
       setAttachments([{ id: uid(), dataUrl: asset.dataUrl, name: '以此图继续' }])
       setView('chat')
-      document.querySelector('.ig-composer-textarea')?.focus()
+      setFocusRequest({ token: Date.now() })
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), 'error')
     }
@@ -490,14 +556,14 @@ export function App() {
     }
   }, [toast])
 
-  /* 图片动作分发。必须定义在 downloadAsset / copyImage / deleteImageAsset / continueWithImage 之后：
+  /* 图片动作分发。必须定义在 downloadAsset / copyImage / deleteImages / continueWithImage 之后：
      useCallback 的依赖数组在定义那一行立即读取这些变量，写在它们前面会触发暂时性死区、整页白屏。 */
   const imageAction = useCallback((action, assetId) => {
     if (action === 'download') void downloadAsset(assetId)
     else if (action === 'copy') void copyImage(assetId)
-    else if (action === 'delete') void deleteImageAsset(assetId)
+    else if (action === 'delete') void deleteImages([{ assetId }])
     else if (action === 'continue') void continueWithImage(assetId)
-  }, [downloadAsset, copyImage, deleteImageAsset, continueWithImage])
+  }, [downloadAsset, copyImage, deleteImages, continueWithImage])
 
   const downloadAll = useCallback((message) => {
     for (const img of message?.images ?? []) void downloadAsset(img.assetId)
@@ -521,47 +587,32 @@ export function App() {
         }
       })()
     }
-    else if (action === 'delete') {
-      void (async () => {
-        await deleteAsset(record.assetId)
-        await removeRecord(record.id)
-        setRecords(prev => prev.filter(r => r.id !== record.id))
-        toast('已删除', 'success')
-      })()
-    }
-  }, [downloadAsset, continueWithImage, toast])
+    else if (action === 'delete') void deleteImages([record])
+  }, [downloadAsset, continueWithImage, deleteImages, toast])
 
   /* —— 文件选择 / 拖入 —— */
   const pickFiles = useCallback(async () => {
+    let handles = []
     try {
-      const handles = await api.localFiles.pick({ kind: 'file', multiple: true, access: 'read',
-        filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] })
-      const list = Array.isArray(handles) ? handles : (handles ? [handles] : [])
+      const picked = await api.localFiles.pick({ kind: 'file', multiple: true, access: 'read' })
+      handles = Array.isArray(picked) ? picked : (picked ? [picked] : [])
       const next = []
-      let unreadable = 0
-      for (const handle of list.slice(0, 4)) {
-        const dataUrl = await api.localFiles.read({ handleId: handle.id, encoding: 'dataUrl' })
-        // 读不到内容（空串/非 data:）的不能当附件加进去：否则缩略图是灰块，发送时才在解析阶段报错，
-        // 用户只看到「生成失败」却不知道是哪张图没读出来
-        if (typeof dataUrl !== 'string' || !/^data:image\//.test(dataUrl)) { unreadable += 1; continue }
-        // 与粘贴走同一条持久化：文件选择进来的参考图也存进插件资源，删得掉、重开还在
+      for (const handle of handles.slice(0, 4)) {
         try {
-          next.push(await persistAttachment({ dataUrl, name: handle.name }))
+          const dataUrl = await api.localFiles.read({ handleId: handle.id, encoding: 'dataUrl' })
+          next.push(prepareAttachment({ dataUrl, name: handle.name }))
         } catch (error) {
-          unreadable += 1
-          toast(error?.message || '保存参考图失败', 'error')
+          showError(error)
         }
       }
-      if (unreadable) toast(`${unreadable} 张图片读取失败，已跳过`, 'error')
-      if (next.length) setAttachments(prev => {
-        const room = 4 - prev.length
-        if (next.length > room) toast(`最多 4 张附件，已忽略 ${next.length - room} 张`)
-        return [...prev, ...next.slice(0, room)]
-      })
-    } catch (err) {
-      toast(err instanceof Error ? err.message : String(err), 'error')
+      if (next.length) setAttachments(prev => [...prev, ...next].slice(0, 4))
+      if (handles.length > 4 - attachments.length) toast('最多 4 张附件，已忽略多余图片')
+    } catch (error) {
+      showError(error)
+    } finally {
+      await releaseHandles(api.localFiles, handles)
     }
-  }, [api, toast])
+  }, [api, attachments.length, showError, toast])
 
   /* 整窗拖入（遮罩在 App 根监听） */
   useEffect(() => {
@@ -582,11 +633,11 @@ export function App() {
       if (!files.length) return
       const next = []
       for (const file of files) {
-        next.push({ id: uid(), dataUrl: await new Promise(resolve => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(String(reader.result))
-          reader.readAsDataURL(file)
-        }), name: file.name })
+        try {
+          next.push(await addImageFile(file))
+        } catch (error) {
+          showError(error)
+        }
       }
       setAttachments(prev => {
         const room = 4 - prev.length
@@ -602,12 +653,20 @@ export function App() {
       window.removeEventListener('dragleave', onDragLeave)
       window.removeEventListener('drop', onDrop)
     }
-  }, [toast])
+  }, [showError, toast])
 
   /* —— 回填（用户消息重新编辑 / ⭐模板跳设置）—— */
-  const recallMessage = useCallback((message) => {
-    setInput(message.prompt ?? '')
-    setAttachments((message.attachments ?? []).map(a => ({ id: uid(), dataUrl: a.assetId, name: a.name })))
+  const recallMessage = useCallback(async message => {
+    const id = activeIdRef.current
+    try {
+      const restored = await restoreAttachments(message)
+      if (id !== activeIdRef.current || switchingRef.current) return
+      setInput(message.prompt ?? '')
+      setAttachments(restored)
+    } catch (error) {
+      showError(error)
+      return
+    }
     const options = message.requestOptions
     setOutputOptions(options?.outputFormat === 'gif' ? {
       outputFormat: 'gif', frameCount: options.frameCount, frameDurationMs: options.frameDurationMs
@@ -615,22 +674,27 @@ export function App() {
     if (options?.size) setSize(options.size)
     if (options?.n) setNCount(options.n)
     document.querySelector('.ig-composer-textarea')?.focus()
-  }, [])
+  }, [showError])
 
   /* 设置只在桌面打开：小窗撑不起四栏设置（渠道/优化/保存位置/模板/参数），
      硬塞进去会占满整个小窗。这里先把分区记好，再请求把插件迁到主窗；
      迁移完成、模式切到 shell 后再弹设置框（见下面 effect），
      同一个实例搬过去，输入内容与会话都不丢。 */
-  const openSettingsAt = useCallback((section) => {
+  const openSettingsAt = useCallback(async (section) => {
+    if (pendingSettings !== null) return
     setSettingsSection(section)
-    if (quickMode) {
-      setPendingSettings(section)
-      if (api?.ui?.openInShell) api.ui.openInShell()
-      else setSettingsOpen(true)   // 没有迁移接口的老壳：退化成都小窗里打开，总比点了没反应好
+    if (!quickMode || !api?.ui?.openInShell) {
+      setSettingsOpen(true)
       return
     }
-    setSettingsOpen(true)
-  }, [quickMode])
+    setPendingSettings(section)
+    try {
+      if (!await api.ui.openInShell()) throw new Error('未能转到主窗口，请重试')
+    } catch (error) {
+      setPendingSettings(null)
+      showError(error)
+    }
+  }, [api, pendingSettings, quickMode, showError])
 
   /* 带入配方时保留附件；动图从自动尺寸起步，避免沿用静态图的大尺寸。 */
   const useRecipe = useCallback((item, { values = {}, extra = '' } = {}) => {
@@ -660,55 +724,18 @@ export function App() {
       {currentProvider?.model && <span className="ig-chip-model">{currentProvider.model}</span>}
     </span>
   )
-  /* 渠道与操作条统一放在输入卡顶部（Quick 与桌面同一个位置）：
-     以前 Quick 用浮层飘在卡片外面、桌面塞在顶栏左侧，两处都要跨半个窗口去找。
-     现在两者都贴在输入框上方，视线落点固定在写提示词的地方。
-     桌面顶栏已有齿轮入口；Quick 这里只留齿轮，点了直接跳到主窗再开设置——
-     小窗撑不起四栏设置页（渠道/模板/参数/保存位置），也没有必要在里面硬挤。
-     「在主窗口打开」的独立箭头已去掉：设置本身就是唯一的迁移入口。 */
+  /* 主窗的设置入口位于左侧，小窗请求将当前会话移到主窗。 */
   const composerTools = (
     <div className="ig-composer-tools" role="group" aria-label="生成渠道与设置">
       {providerStatus}
       {quickMode && (
-        <button type="button" className="ig-icon-btn pk-iconbtn pk-iconbtn--sm" title={currentProvider ? '在主窗口设置' : '配置渠道'}
-          aria-label={currentProvider ? '在主窗口打开设置' : '配置渠道'}
+        <button type="button" className="pk-btn" disabled={pendingSettings !== null}
           onClick={() => openSettingsAt('providers')}>
-          <SettingsIcon size={14} />
+          {pendingSettings !== null ? '打开中…' : '桌面设置'}
         </button>
       )}
     </div>
   )
-  const topbar = !quickMode && (
-    <header className="ig-topbar">
-      <button type="button" className="ig-icon-btn pk-iconbtn" title={railCollapsed ? '展开会话列表' : '收起会话列表'}
-        aria-label={railCollapsed ? '展开会话列表' : '收起会话列表'} data-on={railCollapsed ? '' : undefined}
-        aria-expanded={!railCollapsed} aria-controls="ig-session-rail"
-        onClick={toggleRail}>
-        <MenuIcon size={16} />
-      </button>
-      <span className="ig-topbar-spacer" />
-      <span className="ig-view-switch" role="group" aria-label="视图">
-        <button type="button" className="ig-icon-btn pk-iconbtn" data-on={view === 'chat' ? '' : undefined}
-          title="会话" aria-label="会话" aria-pressed={view === 'chat'} onClick={() => setView('chat')}>
-          <MessageIcon size={16} />
-        </button>
-        <button type="button" className="ig-icon-btn pk-iconbtn" data-on={view === 'inspiration' ? '' : undefined}
-          title="灵感" aria-label="灵感" aria-pressed={view === 'inspiration'} onClick={() => setView('inspiration')}>
-          <LightbulbIcon size={16} />
-        </button>
-        <button type="button" className="ig-icon-btn pk-iconbtn" data-on={view === 'library' ? '' : undefined}
-          title="预览库" aria-label="预览库" aria-pressed={view === 'library'} onClick={() => setView('library')}>
-          <GalleryIcon size={16} />
-        </button>
-      </span>
-      <span className="ig-topbar-divider" aria-hidden="true" />
-      <button type="button" className="ig-icon-btn pk-iconbtn" title="设置" aria-label="打开设置"
-        onClick={() => setSettingsOpen(true)}>
-        <SettingsIcon size={16} />
-      </button>
-    </header>
-  )
-
   /* —— stateRef（命令式桥）—— */
   const stateRef = useRef({})
   stateRef.current = { send }
@@ -748,38 +775,18 @@ export function App() {
     focusRequest
   }
 
-  /* 首屏骨架：本地加载通常极快，给一个同形状的占位而不是一句"正在准备…" */
-  if (!ready || !prefs) {
-    return (
-      <div className="ig-app">
-        <div className="ig-stage">
-          {!quickMode && <div className="ig-topbar"><span className="ig-skel" style={{ width: 168, height: 30 }} /></div>}
-          <div className="ig-stream">
-            <div className="ig-stream-inner">
-              <span className="ig-skel" style={{ width: '62%', height: 15 }} />
-              <span className="ig-skel" style={{ width: '44%', height: 15 }} />
-            </div>
-          </div>
-          <div className="ig-composer">
-            <div className="ig-composer-inner">
-              <div className="ig-composer-card" style={{ height: 96 }}>
-                <span className="ig-skel" style={{ display: 'block', width: 'calc(100% - 28px)', height: 13, margin: '14px' }} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  if (!ready || !prefs) return <div className="pk-loading-state" role="status">正在准备工作区…</div>
 
   return (
     <div className="ig-app" data-rail-collapsed={railCollapsed && !quickMode ? '' : undefined}>
       {!quickMode && (
         <>
+          <StudioNav view={view} onView={switchView}
+            railCollapsed={railCollapsed} onToggleRail={toggleRail} onSettings={() => setSettingsOpen(true)} />
           <SessionRail
             sessions={sessions.map(s => (s.id === activeId ? { ...s, title: sessionTitleOf(s) } : s))} activeId={activeId}
-            onSelect={id => { selectSession(id); collapseRailIfDrawer() }}
-            onNew={() => { newSession(); collapseRailIfDrawer() }}
+            onSelect={selectSession}
+            onNew={newSession}
             onDelete={removeSession}
             onRename={renameSession}
           />
@@ -791,7 +798,6 @@ export function App() {
       {view === 'chat' || quickMode ? (
         <ChatView
           messages={messages}
-          topbar={topbar}
           running={running}
           onOpenImage={(assetId, url) => void openLightboxAt(assetId)}
           onImageAction={imageAction}
@@ -803,7 +809,6 @@ export function App() {
         />
       ) : view === 'inspiration' ? (
         <InspirationView
-          topbar={topbar}
           toast={toast}
           mine={mine}
           onCopyPrompt={copyPrompt}
@@ -825,22 +830,12 @@ export function App() {
       ) : (
         <LibraryView
           records={records}
-          topbar={topbar}
           onOpen={(record, url) => setLightbox({ items: [{ ...record, url }], index: 0 })}
           onAction={recordAction}
           onCopy={record => void copyPrompt(record.prompt)}
           onBulkDownload={ids => { for (const r of records.filter(r => ids.includes(r.id))) void downloadAsset(r.assetId) }}
-          onBulkDelete={ids => {
-            void (async () => {
-              for (const r of records.filter(r => ids.includes(r.id))) {
-                await deleteAsset(r.assetId)
-                await removeRecord(r.id)
-              }
-              await refreshRecords()
-              toast('已删除', 'success')
-            })()
-          }}
-          onGoChat={() => setView('chat')}
+          onBulkDelete={ids => void deleteImages(records.filter(record => ids.includes(record.id)))}
+          onGoChat={goToChat}
         />
       )}
 
@@ -878,10 +873,7 @@ export function App() {
           onDownload={item => item.assetId ? void downloadAsset(item.assetId) : toast('该图片无法直接下载（本地附件）', 'error')}
           onDelete={item => {
             if (!item.assetId) { setLightbox(null); return }
-            void deleteImageAsset(item.assetId)
-            const rest = lightbox.items.filter(i => i.assetId !== item.assetId)
-            if (!rest.length) setLightbox(null)
-            else setLightbox(prev => ({ items: rest, index: Math.min(prev.index, rest.length - 1) }))
+            void deleteImages([item])
           }}
           onCopyPrompt={item => void copyPrompt(item.prompt)}
         />

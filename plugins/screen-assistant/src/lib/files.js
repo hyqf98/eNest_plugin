@@ -123,15 +123,19 @@ export async function readFileBytes(fileId, { maxBytes = 256 * 1024 * 1024, onPr
   let total = 0
   for (;;) {
     const chunk = await host.storage.files.get(fileId, { offset, length: CHUNK })
-    if (!chunk) break
+    if (!chunk || chunk.offset !== offset || chunk.file.id !== fileId) throw new Error('文件已不存在或读取中断')
     const bytes = new Uint8Array(toArrayBuffer(chunk.bytes))
+    const end = offset + bytes.byteLength
+    if (chunk.nextOffset === null ? end !== chunk.file.size : chunk.nextOffset !== end || end <= offset) {
+      throw new Error('文件读取不完整，请重新打开')
+    }
     if (bytes.byteLength) {
       total += bytes.byteLength
       if (total > maxBytes) throw new Error('文件超过插件内处理上限，请先导出')
       chunks.push(bytes)
       onProgress?.(total)
     }
-    if (chunk.nextOffset == null || chunk.nextOffset <= offset) break
+    if (chunk.nextOffset === null) break
     offset = chunk.nextOffset
   }
   if (!chunks.length) throw new Error('文件内容为空或已不存在')

@@ -2,10 +2,13 @@
  * 后端运行时骨架：与宿主 utilityProcess 的消息通道、控制请求、关闭流程。
  * 蓝本：plugins/game-box/backend/runtime.ts（去掉了本插件用不到的进程跟踪与代理解析）。
  */
+import { lstatSync, mkdirSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
 
 export interface BackendContext {
   protocolVersion: number
   appDataPath: string
+  pluginDataPath?: string
   packagePath: string
   appExecPath: string
   pageOrigin: string | null
@@ -79,16 +82,31 @@ export function initializeRuntime(message: InitMessage): void {
   for (const key of ['appDataPath', 'packagePath', 'appExecPath'] as const) {
     if (typeof record[key] !== 'string' || !record[key]) throw new Error(`backend context is missing ${key}`)
   }
+  const privatePath = record.pluginDataPath
+  if (privatePath !== undefined && (typeof privatePath !== 'string' || !isAbsolute(privatePath))) throw new Error('媒体库私有目录无效')
   owner = message.pluginId
   generation = message.generation as number
   wcId = message.wcId as number
   contextRef = {
     protocolVersion: 1,
     appDataPath: record.appDataPath as string,
+    pluginDataPath: privatePath,
     packagePath: record.packagePath as string,
     appExecPath: record.appExecPath as string,
     pageOrigin: typeof record.pageOrigin === 'string' ? record.pageOrigin : null,
   }
+}
+
+/** 新宿主统一回收插件私有目录，早期宿主沿用原位置。只创建索引、模型和缓存实际需要的目录。 */
+export function mediaDataDirectory(area?: 'models' | 'thumbs'): string {
+  const { pluginDataPath, appDataPath } = currentScope().context
+  const root = pluginDataPath ?? join(appDataPath, 'media-browser')
+  const target = area ? join(root, area) : root
+  for (const path of area ? [root, target] : [root]) {
+    mkdirSync(path, { recursive: true, mode: 0o700 })
+    if (!lstatSync(path).isDirectory()) throw new Error('媒体库数据目录无效，请检查存储位置')
+  }
+  return target
 }
 
 export function currentScope(): RuntimeScope {
@@ -127,7 +145,7 @@ export function onShutdown(handler: () => void | Promise<void>): () => void {
 }
 
 /** 关闭期间仍然允许的宿主请求：保存状态与释放资源正是关闭时要做的事。 */
-const ALLOWED_WHILE_CLOSING = new Set(['storage.get', 'storage.set', 'activity.release', 'log.write', 'endpoint.revoke', 'files.close'])
+const ALLOWED_WHILE_CLOSING = new Set(['storage.get', 'storage.set', 'activity.release', 'log.write', 'endpoint.revoke', 'files.close', 'network.close'])
 
 export function allowedWhileClosing(method: string): boolean {
   return ALLOWED_WHILE_CLOSING.has(method)

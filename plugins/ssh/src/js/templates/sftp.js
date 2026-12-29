@@ -17,6 +17,17 @@ function fmtMtime(m) {
   return String(m)
 }
 
+/** 工作台和独立传输列表都用已传字节计算进度。远端未报告总量时保留活动提示。 */
+export function transferProgressHtml(transferred, total) {
+  const percent = total > 0 && Number.isFinite(transferred)
+    ? Math.min(100, Math.max(0, Math.round(transferred / total * 100)))
+    : undefined
+  const value = percent === undefined
+    ? 'data-indeterminate="true"'
+    : `aria-valuenow="${percent}" style="--enest-progress:${percent}%"`
+  return `<div class="enest-progress" role="progressbar" aria-label="文件传输进度" ${value}></div>`
+}
+
 export function transferListHtml(items) {
   return (
     items
@@ -27,7 +38,7 @@ export function transferListHtml(items) {
             ? '<span class="xfer-state error">失败</span>'
             : t.done
               ? '<span class="xfer-state ok">完成</span>'
-              : '<span class="xfer-state">' + pct + '%</span>'
+              : '<span class="xfer-state">' + (t.total > 0 ? pct + '%' : '传输中') + '</span>'
           return (
             '<div class="xfer-item' +
             (t.done || t.error ? ' done' : '') +
@@ -46,11 +57,7 @@ export function transferListHtml(items) {
             fmtBytes(t.transferred) +
             (t.total > 0 ? ' / ' + fmtBytes(t.total) : '') +
             '</span></div>' +
-            '<div class="xfer-bar' +
-            (t.error ? ' error' : '') +
-            '"><i style="width:' +
-            (t.error ? 100 : pct) +
-            '%"></i></div>' +
+            (t.done || t.error ? '' : transferProgressHtml(t.transferred, t.total)) +
             (t.error ? '<div class="xfer-error">' + escapeHtml(t.error) + '</div>' : '') +
             '</div>'
           )

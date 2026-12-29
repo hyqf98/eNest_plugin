@@ -7,5 +7,6 @@
 html[data-pk-glass] .mm-fav-tools { display: flex; gap: var(--glass-space-2); flex: none; }
 html[data-pk-glass] .mm-fav-search { max-width: 220px; padding-right: var(--glass-space-4); }
 
-/* 列表也可能包含加载提示，空白文字占据余下空间。 */
-.mm-body:has(> .pk-empty-state) { display: flex; flex-direction: column; }
+/* 初次读取占满可用区域，翻页提示跟随已有列表。 */
+.mm-body:has(> .pk-empty-state, > .pk-loading-state:only-child) { display: flex; flex-direction: column; }
+html[data-pk-glass] .mm-body:has(> .pk-loading-state:only-child) { scrollbar-gutter: auto; }

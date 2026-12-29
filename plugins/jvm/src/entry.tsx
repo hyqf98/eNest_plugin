@@ -22,7 +22,7 @@ function Seconds({ record, work, close }: { record: boolean; work: Workbench; cl
   const [seconds, set] = useState(record ? 60 : work.rate)
   const max = record ? limits.maxSeconds : 300
   return (
-    <Modal title={record ? '录制性能事件' : '自定义刷新间隔'} close={close}>
+    <Modal title={record ? '录制性能事件' : '自定义采样间隔'} close={close}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -61,7 +61,12 @@ function Seconds({ record, work, close }: { record: boolean; work: Workbench; cl
     </Modal>
   )
 }
-function Screen({ work, session, toggle }: { work: Workbench; session: Session; toggle: () => void }) {
+function Screen({ work, session, toggle, reconnect }: {
+  work: Workbench
+  session: Session
+  toggle: () => void
+  reconnect: () => void
+}) {
   const [expanded, expand] = useState(false),
     [modal, dialog] = useState<'rate' | 'record' | 'replay'>()
   const file = session.mode === 'file'
@@ -131,12 +136,15 @@ function Screen({ work, session, toggle }: { work: Workbench; session: Session; 
     <div className="screen">
       <header className="topbar">
         <div className="inline shrink">
-          <Tool icon="sidebar" title="切换连接列表" onClick={toggle} />
+          <Button onClick={toggle} title="切换连接列表">连接</Button>
           <div className="shrink">
             <h2 className="clip" title={target.name}>
               {target.name}
             </h2>
-            <small className="clip">{headline || (file ? '离线分析 · ' + dateTime(full.to) : '基础监控')}</small>
+            <small className="clip">
+              {file ? '导入于 ' + dateTime(work.importedAt) : work.stale && current
+                ? '末次采样 ' + dateTime(current.at) : headline || '基础监控'}
+            </small>
           </div>
           <span className={'live ' + (work.stale ? 'lost' : work.paused ? 'paused' : '')}>
             {file
@@ -154,17 +162,12 @@ function Screen({ work, session, toggle }: { work: Workbench; session: Session; 
           {!file && !work.stale && (
             <>
               <Choice
-                label="刷新间隔"
+                label="采样间隔"
                 value={rate}
                 options={[...options, '自定义']}
                 change={(s) => (s === '自定义' ? dialog('rate') : void work.changeRate(parseInt(s)))}
               />
-              <Tool
-                icon={work.paused ? 'play' : 'pause'}
-                title={work.paused ? '继续采样' : '暂停采样'}
-                onClick={work.pause}
-              />
-              <Tool icon="refresh" title="立即刷新" onClick={work.sample} />
+              <Button onClick={work.sample} disabled={work.busy}>刷新数据</Button>
               {ready && (
                 <>
                   {work.replay ? (
@@ -183,8 +186,7 @@ function Screen({ work, session, toggle }: { work: Workbench; session: Session; 
                         开启回看
                       </Button>
                       <Button disabled={work.busy} variant="primary" onClick={() => dialog('record')}>
-                        <Icon name="record" />
-                        录制分析
+                        采集
                       </Button>
                     </>
                   )}
@@ -192,15 +194,18 @@ function Screen({ work, session, toggle }: { work: Workbench; session: Session; 
               )}
             </>
           )}
-          <Tool title="导出分析报告" icon="download" onClick={() => void save()} />
-          <Tool title="结束分析" icon="close" onClick={() => void work.close()} />
+          {work.stale && !file && (
+            <Button disabled={work.busy} onClick={reconnect}>{target.source === 'local' ? '刷新本机' : '重新连接'}</Button>
+          )}
+          <Button onClick={() => void save()} title={target.name + ' · ' + clock(span.from) + ' 至 ' + clock(span.to)}>导出报告</Button>
+          <Button disabled={work.busy} onClick={() => void work.close()}>结束分析</Button>
         </div>
       </header>
       {work.replay > 0 && (
         <div className="note">从 {clock(work.replay)} 开始回看 · 按时间和空间滚动保留最近 5 分钟、最多 64 MB</div>
       )}
       {session.env?.note && <div className="note">{session.env.note}</div>}
-      {session.mode === 'live' && !ready && (
+      {session.mode === 'live' && !work.stale && !ready && (
         <div className="note">目标未提供飞行记录功能，可使用线程快照和内存统计。</div>
       )}
       {session.note && (
@@ -221,15 +226,13 @@ function Screen({ work, session, toggle }: { work: Workbench; session: Session; 
           interval={work.rate}
         />
       )}
-      <nav className="tabs">
-        <div>
-          {visibleTabs.map((t) => (
-            <Button key={t} className={active === t ? 'current' : ''} onClick={() => tab(t)}>
-              {t}
-              {t === '洞察' && data.findings.length > 0 && <i />}
-            </Button>
-          ))}
-        </div>
+      <nav className="analysis-tools" aria-label="分析视图">
+        <Choice label="分析视图" options={[...visibleTabs]} value={active} change={name => tab(name as Tab)} />
+        {visibleTabs.includes('洞察') && data.findings.length > 0 && (
+          <Button className="findings-link" onClick={() => tab('洞察')}>
+            <i aria-hidden="true" /> {data.findings.length} 条洞察
+          </Button>
+        )}
         {canPlot && (
           <Tool
             icon={expanded ? 'collapse' : 'expand'}
@@ -250,7 +253,7 @@ function Screen({ work, session, toggle }: { work: Workbench; session: Session; 
         {active === '对比' && <Compare {...props} baseline={baseline} pin={pin} />}
       </div>
       <footer className="bar">
-        <span>{file ? '文件分析' : current ? '更新于 ' + clock(current.at) : '正在连接'}</span>
+        <span>{file ? '文件分析' : current ? (work.stale ? '末次采样 ' : '更新于 ') + clock(current.at) : work.stale ? '已断开' : '正在连接'}</span>
         <span className="clip">
           {selection
             ? '查看选区 · ' + clock(span.from) + ' 至 ' + clock(span.to)
@@ -262,6 +265,9 @@ function Screen({ work, session, toggle }: { work: Workbench; session: Session; 
                   ? '采样已暂停'
                   : '每 ' + work.rate + ' 秒采样 · 保留最近 60 分钟'}
         </span>
+        {!file && !work.stale && (
+          <Button size="sm" onClick={work.pause}>{work.paused ? '继续采样' : '暂停采样'}</Button>
+        )}
       </footer>
       {modal === 'replay' ? (
         <Modal title="开启最近 5 分钟回看" close={() => dialog(undefined)}>
@@ -310,19 +316,33 @@ function App() {
     if (narrow.current) show(false)
     void work.run('import')
   }
+  const reconnect = () => {
+    const source = work.session?.target.source
+    show(true)
+    if (source === 'local') void work.refresh('local')
+    else {
+      const profile = work.profiles.find((item) => item.id === source)
+      if (profile) edit(profile)
+    }
+  }
   const possible = Object.values(work.list).flatMap((s) => s.targets)
+  // 首次发现应用时，只在正文展示一次进度。已有目标或会话时保留原内容。
+  const finding = !work.session && !possible.length && !!work.loading && !work.job
   return (
     <main className={'jvm ' + (side ? 'with-side' : '')}>
       {side && (
         <>
           <button className="scrim" aria-label="收起连接列表" onClick={() => show(false)} />
-          <Sidebar work={work} login={(v) => edit(v || null)} choose={choose} />
+          <Sidebar work={work} login={(v) => edit(v || null)} choose={choose} open={open} />
         </>
       )}
       <div className="content">
-        {(work.loading || work.job || work.error || work.status) && (
+        {!finding && (work.loading || work.job || work.error || work.status) && (
           <div className={'notice ' + (work.error ? 'danger' : '')} role="status">
-            <span>{work.loading || work.job?.label || work.error || work.status}</span>
+            <span className="inline">
+              {(work.loading || work.job) && <span className="enest-runner" aria-hidden="true" />}
+              {work.loading || work.job?.label || work.error || work.status}
+            </span>
             {work.job ? (
               <Button size="sm" onClick={work.cancel}>
                 取消任务
@@ -333,64 +353,60 @@ function App() {
           </div>
         )}
         {work.session ? (
-          <Screen key={work.session.id} work={work} session={work.session} toggle={() => show(!side)} />
+          <Screen key={work.session.id} work={work} session={work.session} toggle={() => show(!side)} reconnect={reconnect} />
         ) : (
           <div className="welcome">
             <div className="bar">
-              <Tool icon="sidebar" title="切换连接列表" onClick={() => show(!side)} />
-              <Tool
-                icon="refresh"
-                disabled={work.busy}
-                title="重新发现本机应用"
-                onClick={() => void work.refresh('local')}
-              />
+              <Button onClick={() => show(!side)} aria-expanded={side}>连接</Button>
+              <strong>{possible.some(t => t.source !== 'local') ? '本机与服务器' : '本机'}</strong>
+              <Button disabled={work.busy} onClick={() => void work.refresh('local')}>刷新本机</Button>
             </div>
-            <div className="landing">
-              <div className="wave-mark" aria-hidden="true">
-                {Array.from({ length: 56 }, (_, i) => (
-                  <i
-                    key={i}
-                    style={{
-                      height:
-                        10 + Math.abs(Math.sin(i * 0.46)) * (14 + 67 * Math.exp(-(((i - 28) / 13) ** 2))) + '%',
-                    }}
-                  />
-                ))}
-              </div>
-              <h1>从哪里开始分析？</h1>
-              {possible.length ? (
-                <div className="quick-targets">
-                  {possible.slice(0, 4).map((t) => (
-                    <Button key={t.id} disabled={work.busy} onClick={() => choose(t)}>
-                      <Icon name="monitor" />
-                      <b className="clip">{t.name}</b>
-                      <small>
-                        {t.container ||
-                          (t.source === 'local' ? '本机' : work.profiles.find((p) => p.id === t.source)?.name)}{' '}
-                        · {t.pid}
-                      </small>
-                      <Icon name="chevronRight" />
-                    </Button>
+            {finding ? <Empty busy>{work.loading}</Empty> : (
+              <div className="landing">
+                <div className="wave-mark" aria-hidden="true">
+                  {Array.from({ length: 56 }, (_, i) => (
+                    <i
+                      key={i}
+                      style={{
+                        height:
+                          10 + Math.abs(Math.sin(i * 0.46)) * (14 + 67 * Math.exp(-(((i - 28) / 13) ** 2))) + '%',
+                      }}
+                    />
                   ))}
                 </div>
-              ) : (
-                <Empty>{work.loading || '尚未发现 Java 应用，启动后点击右上角刷新。'}</Empty>
-              )}
-              <div className="inline">
-                <Button disabled={work.busy} onClick={() => edit(null)}>
-                  <Icon name="plus" />
-                  连接服务器
-                </Button>
-                <Button variant="primary" disabled={work.busy} onClick={open}>
-                  <Icon name="folderOpen" />
-                  导入诊断文件
-                </Button>
+                <h1>从哪里开始分析？</h1>
+                {possible.length ? (
+                  <div className="quick-targets">
+                    {possible.slice(0, 4).map((t) => (
+                      <Button key={t.id} disabled={work.busy} onClick={() => choose(t)}>
+                        <Icon name="monitor" />
+                        <b className="clip">{t.name}</b>
+                        <small>
+                          {t.container ||
+                            (t.source === 'local' ? '本机' : work.profiles.find((p) => p.id === t.source)?.name)}{' '}
+                          · {t.pid}
+                        </small>
+                        <Icon name="chevronRight" />
+                      </Button>
+                    ))}
+                  </div>
+                ) : (
+                  <p>{work.discoveryError ? '读取本机应用失败，请刷新本机重试。' : '尚未发现 Java 应用，启动后请刷新本机。'}</p>
+                )}
+                <div className="inline">
+                  <Button disabled={work.busy} onClick={() => edit(null)}>
+                    连接服务器
+                  </Button>
+                  <Button disabled={work.busy} onClick={open}>
+                    导入诊断文件
+                  </Button>
+                </div>
+                <small>
+                  堆转储 .hprof　·　线程栈 .txt / .log / .json　·　飞行记录 .jfr
+                  <Help term="堆栈文件" />
+                </small>
               </div>
-              <small>
-                堆转储 .hprof　·　线程栈 .txt / .log / .json　·　飞行记录 .jfr
-                <Help term="堆栈文件" />
-              </small>
-            </div>
+            )}
           </div>
         )}
       </div>

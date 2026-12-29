@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react'
 import {
   ArrowRight, CheckCircle, FolderOpen, Heart, Image, Pause, Play, Plus,
-  SpinnerGap, Stop, Trash, X,
+  Stop, Trash, X,
 } from '@phosphor-icons/react'
 import type { ItemKind, ManagedEntry, Section, Task } from '../../shared/contracts'
 import { ACTIVE_STATES } from '../../shared/contracts'
@@ -132,7 +132,7 @@ export function MyGamesView() {
             className="gh-my-empty"
             icon={<Glyph icon={Heart} size={30} />}
             title="还没有收藏的游戏"
-            body="点击封面上的爱心收藏，也可以添加本地游戏。"
+            body="点击游戏卡片的「收藏」，也可以添加本地游戏。"
             action={(
               <div className="gh-my-empty-actions">
                 <Button variant="primary" onClick={() => app.setNav(app.lastDiscover)}>去发现</Button>
@@ -256,10 +256,10 @@ function GameRow({ entry, task, busy, onLaunch, onClose, onReveal, onUninstall, 
           <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
           {running ? <StatusBadge tone="accent">运行中</StatusBadge> : null}
         </div>
-        {task && active && task.state !== 'installing' ? (
+        {task && active ? (
           <div className="gh-my-progress">
-            <Progress value={taskPercent(task)} tone={task.state === 'paused' ? undefined : 'accent'} />
-            <span className="gh-my-percent">{taskPercent(task).toFixed(1)}%</span>
+            <Progress task={task} />
+            {task.totalBytes > 0 && task.state !== 'installing' && <span className="gh-my-percent">{taskPercent(task).toFixed(1)}%</span>}
           </div>
         ) : null}
         <div className="gh-my-meta">
@@ -271,9 +271,9 @@ function GameRow({ entry, task, busy, onLaunch, onClose, onReveal, onUninstall, 
         {isInstalled ? (
           <>
             {running
-              ? <Button size="sm" onClick={onClose} disabled={busy}><Glyph icon={busy ? SpinnerGap : Stop} size={13} /><span>关闭游戏</span></Button>
+              ? <Button size="sm" onClick={onClose} disabled={busy}>{busy ? <span className="enest-runner" aria-hidden="true" /> : <Glyph icon={Stop} size={13} />}<span>关闭游戏</span></Button>
               : <Button size="sm" variant="primary" onClick={onLaunch} disabled={busy}>
-                  <Glyph icon={busy ? SpinnerGap : Play} size={13} /><span>启动</span>
+                  {busy ? <span className="enest-runner" aria-hidden="true" /> : <Glyph icon={Play} size={13} />}<span>启动</span>
                 </Button>}
             <Button size="sm" variant="ghost" onClick={onReveal} disabled={busy} aria-label="打开目录"><Glyph icon={FolderOpen} size={13} /></Button>
             <Button size="sm" variant="ghost" onClick={onUninstall} disabled={busy}>

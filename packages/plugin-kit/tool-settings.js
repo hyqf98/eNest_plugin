@@ -1,6 +1,8 @@
 /** 插件内设置框架；从调用者取得 React 和已有的无障碍控件，不装配全局设置。 */
 import { pkIcon } from './icons.js'
 
+const readingPreferences = { loading: true, message: '正在读取设置…' }
+
 export function createToolSettings(React, UI) {
   const { createElement: element, useEffect, useRef, useState } = React
   const { Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, Select, Switch } = UI
@@ -31,8 +33,10 @@ export function createToolSettings(React, UI) {
               dangerouslySetInnerHTML: { __html: pkIcon('close', 14) },
             })),
       ),
-      element('div', { className: 'pk-tool-settings-body' }, element('div', { className: 'pk-set' }, children)),
-      status ? element('p', { className: 'pk-tool-settings-status', role: status.error ? 'alert' : 'status' }, status.message) : null),
+      element('div', { className: 'pk-tool-settings-body' }, status?.loading
+        ? element('div', { className: 'pk-loading-state', role: 'status' }, status.message)
+        : element('div', { className: 'pk-set' }, children)),
+      status && !status.loading ? element('p', { className: 'pk-tool-settings-status', role: status.error ? 'alert' : 'status' }, status.message) : null),
     )
   }
 
@@ -82,7 +86,7 @@ export function createToolSettings(React, UI) {
   function usePreferences(key, defaults, normalize = value => value) {
     const [value, setValue] = useState(defaults)
     const [ready, setReady] = useState(false)
-    const [status, setStatus] = useState(null)
+    const [status, setStatus] = useState(readingPreferences)
     const current = useRef(defaults)
     const binding = useRef(null)
     const config = useRef({ defaults, normalize })
@@ -93,7 +97,7 @@ export function createToolSettings(React, UI) {
       const owner = { storage, pending: Promise.resolve(), ready: false }
       binding.current = owner
       setReady(false)
-      setStatus({ message: '正在读取设置…' })
+      setStatus(readingPreferences)
       Promise.resolve().then(async () => {
         if (!storage?.get || !storage?.commit) throw new Error('当前宿主不支持私有设置持久化')
         const stored = await storage.get(key)

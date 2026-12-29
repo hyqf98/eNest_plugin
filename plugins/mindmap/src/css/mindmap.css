@@ -30,8 +30,9 @@
   user-select: none;
   -webkit-user-select: none;
 }
-/* 焦点落在画布本身时给一圈内描边，不用浏览器默认的外框（它不跟随圆角）。 */
-.mm-canvas:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mm-accent) 55%, transparent); }
+/* 画布接收快捷键时，只在工具条的缩放值上提示焦点，避免通用 tabindex 描边围住整窗。 */
+.mm-body .mm-canvas:focus-visible { outline: none; }
+.mm-canvas:focus-visible .mm-zoom-value { color: var(--mm-accent); font-weight: 600; }
 /* 平移画布：中键按下拖动时组件加上 is-panning，光标变成抓手。
    不用 :active 判断——左键点节点也会触发它。触控板滚动不需要光标变化。 */
 .mm-canvas.is-panning, .mm-canvas.is-panning * { cursor: grabbing !important; }
@@ -159,23 +160,22 @@
 /* 编辑时隐藏节点原来的文字，避免和输入框重叠。 */
 .mm-node.is-editing .mm-node-text { visibility: hidden; }
 
-/* ---------- 缩放控件 ---------- */
+/* ---------- 画布布局与缩放共用底部悬浮工具 ---------- */
 
 .mm-zoom {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  left: 50%;
+  translate: -50% 0;
+  bottom: var(--mm-edge);
   z-index: 2;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--mm-line);
-  border-radius: 999px;
-  background: var(--pk-glass-popover);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: var(--pk-glass-shadow);
+  height: var(--mm-tool-h);
+  padding: 4px;
 }
+.mm-layout-controls { display: flex; align-items: center; gap: 2px; }
+.mm-layout-controls::after { content: ''; width: 1px; height: 16px; margin-inline: 6px; background: var(--mm-line); }
 .mm-zoom-btn {
   min-height: 26px;
   min-width: 26px;
@@ -199,32 +199,13 @@
 }
 .mm-zoom-value:hover { color: var(--mm-text); }
 
-/* ---------- 空白引导 ---------- */
-/* 只有一张空白导图时，在中心主题四周画一圈极淡的虚线，提示这里可以长出分支。
-   引导放在世界坐标层里，跟着根节点走：画布缩放平移后它始终围着中心主题。
-   一有子节点上层就不再渲染它。 */
-
-/* 引导的容器：定位到根节点周围，本身不画东西。 */
-.mm-empty { position: absolute; pointer-events: none; }
-.mm-empty-halo {
-  position: absolute;
-  box-sizing: border-box;
-  border: 1.5px dashed color-mix(in srgb, var(--mm-accent) 26%, transparent);
-  border-radius: 50%;
-  pointer-events: none;
-  animation: mm-halo-in 420ms var(--mm-ease) both;
-}
-@keyframes mm-halo-in {
-  from { opacity: 0; transform: scale(0.86); }
-  to { opacity: 1; transform: scale(1); }
-}
-:root[data-anim="low"] .mm-empty-halo { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .mm-node, .mm-edge, .mm-empty-halo { animation: none; }
+  .mm-node, .mm-edge { animation: none; }
 }
 
 .mm-empty-hint {
   position: absolute;
+  width: min(440px, 90vw);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -252,10 +233,10 @@
   line-height: 17px;
   text-align: center;
 }
-.mm-empty-hint-title { color: var(--mm-text); font-size: 13px; font-weight: 550; letter-spacing: 0.01em; }
+.mm-empty-hint-title { pointer-events: auto; color: var(--mm-text); font-size: 13px; font-weight: 550; letter-spacing: 0.01em; }
 @media (max-height: 545px) {
   .mm-empty-hint > :last-child { display: none; }
 }
 @media (max-height: 505px) {
-  .mm-empty-hint { display: none; }
+  .mm-empty-hint { margin-top: -12px; }
 }

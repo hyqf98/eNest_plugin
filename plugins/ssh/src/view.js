@@ -10,6 +10,7 @@ import './css/index.css'
 import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/workbench.css'
+import '@enest/plugin-kit/dashboard.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'ssh', family: 'workbench', scope: '#root',

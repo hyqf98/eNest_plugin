@@ -12,6 +12,8 @@ export function renderStatusbar({ connection, task, settings, sessionKey, quick,
   const root = document.getElementById('statusbar')
   if (!root) return
   root.replaceChildren()
+  root.hidden = !task
+  if (!task) return
 
   const left = el('div', { class: 'mw-statusbar-left' })
   if (settings) {
@@ -37,5 +39,4 @@ export function renderStatusbar({ connection, task, settings, sessionKey, quick,
     right.append(connectionLatency(sessionKey))
   }
   root.append(left, right)
-  root.hidden = false
 }

@@ -40,7 +40,7 @@ function preferences(value = {}) {
 
 /** 偏好文档里是否仍是旧版默认容量，且用户从未手动改过。 */
 function usesLegacyDefaultLimit(value) {
-  return Number(value?.historyLimit) === LEGACY_DEFAULT_HISTORY_LIMIT
+  return !value?.limitConfigured && Number(value?.historyLimit) === LEGACY_DEFAULT_HISTORY_LIMIT
 }
 
 function validateEntry(value) {
@@ -94,7 +94,7 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
   }
 
   async function writePreferences(next) {
-    await host.private.writeDocument(PREFERENCES_DOCUMENT, next)
+    await host.private.writeDocument(PREFERENCES_DOCUMENT, { ...next, limitConfigured: true })
     currentPreferences = next
   }
 
@@ -270,10 +270,23 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
       await commit(trim(entries, currentPreferences))
       return true
     }
-    if (method === 'history.setPreferences') {
+    if (method === 'history.getPreferences') return structuredClone(currentPreferences)
+    if (method === 'history.previewPreferences' || method === 'history.setPreferences') {
       const next = preferences(args[0])
+      const kept = trim([...entries].sort((a, b) => b.ts - a.ts), next)
+      const removed = entries.length - kept.length
+      if (method === 'history.previewPreferences') return { total: entries.length, removed }
+      // 预览与确认之间仍可复制新内容。裁剪数量变化后，需按新的影响范围重新确认。
+      if (args[1] !== undefined && removed !== args[1]) throw new Error('历史已变化，请重新设置并核对移除数量')
+      const previous = currentPreferences
       await writePreferences(next)
-      await commit(trim(entries, next))
+      if (removed) {
+        try { await commit(kept) }
+        catch (error) {
+          if (entries !== kept) await writePreferences(previous)
+          throw error
+        }
+      }
       return true
     }
     throw new Error('Unknown clipboard background operation')

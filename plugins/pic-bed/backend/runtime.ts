@@ -63,7 +63,7 @@ const shutdownHandlers = new Set<() => void | Promise<void>>()
 let shutdownPromise: Promise<void> | undefined
 
 /** 常驻服务模式能用的宿主控制：没有页面实例，句柄、选择器、确认框与活动租约都不可用。 */
-const SERVICE_HOST_METHODS = new Set(['storage.get', 'storage.set', 'secret.resolve', 'endpoint.allow', 'endpoint.revoke', 'log.write', 'network.resolveProxy'])
+const SERVICE_HOST_METHODS = new Set(['storage.get', 'storage.set', 'storage.keys', 'storage.remove', 'secret.resolve', 'endpoint.allow', 'endpoint.revoke', 'log.write', 'network.resolveProxy'])
 
 export function parentPort(): ParentPort {
   const port = (process as NodeJS.Process & { parentPort?: ParentPort }).parentPort
@@ -158,7 +158,7 @@ export function onShutdown(handler: () => void | Promise<void>): () => void {
   return () => { shutdownHandlers.delete(handler) }
 }
 
-const ALLOWED_WHILE_CLOSING = new Set(['storage.get', 'storage.set', 'activity.release', 'endpoint.revoke', 'log.write'])
+const ALLOWED_WHILE_CLOSING = new Set(['storage.get', 'storage.set', 'storage.remove', 'activity.release', 'endpoint.revoke', 'log.write'])
 
 export function allowedWhileClosing(method: string): boolean {
   return ALLOWED_WHILE_CLOSING.has(method)

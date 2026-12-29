@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { ChildProcess } from 'node:child_process'
-import { isAbsolute } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
+import { assertDshPath } from '@backend/dshPaths'
 import type { DshWorkbenchEvent } from '@backend/contracts/dsh-workbench'
 
 export interface BackendMessagePort {
@@ -10,6 +11,8 @@ export interface BackendMessagePort {
 export interface BackendContext {
   protocolVersion: 1
   appDataPath: string
+  pluginDataPath: string
+  allowLegacyHomeMigration: boolean
   packagePath: string
   appExecPath: string
 }
@@ -63,15 +66,35 @@ export class PluginRuntimeScope {
 
 export function initializeRuntime(messagePort: BackendMessagePort, raw: Record<string, unknown>): void {
   if (scope) throw new Error('backend is already initialized')
-  const next = raw.context as Partial<BackendContext> | undefined
+  const next = raw.context as (Partial<BackendContext> & { extensionRoot?: string }) | undefined
   if (raw.pluginId !== 'com.github.eNest.dsh' || !Number.isSafeInteger(raw.generation) || Number(raw.generation) < 1 || !Number.isSafeInteger(raw.wcId)) {
     throw new Error('invalid backend runtime owner')
   }
   if (next?.protocolVersion !== 1 || ![next.appDataPath, next.packagePath, next.appExecPath].every(value => typeof value === 'string' && isAbsolute(value))) {
     throw new Error('DSH requires a host with native backend control protocol v1; update eNest')
   }
+  // 旧宿主已提供私有扩展根，核对命名空间后沿用与新宿主相同的后端目录。
+  const data = next.appDataPath!
+  const legacyRoot = next.extensionRoot
+  let pluginDataPath = next.pluginDataPath
+  if (pluginDataPath === undefined && legacyRoot !== undefined) {
+    if (typeof legacyRoot !== 'string' || !isAbsolute(legacyRoot)) throw new Error('插件扩展目录无效')
+    const namespace = dirname(assertDshPath(legacyRoot))
+    const owner = createHash('sha256').update(raw.pluginId).digest('hex')
+    if (basename(legacyRoot) !== 'extensions' || basename(namespace) !== owner || basename(dirname(namespace)) !== 'plugin-documents') {
+      throw new Error('插件扩展目录归属不匹配，请升级 eNest')
+    }
+    pluginDataPath = join(namespace, 'backend')
+  }
+  if (pluginDataPath !== undefined && (typeof pluginDataPath !== 'string' || !isAbsolute(pluginDataPath))) {
+    throw new Error('插件数据目录无效')
+  }
   port = messagePort
-  context = Object.freeze({ protocolVersion: 1, appDataPath: next.appDataPath!, packagePath: next.packagePath!, appExecPath: next.appExecPath! })
+  context = Object.freeze({
+    protocolVersion: 1, appDataPath: data, pluginDataPath: assertDshPath(pluginDataPath ?? data),
+    allowLegacyHomeMigration: next.allowLegacyHomeMigration === true && pluginDataPath !== undefined,
+    packagePath: next.packagePath!, appExecPath: next.appExecPath!
+  })
   scope = new PluginRuntimeScope({ pluginId: String(raw.pluginId), generation: Number(raw.generation), wcId: Number(raw.wcId) })
 }
 

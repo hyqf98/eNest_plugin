@@ -58,7 +58,7 @@ export function sessionTabHtml(s, title, details, activeSessionId, subtitle = ''
     '" draggable="true" data-tab="' +
     escapeHtml(s.tabId) +
     '" role="tab" tabindex="' + (active ? '0' : '-1') + '" aria-selected="' + active + '" title="' + escapeHtml(details) + '">' +
-    '<span class="wb-tab-icon" aria-hidden="true">' + iconFilled('terminal', { size: 12 }) + '</span>' +
+    '<span class="wb-tab-icon" aria-hidden="true">' + (s.status === 'connecting' ? '<span class="enest-runner"></span>' : iconFilled('terminal', { size: 12 })) + '</span>' +
     '<span class="wb-tab-copy"><span class="title">' +
     escapeHtml(title) +
     '</span>' + (subtitle ? '<span class="wb-tab-sub">' + escapeHtml(subtitle) + '</span>' : '') + '</span>' +

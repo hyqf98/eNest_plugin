@@ -36,6 +36,7 @@ export function createAppearanceAdapter() {
       appearanceEffect: safeAttribute(appearance.background?.effect || 'none'),
       appearanceTexture: safeAttribute(appearance.background?.texture || 'none'),
       appearanceContinuous: String(appearance.animation?.continuous === true),
+      runner: appearance.animation?.runner === 'courier' ? 'courier' : 'sprout',
       anim: ['low', 'medium', 'high'].includes(appearance.animation?.effective) ? appearance.animation.effective : 'medium',
     }
     for (const [key, value] of Object.entries(attributes)) {

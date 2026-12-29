@@ -2,23 +2,40 @@ import { useEffect, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { loadCover, isFavorited, toggleFavorite } from '../js/api.js'
 
-/** 书籍封面（三级回退：列表 coverUrl → 笔趣阁固定路径（后端按 bookId 推导）→ 详情页 og:image） */
-export function CoverImage({ book, glyph = '书' }) {
-  const [cover, setCover] = useState('')
-  const [failed, setFailed] = useState(false)
+/** 各页面独立刷新当前内容，按钮始终紧邻操作对象。 */
+export function RefreshButton({ label, disabled, onClick }) {
+  return <button type="button" className="pk-iconbtn nh-refresh" title={label} aria-label={label}
+    disabled={disabled} onClick={onClick} dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
+}
+
+/** 同一书位切换书源、书目或封面地址时，丢弃前一张图的加载状态。 */
+export function CoverImage({ book }) {
+  const { sourceKey, cover = '', title } = book
+  const bookId = book.bookId ?? book.id ?? ''
+  return <BookCover key={JSON.stringify([sourceKey, bookId, cover])} sourceKey={sourceKey} bookId={bookId} cover={cover} title={title} />
+}
+
+/** 等图片真正解码成功才撤下文字封面。无图、取图失败和图片损坏均保留书名。 */
+function BookCover({ sourceKey, bookId, cover, title }) {
+  const [url, setUrl] = useState('')
+  const [loaded, setLoaded] = useState(false)
   useEffect(() => {
+    if (!cover && !bookId) return
+    if (/^(?:data:image\/|blob:)/i.test(cover)) {
+      setUrl(cover)
+      return
+    }
     let alive = true
-    setCover(''); setFailed(false)
-    if (!book?.cover && !book?.bookId && !book?.id) { setFailed(true); return }
-    loadCover(book.sourceKey, book.cover || '', book.bookId ?? book.id ?? '').then(
-      url => { if (alive) setCover(url) },
-      () => { if (alive) setFailed(true) }
-    )
+    loadCover(sourceKey, cover, bookId).then(image => {
+      if (alive) setUrl(image)
+    }).catch(() => { /* 书源未提供可用图片，继续显示文字封面。 */ })
     return () => { alive = false }
-  }, [book?.sourceKey, book?.cover, book?.bookId, book?.id])
-  if (cover) return <img src={cover} alt="" loading="lazy" draggable={false} />
-  if (failed) return <span className="nh-card-fallback" aria-hidden>{book?.title?.[0] || glyph}</span>
-  return <span className="nh-card-loading" aria-hidden />
+  }, [sourceKey, cover, bookId])
+  return <>
+    {!loaded && <span className="nh-card-fallback" aria-hidden="true"><span>{title || '未命名书籍'}</span></span>}
+    {url && <img src={url} alt="" loading="lazy" draggable={false} data-loading={!loaded || undefined}
+      onLoad={() => setLoaded(true)} onError={() => { setLoaded(false); setUrl('') }} />}
+  </>
 }
 
 /** 卡片右下角爱心收藏角标（独立小按钮，不触发卡片打开） */
@@ -79,7 +96,7 @@ export function BookCard({ book, onOpen }) {
 
 /** 响应式书籍卡片墙 */
 export function BookGrid({ books, onOpen, empty }) {
-  if (!books?.length) return <div className="nh-empty">{empty ?? '暂无内容'}</div>
+  if (!books?.length) return <div className="pk-empty-state"><span>{empty ?? '暂无内容'}</span></div>
   return (
     <div className="nh-grid">
       {books.map(b => (
@@ -89,55 +106,18 @@ export function BookGrid({ books, onOpen, empty }) {
   )
 }
 
-/** 源选择器（下拉，嵌在浏览页顶行右侧） */
-export function SourcePicker({ sources, value, onChange }) {
-  const enabled = sources.filter(s => s.enabled)
-  if (!enabled.length) return null
-  return (
-    <select
-      className="pk-select-native"
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      aria-label="切换书源"
-      title="切换书源"
-    >
-      {enabled.map(s => (
-        <option key={s.key} value={s.key}>
-          {s.name}{s.group ? `（${s.group}）` : ''}
-        </option>
-      ))}
-    </select>
-  )
+/** 正文到达后，后续请求只占用一行。 */
+export function Loading({ label, compact = false }) {
+  return <div className={compact ? 'pk-loading-state is-compact' : 'pk-loading-state'} role="status">{label}</div>
 }
 
-/** 居中加载态（与漫画屋同款：圆角徽标底 + 圆环 + 文案） */
-export function Loading({ label = '加载中…' }) {
+/** 搜索和整本缓存使用服务端已处理项数。尚未收到总数时沿用等待动画。 */
+export function TaskProgress({ done, total, label }) {
+  const percent = total > 0 ? Math.min(100, Math.round(done / total * 100)) : undefined
   return (
-    <div className="nh-loading" role="status" aria-live="polite">
-      <span className="nh-loading-badge" aria-hidden>
-        <span className="nh-loading-ring" />
-      </span>
-      <span className="nh-loading-text">{label}</span>
-    </div>
-  )
-}
-
-/** 骨架屏（卡片墙占位 + 顶部转圈提示，避免长时间聚合加载时看不出在进行中） */
-export function GridSkeleton({ count = 12, label = '加载中…' }) {
-  return (
-    <div>
-      <div className="nh-skeleton-hint" role="status" aria-live="polite">
-        <span className="nh-loading-ring" aria-hidden />
-        <span>{label}</span>
-      </div>
-      <div className="nh-grid" aria-hidden>
-        {Array.from({ length: count }, (_, i) => (
-          <div className="nh-card nh-card-skeleton" key={i}>
-            <div className="nh-card-cover" />
-          </div>
-        ))}
-      </div>
-    </div>
+    <div className="enest-progress" role="progressbar" aria-label={label}
+      aria-valuenow={percent} data-indeterminate={percent === undefined}
+      style={{ '--enest-progress': `${percent ?? 0}%` }} />
   )
 }
 
@@ -147,7 +127,7 @@ export function LoadMore({ hasMore, loading, onLoad, hint }) {
   return (
     <div className="nh-loadmore">
       <button className="pk-btn pk-btn-sm" onClick={onLoad} disabled={loading}>
-        {loading ? '加载中…' : hint ?? '加载更多'}
+        {loading ? <><span className="enest-runner" aria-hidden="true" />加载中…</> : hint ?? '加载更多'}
       </button>
     </div>
   )

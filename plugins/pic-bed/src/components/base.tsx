@@ -1,21 +1,12 @@
 import type { ReactNode } from 'react'
 
-export function Spinner({ label }: { label?: string }) {
-  return (
-    <div className="pb-spinner" role="status" aria-live="polite">
-      <span className="pb-spinner-ring" aria-hidden="true" />
-      {label ? <span className="pb-spinner-label">{label}</span> : null}
-    </div>
-  )
-}
-
 export function Empty({ icon, title, body, action }: { icon?: ReactNode; title: string; body?: string; action?: ReactNode }) {
   return (
-    <div className="pb-empty">
-      {icon ? <div className="pb-empty-icon">{icon}</div> : null}
-      <h3 className="pb-empty-title">{title}</h3>
-      {body ? <p className="pb-empty-body">{body}</p> : null}
-      {action ? <div className="pb-empty-action">{action}</div> : null}
+    <div className="pk-empty-state pb-empty">
+      {icon ? <div className="pk-empty-icon" aria-hidden="true">{icon}</div> : null}
+      <h3 className="pk-empty-title">{title}</h3>
+      {body ? <p className="pk-empty-hint">{body}</p> : null}
+      {action}
     </div>
   )
 }

@@ -98,13 +98,6 @@
 
 .gt-app .gt-tools { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
 
-.gt-toolbar-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px;
-}
-
 /* ---------- 主体两栏 ---------- */
 
 .gt-body {
@@ -155,7 +148,6 @@
   background: var(--gt-accent-soft);
 }
 
-.plan-handle-glyph { font-size: 13px; line-height: 1; }
 
 .plan-handle-badge {
   min-width: 16px;
@@ -172,11 +164,13 @@
 }
 
 .plan-side-panel {
+  background: var(--gt-surface);
+  background: rgb(from var(--gt-surface) r g b / 1);
   position: absolute;
   left: 0;
   top: calc(100% + 6px);
-  width: 240px;
-  max-height: 60vh;
+  width: min(300px, calc(100vw - 32px));
+  max-height: min(60vh, calc(100vh - 84px));
   border-radius: var(--gt-radius-md);
   box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.3);
   transform: translateY(-6px) scale(0.98);
@@ -447,19 +441,19 @@
 
 .g-month-band {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  inset-block: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
   padding: 0 8px;
   box-sizing: border-box;
   border-left: 1px solid color-mix(in srgb, var(--gt-border) 55%, transparent);
-  overflow: hidden;
+  overflow: clip;
   white-space: nowrap;
 }
 
 .g-month-band span {
+  position: sticky;
+  left: calc(var(--gt-left-col) + 8px);
   font-size: 11px;
   font-weight: 650;
   color: var(--gt-text-2);
@@ -984,25 +978,13 @@
   background: var(--glass-field-bg-focus);
 }
 
-/* ---------- 顶栏补充 ---------- */
-
-.gt-gran {
-  min-width: 34px;
-  border-radius: 8px;
-}
-
-.gt-gran.is-active {
-  background: color-mix(in srgb, var(--gt-accent) 13%, transparent);
-  border-color: color-mix(in srgb, var(--gt-accent) 45%, transparent);
-  color: var(--gt-accent);
-  font-weight: 600;
-}
+/* 时间轴概览左侧预留任务列宽度，缩放和定位操作始终可用。 */
 
 .gt-foot-warn { color: var(--gt-c5, #e11d48); font-weight: 600; }
 
 .gt-zoom-btn {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1024,10 +1006,11 @@
 }
 
 .gt-zoom-group {
-  flex: none;
+  width: var(--gt-left-col);
+  height: 100%;
   display: flex;
   align-items: center;
-  gap: 3px;
+  justify-content: space-evenly;
 }
 /* 时间轴横向滚动条：细而可见，支持左右拖滚 */
 .gantt-scroll {
@@ -1058,8 +1041,6 @@
   border-top: 1px solid color-mix(in srgb, var(--gt-border) 80%, transparent);
   background: var(--pk-glass-inset);
 }
-
-.g-minimap.is-hidden { display: none; }
 
 .g-minimap-track {
   position: absolute;

@@ -3,6 +3,8 @@
 .hm-list-head button { min-height: var(--glass-control-md); }
 .hm-head .hm-settings { flex: none; margin-left: auto; }
 .hm-head .pk-btn { flex: none; }
+.hm-editor:has(.pk-empty-state) { background: transparent; }
+.hm-editor:has(.pk-empty-state) .hm-stats { border-color: transparent; }
 .hm-stats { display: flex; gap: 18px; align-items: center; padding: 8px 18px; color: var(--muted); border-top: 1px solid var(--pk-glass-edge); font-size: 12px; white-space: nowrap; }
 .hm-stats .hm-path { margin-left: auto; }
 @media (max-width: 720px), (max-height: 420px) {
@@ -10,9 +12,48 @@
 }
 @media (max-width: 620px), (max-height: 400px) {
   .hm-app:not(.hm-loading) { gap: 4px; }
-  .hm-row { min-height: 30px; padding: 4px 9px; max-width: 140px; }
+  .hm-row { min-height: 30px; padding: 4px 9px; }
   .hm-head, .hm-text, .hm-stats { padding-inline: 10px; }
   .hm-text { padding-block: 8px; }
   .hm-stats { padding-block: 5px; }
 }
 
+
+/* 窄窗把环境列表收成一个选择器，改名、删除和新建仍在旁边。 */
+@media (min-width: 621px) {
+  #root .hm-list-picker { display: none; }
+}
+@media (max-width: 620px) {
+  #root { padding: 7px; }
+  .hm-app:not(.hm-loading) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .hm-list { min-width: 0; padding: 0; border: 0; background: transparent; }
+  .hm-list-head h2, .hm-list-scroll { display: none; }
+  #root .hm-list-picker { min-width: 0; margin-right: auto; flex: 1; }
+  .hm-list-head > .pk-btn { flex: none; }
+  .hm-stats { gap: 10px; }
+  .hm-head { height: auto; min-height: 40px; padding-block: 4px; flex-wrap: wrap; }
+}
+
+/* 两侧顶栏对齐，写入目标和动作在编辑区底部。 */
+#root .hm-list-head, #root .hm-head { min-height: 44px; height: auto; }
+#root .hm-list-head .pk-btn, #root .hm-head .pk-btn, #root .hm-stats .pk-btn { min-height: 30px; white-space: nowrap; }
+#root .hm-head .hm-settings { margin-left: auto; }
+#root .hm-stats { padding: 8px 12px; flex-wrap: wrap; gap: 4px 8px; white-space: normal; }
+.hm-target { display: flex; flex: 1 1 140px; flex-wrap: wrap; gap: 4px 8px; min-width: 0; overflow-wrap: anywhere; }
+.hm-target > span:first-child { color: var(--text); }
+.hm-input-area .pk-empty-state .pk-btn { pointer-events: auto; margin-top: 8px; }
+.hm-input-area .pk-empty-state code { font-size: 12px; }
+.hm-live-text { font-size: 11px; white-space: nowrap; color: var(--accent); }
+.hm-diff-summary { display: grid; gap: 4px; padding-top: 8px; }
+.hm-diff-summary code { display: block; overflow-wrap: anywhere; }
+#root .hm-notice > span { white-space: normal; }
+@media (width > 780px) {
+  #root .hm-list { padding-top: 0; }
+}
+@media (max-width: 780px) {
+  #root .hm-app:not(.hm-loading) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 8px; }
+  #root .hm-list { min-width: 0; padding: 0; border: 0; background: transparent; }
+  #root .hm-list-head h2, #root .hm-list-scroll { display: none; }
+  #root .hm-list-picker { display: inline-flex; min-width: 0; margin-right: auto; flex: 1; }
+  #root .hm-list-head > .pk-btn { flex: none; }
+}

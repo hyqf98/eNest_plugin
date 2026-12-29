@@ -25,12 +25,12 @@ html[data-pk-glass] .dock { padding: var(--glass-space-2); }
   html[data-pk-glass] .wx-pop { left: clamp(8px, 100% - 352px, 120px); top: 100%; }
 }
 
-/* 小窗比主窗保留更窄的双列空间。切到单列后，月历按实际宽度设定六周高度，
+/* 小窗比主窗保留更窄的双列空间。切到单列后，月历按标题栏下方的实际高度铺满六周，
    黄历随页面一起滚动，取消内层的高度上限和滚动遮罩。 */
 @media (max-width: 740px) {
   html[data-pk-glass] .cal:not([data-mode="quick"]) .cal-body {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(230px, calc(100dvh - 64px), 515px) auto;
+    grid-template-rows: clamp(230px, 100%, 515px) auto;
     overflow-y: auto;
   }
   html[data-pk-glass] .cal-side { max-height: none; min-height: auto; }
@@ -41,7 +41,7 @@ html[data-pk-glass] .dock { padding: var(--glass-space-2); }
 @media (max-width: 599px) {
   html[data-pk-glass] .cal[data-mode="quick"] .cal-body {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(230px, calc(100dvh - 60px), 445px) auto;
+    grid-template-rows: clamp(230px, 100%, 445px) auto;
     overflow-y: auto;
   }
   html[data-pk-glass] .dock { max-height: none; min-height: auto; overflow: visible; }
@@ -101,3 +101,11 @@ html[data-anim="low"] #root * {
   .month-events strong { font: 600 13px var(--serif); color: var(--seal); }
   .month-events button:is(:hover, [aria-pressed=true]) { background: var(--glass-row-selected); }
 }
+
+/* 日历导航和城市操作使用同样的文字按钮高度，小窗将次要入口放入更多。 */
+#root .cal-nav, .cal-more { display: flex; align-items: center; gap: 6px; }
+#root .cal-nav .pk-btn, #root .wx-empty, #root .wc-refresh { min-height: 30px; height: 30px; width: auto; white-space: nowrap; }
+#root .wx-empty span { position: static; width: auto; height: auto; clip-path: none; }
+#root .dock > .pk-btn { align-self: flex-start; flex: none; }
+html[data-pk-glass] .cd-row { grid-template-columns: minmax(0, 1fr) 44px 104px 60px; }
+html[data-pk-glass] :is(.picker-pop, .fp, .pk-dialog-content) { background: linear-gradient(var(--pk-glass-popover), var(--pk-glass-popover)), Canvas; }

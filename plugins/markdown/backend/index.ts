@@ -8,7 +8,7 @@
  *  - 业务数据（config / recent / inbox / themes）全部走 host.request 的
  *    storage.get / storage.set，落宿主统一插件 KV；
  *  - 图片缓存与「存本地」图片是文件型数据，写在宿主授权数据目录
- *    {appDataPath}/markdown/（cache/ 可重建、assets/ 为业务文件）；
+ *    {pluginDataPath}/（cache/ 可重建、assets/ 为业务文件）；
  *  - token 不进 KV 明文：config 只保存 vault secretRef，上传时经
  *    secret.resolve 解出使用，明文不落盘、不回渲染层。
  *
@@ -17,8 +17,9 @@
  *  - 自定义上传脚本在 node:vm 中执行，无 require/process/fs，15s 超时；
  *  - 凭证只经宿主密钥库（vault），脚本明文与错误消息不带 token。
  */
-import { createHash, webcrypto } from 'node:crypto'
-import { readFile, writeFile, mkdir, readdir, stat, rm, copyFile } from 'node:fs/promises'
+import { createHash, randomUUID, webcrypto } from 'node:crypto'
+import { constants } from 'node:fs'
+import { readFile, writeFile, mkdir, readdir, stat, rm, copyFile, lstat, realpath, open } from 'node:fs/promises'
 import { dirname, join, relative, resolve, basename, extname, isAbsolute, sep } from 'node:path'
 import vm from 'node:vm'
 import { documentMethods } from './documents'
@@ -42,8 +43,10 @@ if (!maybePort) throw new Error('This entry requires the eNest utility process')
 const port: ParentPort = maybePort
 
 const PLUGIN_ID = 'com.github.eNest.markdown'
-/** init 握手后冻结的宿主上下文（appDataPath 为宿主授权数据目录） */
-let appDataPath = ''
+/** init 时绑定当前插件的后端目录，旧版图片继续按原引用只读。 */
+let pluginDataPath = ''
+let previousAssets = ''
+let approvedImport = ''
 let allowLegacyHomeMigration = false
 let owner: string | undefined
 
@@ -58,7 +61,7 @@ let hostSequence = 0
 const hostControls = new Map<number, PendingHost>()
 
 function assertReady(): void {
-  if (!owner || !appDataPath) throw new Error('后端尚未就绪，请稍后重试')
+  if (!owner || !pluginDataPath) throw new Error('后端尚未就绪，请稍后重试')
 }
 /** host.request：storage.get/set、secret.resolve 等宿主能力，带超时与在途表 */
 function hostRequest(method: string, params: Record<string, unknown>): Promise<unknown> {
@@ -90,13 +93,18 @@ async function resolveSecret(ref: string): Promise<string> {
 }
 
 /* ---------------- 数据根 ---------------- */
-/** 插件文件数据目录：{appDataPath}/markdown/（宿主授权数据目录，只放 cache 与 assets） */
+/** 插件文件数据目录：{pluginDataPath}/（宿主授权数据目录，只放 cache 与 assets） */
 function dataLocalRoot(): string {
   assertReady()
-  return join(appDataPath, 'markdown')
+  return pluginDataPath
 }
 async function ensureDir(dir: string): Promise<void> {
-  await mkdir(dir, { recursive: true })
+  const root = dataLocalRoot()
+  if (dirname(dir) !== root || await realpath(dirname(root)) !== dirname(root)) throw new Error('图片目录已变化')
+  for (const directory of [root, dir]) {
+    await mkdir(directory, { mode: 0o700 }).catch(error => { if (error.code !== 'EEXIST') throw error })
+    if (!(await lstat(directory)).isDirectory() || await realpath(directory) !== directory) throw new Error('图片目录已变化')
+  }
 }
 
 /* ---------------- 路径授权 ---------------- */
@@ -107,57 +115,63 @@ async function resolveFile(handleId: unknown, access: 'read' | 'write'): Promise
   return path
 }
 
-/** 仅供图片资产使用，不能给文稿授予读写权限。 */
-const grantedPaths = new Set<string>()
-function normalize(p: string): string {
-  return resolve(p)
+/** 配置和文稿里的路径只用于定位。每次访问外部图片都要由宿主按当前实例重新核对目录句柄。 */
+const imageDirectories = new Map<string, string>()
+let directoryRevision = 0
+const normalize = (path: string) => resolve(path)
+const imageExtension = /\.(png|jpe?g|webp|gif|svg|bmp|avif|heic|tiff?|ico)$/i
+
+async function restoreImageDirectories(handles: unknown) {
+  if (!Array.isArray(handles) || handles.length > 33) throw new Error('请重新选择本地图片目录')
+  const revision = ++directoryRevision
+  // 只接受宿主持续授权的引用。保存的路径、导入数据和文件句柄都不能扩展为目录权限。
+  const slots = [...new Set(handles.filter((id): id is string =>
+    typeof id === 'string' && /^directory-grant(?::[\w-]{1,48})?$/.test(id)))]
+  const restored = await Promise.allSettled(slots.map(id => resolveFile(id, 'read')))
+  if (revision !== directoryRevision) throw new Error('图片目录已切换')
+  imageDirectories.clear()
+  restored.forEach((result, index) => {
+    if (result.status === 'fulfilled') imageDirectories.set(result.value, slots[index])
+  })
 }
-function grant(p: string): void {
-  grantedPaths.add(normalize(p))
-}
-/** 授权检查：路径等于已授权项，或位于已授权目录之内；插件自管目录天然放行 */
-function assertAccess(p: string): string {
-  const abs = normalize(p)
-  if (isPluginManaged(abs)) return abs
-  for (const g of grantedPaths) {
-    if (abs === g) return abs
-    const rel = relative(g, abs)
-    if (rel && !rel.startsWith('..') && !isAbsolute(rel)) return abs
+
+async function imageDirectoryHandle(directory: string, access: 'read' | 'write') {
+  const handleId = imageDirectories.get(directory)
+  if (!handleId || await resolveFile(handleId, access) !== directory) {
+    throw new Error('请在设置中选择图片目录并确认授权')
   }
-  throw new Error('路径未授权：请先通过文件选择器或拖拽打开')
+  return handleId
 }
-/** 图片缓存等插件自管路径天然放行 */
-function isPluginManaged(p: string): boolean {
-  const abs = normalize(p)
-  const root = normalize(dataLocalRoot())
-  return abs === root || abs.startsWith(root + sep)
+
+async function regularImage(path: string) {
+  const info = await lstat(path)
+  if (!info.isFile() || info.nlink !== 1 || await realpath(path) !== path) throw new Error('图片路径已变化，请重新选择目录')
+  return path
 }
-/**
- * 持久授权：用户在设置里手输的图片目录，重启后仍需可读（预览要走 assets.readDataUrl）。
- * 记在 config.imageDirs 里（最多 16 个，最近使用的优先），启动时回灌 grantedPaths。
- */
-async function grantPersistent(dir: string): Promise<void> {
-  const abs = normalize(dir)
-  grant(abs)
-  const cfg = await loadConfig()
-  const next = [abs, ...cfg.imageDirs.filter((item) => normalize(item) !== abs)].slice(0, 16)
-  if (next.length !== cfg.imageDirs.length || next.some((item, i) => item !== cfg.imageDirs[i])) {
-    cfg.imageDirs = next
-    await saveConfig(cfg)
+
+/** 预览只读已打开的普通文件，防止文件在路径检查后被替换为链接。 */
+async function readImageBytes(path: string) {
+  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+  try {
+    const [opened, entry, actual] = await Promise.all([file.stat(), lstat(path), realpath(path)])
+    if (!opened.isFile() || opened.nlink !== 1 || !entry.isFile() || actual !== path
+      || opened.dev !== entry.dev || opened.ino !== entry.ino) throw new Error('图片路径已变化，请重新选择目录')
+    return await file.readFile()
+  } finally { await file.close() }
+}
+
+async function readableImage(path: string): Promise<string> {
+  const abs = normalize(path)
+  if (!imageExtension.test(abs)) throw new Error('请选择图片文件')
+  if (dirname(abs) === defaultAssetDir() || dirname(abs) === previousAssets) return regularImage(abs)
+  for (const directory of imageDirectories.keys()) {
+    const rel = relative(directory, abs)
+    if (rel && rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel)) {
+      await imageDirectoryHandle(directory, 'read')
+      return regularImage(abs)
+    }
   }
-}
-/** 启动时回灌持久授权（不阻塞首个请求：调用方 await 一次即可） */
-let grantsLoaded: Promise<void> | null = null
-function ensureGrantsLoaded(): Promise<void> {
-  if (!grantsLoaded) {
-    grantsLoaded = (async () => {
-      try {
-        const cfg = await loadConfig()
-        for (const dir of cfg.imageDirs ?? []) grant(dir)
-      } catch { /* 配置不可读时按无授权处理 */ }
-    })()
-  }
-  return grantsLoaded
+  throw new Error('请在设置中选择图片目录并确认授权')
 }
 
 /* ---------------- 配置（KV：key 'config'） ---------------- */
@@ -175,8 +189,6 @@ interface PluginConfig {
   migrated: boolean
   /** 本地图片目录（用户手输的原始值，如 `~/图片`）；空 = 插件私有 assets */
   imageDir: string
-  /** 持久授权的图片目录（绝对路径）：重启后预览仍可读 */
-  imageDirs: string[]
 }
 const CONFIG_KEY = 'config'
 const defaultConfig = (): PluginConfig => ({
@@ -191,7 +203,6 @@ const defaultConfig = (): PluginConfig => ({
   recentRoots: [],
   migrated: false,
   imageDir: '',
-  imageDirs: [],
 })
 const SCRIPT_TEMPLATE = `// 自定义图床脚本：module.exports = async (ctx) => url 或 { url, markdown }
 // ctx = { fileName, mime, bytes(Uint8Array), config, log }；可用全局：fetch/FormData/Blob/Buffer/crypto/URL/TextEncoder
@@ -238,26 +249,31 @@ function defaultAssetDir(): string {
   return join(dataLocalRoot(), 'assets')
 }
 
-/**
- * 把图片写进指定目录并返回可写进 Markdown 的链接。
- *
- * 目录来源有两类：
- *  - 前端经 `shell.resolvePath({ base: 'data' })` 解析出的绝对路径（用户手输的
- *    `~/图片`、`./assets` 等），必须显式登记授权后才允许写入；
- *  - 未配置时回落到插件私有 assets 目录（天然放行）。
- *
- * 返回 `{ url, dir }`：`dir` 是实际落盘目录（前端用它展示生效路径）。
- */
+/** 默认只在插件私有 assets 内创建图片。外部目录由宿主按可写句柄核对文件名和目标。 */
+async function createAsset(targetDir: string, fileName: string, bytes: Uint8Array) {
+  if (!imageExtension.test(fileName) || basename(fileName) !== fileName) throw new Error('请选择图片文件')
+  const finalPath = join(targetDir, fileName)
+  if (targetDir === defaultAssetDir()) await ensureDir(targetDir)
+  else {
+    const handleId = await imageDirectoryHandle(targetDir, 'write')
+    const target = await hostRequest('files.directoryTarget', { handleId, name: fileName })
+    if (target !== finalPath) throw new Error('图片目录已变化，请重新选择')
+  }
+  await writeFile(finalPath, bytes, { flag: 'wx' })
+  return finalPath
+}
+
 async function saveAssetBytes(docPath: string, fileName: string, bytes: Uint8Array, dir?: string): Promise<{ url: string; dir: string }> {
   const targetDir = dir ? normalize(dir) : defaultAssetDir()
-  // 用户自定义目录：登记为持久授权（等价于用户在设置里明确指定了落盘位置）
-  if (targetDir !== normalize(defaultAssetDir())) await grantPersistent(targetDir)
-  else grant(targetDir)
-  await ensureDir(targetDir)
-  const finalPath = join(targetDir, fileName)
-  if (!isPluginManaged(finalPath)) assertAccess(finalPath)
-  await writeFile(finalPath, bytes)
-  grant(finalPath)
+  // 连续粘贴可能使用同一个文件名。独占创建，遇到同名只用随机后缀重试一次。
+  let finalPath: string
+  try { finalPath = await createAsset(targetDir, fileName, bytes) }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    const ext = extname(fileName)
+    const unique = basename(fileName, ext) + '-' + randomUUID() + ext
+    finalPath = await createAsset(targetDir, unique, bytes)
+  }
 
   const abs = docPath ? normalize(docPath) : ''
   if (abs) {
@@ -271,7 +287,7 @@ async function saveAssetBytes(docPath: string, fileName: string, bytes: Uint8Arr
 /* ---------------- 上传器 ---------------- */
 function extOf(mime: string, fileName: string): string {
   const fromName = extname(fileName)
-  if (fromName) return fromName
+  if (imageExtension.test(fromName)) return fromName
   const map: Record<string, string> = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp', 'image/svg+xml': '.svg', 'image/bmp': '.bmp' }
   return map[mime] ?? '.png'
 }
@@ -419,7 +435,7 @@ async function listTree(root: string, maxDepth = 6): Promise<unknown> {
 
 /* ---------------- 图片资产索引 ---------------- */
 async function indexAssets(docPath: string, docText: string): Promise<unknown> {
-  const abs = assertAccess(docPath)
+  const abs = normalize(docPath)
   const refs: Array<{ raw: string; url: string; kind: 'remote' | 'local' | 'data' | 'missing'; file?: string; size?: number }> = []
   const seen = new Map<string, number>()
   const imgRe = /!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<img[^>]+src=["']([^"']+)["']/gi
@@ -432,7 +448,7 @@ async function indexAssets(docPath: string, docText: string): Promise<unknown> {
     if (/^https?:\/\//i.test(url)) { refs.push({ raw: m[0], url, kind: 'remote' }); continue }
     const localPath = resolve(dirname(abs), decodeURIComponent(url))
     try {
-      const s = await stat(localPath)
+      const s = await stat(await readableImage(localPath))
       refs.push({ raw: m[0], url, kind: 'local', file: localPath, size: s.size })
     } catch {
       refs.push({ raw: m[0], url, kind: 'missing' })
@@ -478,18 +494,22 @@ async function themeIndex(): Promise<string[]> {
   const list = Array.isArray(stored) ? stored.map(cleanThemeName).filter(Boolean) : []
   return [...new Set(list)]
 }
-async function writeThemeCss(name: string, css: string): Promise<void> {
-  // 先写内容再写 index（非原子）：中断最多留下孤儿 key，不影响已列主题
-  await storageSet(themeKey(name), css)
+/** 内容和索引一起交给宿主提交；老宿主沿用兼容写法。 */
+async function commitTheme(name: string, css?: string) {
+  const key = themeKey(name)
   const index = await themeIndex()
-  if (!index.includes(name)) await storageSet(THEME_INDEX_KEY, [...index, name])
+  const names = css === undefined ? index.filter(item => item !== name) : [...new Set([...index, name])]
+  try {
+    await hostRequest('storage.commit', { operations: [
+      css === undefined ? { op: 'remove', key } : { op: 'set', key, value: css },
+      { op: 'set', key: THEME_INDEX_KEY, value: names }
+    ] })
+  } catch (error) {
+    if (!String(error).includes('Unsupported backend host control')) throw error
+    await storageSet(key, css ?? '')
+    await storageSet(THEME_INDEX_KEY, names)
+  }
 }
-async function deleteThemeCss(name: string): Promise<void> {
-  // KV 无删除能力：内容置空 + index 摘除（置空键占位可忽略）
-  await storageSet(themeKey(name), '')
-  await storageSet(THEME_INDEX_KEY, (await themeIndex()).filter((item) => item !== name))
-}
-
 /* ---------------- 旧数据迁移（~/.eNest/plugins/com.github.eNest.markdown） ---------------- */
 /** 旧自管数据目录：仅迁移期读取（读旧数据 + 拷贝 assets），迁移完成后不再 touch */
 function legacyRoot(): string {
@@ -500,6 +520,52 @@ function legacyRoot(): string {
 }
 async function pathExists(p: string): Promise<boolean> {
   try { await stat(p); return true } catch { return false }
+}
+/** 安装目录也可能同名。只在发现旧版业务文件时询问用户，不沿链接读取。 */
+async function legacySource(root: string) {
+  if (!root || await realpath(root).catch(() => '') !== root) return ''
+  const info = await lstat(root, { bigint: true })
+  if (!info.isDirectory()) return ''
+  const entries = await readdir(root, { withFileTypes: true })
+  const exists = entries.some(entry => entry.isFile() && ['config.json', 'recent.json'].includes(entry.name)
+    || entry.isDirectory() && ['inbox', 'themes'].includes(entry.name))
+  return exists ? [info.dev, info.ino, info.birthtimeNs].join(':') : ''
+}
+
+/** 同一来源只弹一次。拒绝与导入成功分别记录，换了来源要重新确认。 */
+let inspection: ReturnType<typeof inspectLegacy> | undefined
+async function inspectLegacy() {
+  const root = legacyRoot()
+  const done = root ? (await loadConfig()).migrated === true : false
+  const source = done ? '' : await legacySource(root)
+  const skipped = { needed: false, done, legacyRoot: root }
+  if (approvedImport !== source) approvedImport = ''
+  if (!source || await storageGet('legacy.declined') === source) return skipped
+  if (source !== approvedImport) {
+    const confirmed = await hostRequest('dialog.confirm', {
+      title: '导入旧版 Markdown 数据', message: '从以下目录导入设置、最近记录、速记和图片？',
+      detail: `${root}\n取消后将保留原文件，启动时跳过这个目录。`
+    })
+    if (confirmed !== true) {
+      await storageSet('legacy.declined', source)
+      return skipped
+    }
+    if (await legacySource(root) !== source) throw new Error('旧版数据目录已变化，请重新确认')
+    approvedImport = source
+  }
+  return { ...skipped, needed: true }
+}
+async function requireApprovedImport() {
+  const root = legacyRoot()
+  if (!approvedImport || await legacySource(root) !== approvedImport) {
+    approvedImport = ''
+    throw new Error('请先确认旧版数据来源')
+  }
+  return root
+}
+async function readLegacyText(path: string) {
+  if (await realpath(path) !== path || !(await lstat(path)).isFile()) throw new Error('旧版文件路径已变化')
+  return readFile(path, 'utf8')
 }
 interface LegacyData {
   config?: Record<string, unknown> | null
@@ -519,7 +585,7 @@ async function legacyExport(): Promise<LegacyData> {
   const empty: LegacyData = { config: null, recent: null, inbox: null, themes: [], assetsDir: root ? join(root, 'assets') : '' }
   if (!root || !(await pathExists(root))) return empty
   const readJsonFile = async <T>(p: string): Promise<T | null> => {
-    try { return JSON.parse(await readFile(p, 'utf8')) as T } catch { return null }
+    try { return JSON.parse(await readLegacyText(p)) as T } catch { return null }
   }
   const config = await readJsonFile<Record<string, unknown>>(join(root, 'config.json'))
   const recent = await readJsonFile<unknown[]>(join(root, 'recent.json'))
@@ -527,18 +593,20 @@ async function legacyExport(): Promise<LegacyData> {
   const inboxTexts: string[] = []
   try {
     const inboxDir = join(root, 'inbox')
+    if (await realpath(inboxDir) !== inboxDir) throw new Error('旧速记目录已变化')
     const files = (await readdir(inboxDir)).filter((f) => /\.md$/i.test(f)).sort()
     for (const f of files) {
-      try { inboxTexts.push(await readFile(join(inboxDir, f), 'utf8')) } catch { /* 单文件损坏跳过 */ }
+      try { inboxTexts.push(await readLegacyText(join(inboxDir, f))) } catch { /* 单文件损坏跳过 */ }
     }
   } catch { /* 无 inbox 目录 */ }
   const themes: Array<{ name: string; css: string }> = []
   try {
     const themesDir = join(root, 'themes')
+    if (await realpath(themesDir) !== themesDir) throw new Error('旧主题目录已变化')
     const files = (await readdir(themesDir)).filter((f) => /\.css$/i.test(f)).sort()
     for (const f of files) {
       try {
-        themes.push({ name: cleanThemeName(f.replace(/\.css$/i, '')), css: await readFile(join(themesDir, f), 'utf8') })
+        themes.push({ name: cleanThemeName(f.replace(/\.css$/i, '')), css: await readLegacyText(join(themesDir, f)) })
       } catch { /* 单文件损坏跳过 */ }
     }
   } catch { /* 无 themes 目录 */ }
@@ -669,7 +737,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   'assets.resolveRelative': async ([docPath, url]) => {
     const abs = String(docPath)
     const decoded = decodeURIComponent(String(url).split(/[?#]/)[0])
-    return assertAccess(resolve(dirname(abs), decoded))
+    return readableImage(resolve(dirname(abs), decoded))
   },
   'assets.readDataUrl': async ([path]) => {
     let target: string
@@ -680,18 +748,18 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
       await ensureDir(cacheDir)
       const key = createHash('sha1').update(p).digest('hex')
       const cached = join(cacheDir, key)
-      try {
-        await stat(cached)
-      } catch {
+      if (!await pathExists(cached)) {
         const res = await fetch(p, { signal: AbortSignal.timeout(20000) })
         if (!res.ok) throw new Error(`下载失败 HTTP ${res.status}`)
-        await writeFile(cached, new Uint8Array(await res.arrayBuffer()))
+        await writeFile(cached, new Uint8Array(await res.arrayBuffer()), { flag: 'wx' }).catch(error => {
+          if (error.code !== 'EEXIST') throw error
+        })
       }
-      target = cached
+      target = await regularImage(cached)
     } else {
-      target = assertAccess(p)
+      target = await readableImage(p)
     }
-    const buf = await readFile(target)
+    const buf = await readImageBytes(target)
     const ext = extname(target).toLowerCase()
     const mime: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.bmp': 'image/bmp' }
     let contentType = mime[ext] ?? 'application/octet-stream'
@@ -719,7 +787,9 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     return { url: saved.url, dir: saved.dir }
   },
   'assets.remove': async ([path]) => {
-    const abs = assertAccess(String(path))
+    const abs = normalize(String(path))
+    if (dirname(abs) !== defaultAssetDir()) throw new Error('仅可删除插件私有目录内的图片')
+    await readableImage(abs)
     await rm(abs, { force: true })
     return { ok: true }
   },
@@ -735,11 +805,11 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     return { css: typeof stored === 'string' ? stored : '' }
   },
   'theme.write': async ([name, css]) => {
-    await writeThemeCss(cleanThemeName(name), String(css))
+    await commitTheme(cleanThemeName(name), String(css))
     return { ok: true }
   },
   'theme.delete': async ([name]) => {
-    await deleteThemeCss(cleanThemeName(name))
+    await commitTheme(cleanThemeName(name))
     return { ok: true }
   },
   'theme.prefs': async () => {
@@ -756,15 +826,10 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
 
   /* —— 旧数据迁移 —— */
   /** 迁移状态探测：旧目录存在且未 migrated 时返回待迁移清单 */
-  'legacy.inspect': async () => {
-    const root = legacyRoot()
-    if (!root) return { needed: false, done: false, legacyRoot: '' }
-    const cfg = await loadConfig()
-    const exists = await pathExists(root)
-    return { needed: exists && !cfg.migrated, done: cfg.migrated, legacyRoot: root }
-  },
+  'legacy.inspect': () => inspection ??= inspectLegacy().finally(() => { inspection = undefined }),
   /** 一次性导出旧目录数据（含 token 明文）；只在迁移期调用 */
   'legacy.export': async () => {
+    await requireApprovedImport()
     return legacyExport()
   },
   /**
@@ -773,8 +838,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
    * KV set 幂等覆盖：中途失败下次启动重试不会损坏已写数据。
    */
   'legacy.commit': async ([payload]) => {
-    const root = legacyRoot()
-    if (!root) throw new Error('当前环境不允许导入用户旧目录')
+    const root = await requireApprovedImport()
     const input = (payload ?? {}) as {
       config?: Record<string, unknown>
       recent?: unknown[]
@@ -787,7 +851,6 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
       const legacy = input.config as Partial<PluginConfig> & { uploaders?: Partial<UploaderConfig> & { github?: Record<string, unknown> } }
       if (Array.isArray(legacy.recentRoots)) cfg.recentRoots = legacy.recentRoots.slice(0, 8)
       if (typeof legacy.imageDir === 'string') cfg.imageDir = legacy.imageDir
-      if (Array.isArray(legacy.imageDirs)) cfg.imageDirs = legacy.imageDirs.slice(0, 16)
       if (typeof legacy.lightTheme === 'string' && legacy.lightTheme) cfg.lightTheme = legacy.lightTheme
       if (typeof legacy.darkTheme === 'string' && legacy.darkTheme) cfg.darkTheme = legacy.darkTheme
       if (legacy.uploaders?.piclist && typeof legacy.uploaders.piclist.server === 'string') cfg.uploaders.piclist.server = legacy.uploaders.piclist.server
@@ -810,30 +873,33 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
       await storageSet(INBOX_KEY, input.inbox)
     }
     for (const theme of Array.isArray(input.themes) ? input.themes : []) {
-      if (theme?.name && typeof theme.css === 'string') await writeThemeCss(cleanThemeName(theme.name), theme.css)
+      if (theme?.name && typeof theme.css === 'string') await commitTheme(cleanThemeName(theme.name), theme.css)
     }
     // 旧 assets 逐文件拷贝到新授权目录（保留原目录不删；旧 cache 不迁）
     if (await pathExists(join(root, 'assets'))) {
       const targetDir = join(dataLocalRoot(), 'assets')
       await ensureDir(targetDir)
-      grant(targetDir)
-      const files = (await readdir(join(root, 'assets'))).filter((f) => !f.startsWith('.'))
-      for (const f of files) {
-        try {
-          const target = join(targetDir, f)
-          if (!(await pathExists(target))) await copyFile(join(root, 'assets', f), target)
-          grant(target)
-        } catch { /* 单文件失败不阻塞迁移（下次重试跳过已存在文件） */ }
+      const sourceDir = join(root, 'assets')
+      if (await realpath(sourceDir) !== sourceDir) throw new Error('旧图片目录已变化')
+      for (const entry of await readdir(sourceDir, { withFileTypes: true })) {
+        if (!entry.isFile() || entry.name.startsWith('.') || !imageExtension.test(entry.name)) continue
+        const target = join(targetDir, entry.name)
+        if (!(await pathExists(target))) {
+          const source = await regularImage(join(sourceDir, entry.name))
+          await copyFile(source, target, constants.COPYFILE_EXCL)
+        }
       }
     }
     cfg.migrated = true
     await saveConfig(cfg)
+    approvedImport = ''
     return { ok: true }
   },
   /** 旧版清理（历史方法保留：只置标记，不再删除任何文件） */
   'legacy.cleanup': async () => {
     const cfg = await loadConfig()
     if (cfg.migrated) return { ok: true, skipped: true }
+    approvedImport = ''
     cfg.migrated = true
     await saveConfig(cfg)
     return { ok: true, skipped: false }
@@ -848,13 +914,12 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
       imageDir: cfg.imageDir || '',
     }
   },
-  /** 设置页展示：登记手输目录（解析由前端 shell.resolvePath 完成）并回报落盘位置 */
-  'images.setDir': async ([abs, raw]) => {
-    if (typeof abs === 'string' && abs.trim()) await grantPersistent(abs.trim())
-    const cfg = await loadConfig()
-    cfg.imageDir = typeof raw === 'string' ? raw.trim() : ''
-    await saveConfig(cfg)
-    return { ok: true, assetsDir: defaultAssetDir(), imageDir: cfg.imageDir }
+  /** 页面只传目录选择结果和宿主签发的引用。启动与导入时都不从普通设置恢复访问权。 */
+  'images.setDir': async ([abs, raw, handles]) => {
+    if (handles !== undefined) await restoreImageDirectories(handles)
+    const dir = typeof abs === 'string' && abs ? abs : defaultAssetDir()
+    if (dir !== defaultAssetDir()) await imageDirectoryHandle(dir, 'write')
+    return { ok: true, assetsDir: defaultAssetDir(), imageDir: typeof raw === 'string' ? raw.trim() : '' }
   },
 }
 
@@ -871,8 +936,8 @@ port.on('message', ({ data: request }) => {
   }
   if (request.type === 'init') {
     if (owner || typeof request.pluginId !== 'string') return
-    // 仿 dsh runtimeContext：校验后冻结宿主上下文（appDataPath 是唯一授权数据目录）
-    const ctx = request.context as { protocolVersion?: unknown; appDataPath?: unknown; allowLegacyHomeMigration?: unknown } | undefined
+    // 仅兼容缺少插件私有目录的旧宿主。
+    const ctx = request.context as { protocolVersion?: unknown; appDataPath?: unknown; pluginDataPath?: unknown; allowLegacyHomeMigration?: unknown } | undefined
     const valid = request.pluginId === PLUGIN_ID
       && Number.isSafeInteger(request.generation) && Number(request.generation) >= 1
       && Number.isSafeInteger(request.wcId)
@@ -880,7 +945,9 @@ port.on('message', ({ data: request }) => {
       && typeof ctx.appDataPath === 'string' && isAbsolute(String(ctx.appDataPath))
     if (!valid) return
     owner = request.pluginId
-    appDataPath = String(ctx.appDataPath)
+    const legacy = join(String(ctx.appDataPath), 'markdown')
+    pluginDataPath = typeof ctx.pluginDataPath === 'string' && isAbsolute(ctx.pluginDataPath) ? ctx.pluginDataPath : legacy
+    previousAssets = join(legacy, 'assets')
     allowLegacyHomeMigration = ctx.allowLegacyHomeMigration === true
     return
   }
@@ -889,8 +956,6 @@ port.on('message', ({ data: request }) => {
     if (!owner || request.pluginId !== owner) throw new Error('Invalid backend owner')
     const handler = methods[request.method ?? '']
     if (!handler) throw new Error(`Unknown backend method: ${request.method}`)
-    // 首次请求前回灌持久授权（图片目录重启后仍可读）
-    await ensureGrantsLoaded()
     return handler(request.args ?? [])
   })().then(
     (data) => port.postMessage({ id: request.id, ok: true, data }),

@@ -64,7 +64,9 @@ onShutdown(async () => {
 async function bootstrap(): Promise<void> {
   const scope = currentScope()
   collector = createCollector()
-  store = new HistoryStore(join(scope.context.appDataPath, 'sysguard', 'history'))
+  const legacy = join(scope.context.appDataPath, 'sysguard', 'history')
+  const managed = scope.context.pluginDataPath
+  store = managed ? new HistoryStore(join(managed, 'history'), legacy) : new HistoryStore(legacy)
   recorder = new HistoryRecorder(store)
   sampler = new Sampler(collector, {
     emit: frame => {
@@ -285,6 +287,13 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
       frames.sort((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))
       const nearest = frames[0]
       return { at: nearest.at, top: nearest.top, distanceMs: Math.abs(nearest.at - at) }
+    }
+    case METHODS.historyLegacy:
+      return historyStore.legacyAvailable(history.configValue())
+    case METHODS.historyImport: {
+      const directory = await historyStore.legacyAvailable(history.configValue())
+      if (!directory || !await confirmWithUser('导入旧版历史', '将旧版性能记录复制到当前插件？仅导入尚未记录的日期，按当前保留规则清理。', directory)) return false
+      return historyStore.importHistory(history.configValue())
     }
     case METHODS.historyClear:
       await historyStore.clear()

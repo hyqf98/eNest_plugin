@@ -1,5 +1,5 @@
 /*
- * glass/grid.css — 表情卡片、骨架屏、角标、悬停动作。
+ * glass/grid.css — 表情卡片、角标、悬停动作。
  * 由 glass.css 聚合，级联顺序不可调换。
  */
 
@@ -44,25 +44,12 @@ html[data-pk-glass] .mm-card-media img {
   background: color-mix(in srgb, var(--text) 4%, transparent);
 }
 
-/* 图片加载占位：淡底 + 转圈，不留白块 */
-/* 占位改成骨架材质：细描边 + 微光扫过，与 .mm-skel-card 同语言。
-   不放转圈——一屏几十个转圈很吵，骨架的稳定感更像系统在加载。 */
 html[data-pk-glass] .mm-card-ph {
-  background:
-    linear-gradient(
-      100deg,
-      color-mix(in srgb, var(--text) 4%, transparent) 40%,
-      color-mix(in srgb, var(--text) 8%, transparent) 50%,
-      color-mix(in srgb, var(--text) 4%, transparent) 60%
-    ),
-    color-mix(in srgb, var(--surface, #ffffff) 40%, transparent);
-  background-size: 200% 100%, 100% 100%;
-  animation: mm-shimmer 1.4s infinite;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
   color: var(--text-3);
 }
 
 html[data-pk-glass] .mm-card-ph.is-error {
-  animation: none;
   background:
     repeating-linear-gradient(
       45deg,
@@ -73,9 +60,6 @@ html[data-pk-glass] .mm-card-ph.is-error {
     ),
     color-mix(in srgb, var(--text) 4%, transparent);
 }
-
-/* 占位里的转圈只在错误态需要文字时出现，正常加载态由骨架扫光承担 */
-html[data-pk-glass] .mm-card-ph .mm-spinner { display: none; }
 
 /* ── 角标：小胶囊，贴卡片圆角内缩 6px ────────────────────── */
 
@@ -165,7 +149,7 @@ html[data-pk-glass] .mm-check svg { width: 11px; height: 11px; }
 
 /* ── 拖拽导入高亮 ─────────────────────────────────────────── */
 
-html[data-pk-glass] .mm-columns.is-drag::after {
+html[data-pk-glass] .mm-body.is-drag::after {
   border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: var(--glass-radius-md);
   background: color-mix(in srgb, var(--surface, #ffffff) 76%, transparent);
@@ -176,33 +160,30 @@ html[data-pk-glass] .mm-columns.is-drag::after {
   color: var(--glass-accent-ink);
 }
 
-/* ── 骨架屏：与真实卡片同形状 ────────────────────────────── */
-
-html[data-pk-glass] .mm-skel-card {
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-md);
-  background:
-    linear-gradient(
-      100deg,
-      color-mix(in srgb, var(--text) 5%, transparent) 40%,
-      color-mix(in srgb, var(--text) 10%, transparent) 50%,
-      color-mix(in srgb, var(--text) 5%, transparent) 60%
-    ),
-    color-mix(in srgb, var(--surface, #ffffff) 40%, transparent);
-  background-size: 200% 100%, 100% 100%;
-}
-
-html[data-pk-glass] .mm-loading-row {
-  gap: var(--glass-space-2);
-  padding: var(--glass-space-4) 0 var(--glass-space-1);
-  font-size: var(--glass-text-base);
-  color: var(--text-2);
-}
-
-html[data-pk-glass] .mm-loading-row.is-more { padding: var(--glass-space-3) 0 var(--glass-space-1); }
-
 html[data-pk-glass] .mm-end {
   padding: var(--glass-space-4) 0 var(--glass-space-1);
   font-size: var(--glass-text-sm);
   color: var(--text-3);
 }
+
+/* 图片本身只负责选择，文字操作与选择框分区。 */
+#root .mm-card { min-height: 76px; }
+#root .mm-choose {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+#root .mm-choose:focus-visible,
+#root .mm-choose[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: inherit; }
+#root .mm-card-actions { pointer-events: none; flex-wrap: wrap; justify-content: flex-end; left: 5px; gap: 3px; }
+#root .mm-card:is(:hover, :focus-within, .is-selected) .mm-card-actions { opacity: 1; transform: none; pointer-events: auto; }
+#root .mm-card .mm-act { min-width: 0; width: auto; height: 28px; padding: 0 6px; font-size: 12px; background: rgb(0 0 0 / 72%); }
+#root .mm-card .mm-act:hover { background: var(--accent); }
+#root .mm-card .mm-check { top: auto; bottom: 8px; pointer-events: none; }
+#root .mm-lightbox-stage { width: min(94vw, 880px); max-width: 94vw; }
+#root .mm-lightbox-img { min-height: 0; }
+#root .mm-lightbox-actions { flex-wrap: wrap; justify-content: flex-end; }
+#root .mm-lightbox-bar { background: var(--bg, Canvas); }

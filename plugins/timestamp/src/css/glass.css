@@ -12,109 +12,11 @@ html[data-pk-glass] #root {
   container: tsapp / inline-size;
 }
 
-html[data-pk-glass] .time-studio {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-frame-gap);
-}
-
-/* 窄窗允许工具栏换行，工作区占用剩余高度。 */
-html[data-pk-glass] .time-studio > header {
-  flex: none;
-  min-height: var(--glass-control-md);
-  flex-wrap: wrap;
-  gap: var(--glass-space-2);
-  padding: 0;
-}
-
-html[data-pk-glass] .workspace {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  overflow: auto;
-  padding-block: var(--glass-space-2);
-}
-
-html[data-pk-glass] .pane-scroll {
-  width: min(100%, 960px);
-  flex: none;
-  min-height: 0;
-  height: auto;
-  max-height: 100%;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--glass-radius);
-  background: var(--pk-glass-panel);
-}
-
-/* 时钟条显示当前时间、时区、偏移和「使用当前时间」。 */
-html[data-pk-glass] .clock-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--glass-space-2);
-  padding: var(--glass-space-4) var(--glass-space-5) 0;
-  border: 0;
-  background: transparent;
-  overflow: visible;
-}
-html[data-pk-glass] .clock-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  margin: 0;
-}
-html[data-pk-glass] .clock-meta > .eyebrow {
-  flex: none;
-  margin: 0;
-  padding: 0;
-  font-size: var(--glass-text-xs);
-  font-weight: var(--glass-weight-medium);
-  letter-spacing: 0.06em;
-  color: var(--text-3);
-  white-space: nowrap;
-}
-html[data-pk-glass] #clock {
-  flex: none;
-  margin: 0;
-  font: var(--glass-weight-semibold) var(--glass-text-md)/1.2 var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  color: var(--text);
-  /* 主样式写了 overflow-wrap: anywhere，flex 行里会被压成竖排。 */
-  overflow-wrap: normal;
-  white-space: nowrap;
-}
-html[data-pk-glass] #clock-zone {
-  flex: none;
-  font-size: var(--glass-text-xs);
-  color: var(--text-3);
-}
-html[data-pk-glass] .pk-badge-mini {
-  padding: 1px var(--glass-space-2);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-pill);
-  font: var(--glass-text-xs) var(--font-mono);
-  color: var(--text-2);
-  background: var(--pk-glass-inset);
-}
-html[data-pk-glass] #root .clock-meta .ghost-wide {
-  margin-left: auto;
-  flex: none;
-  width: auto;
-  color: var(--text);
-  font-size: var(--glass-text-sm);
-  white-space: nowrap;
-}
-/* 世界时钟收进可展开区，默认不占高度 */
+/* 时区速览在表盘下方展开。 */
 html[data-pk-glass] .world {
-  margin: 0;
-  padding: 0;
-  border: 0;
+  margin: 10px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--glass-line);
 }
 html[data-pk-glass] .world summary {
   display: list-item;
@@ -168,67 +70,16 @@ html[data-pk-glass] .zone-picker {
 html[data-pk-glass] .zone-picker input { flex: 1; min-height: var(--glass-control-md); }
 html[data-pk-glass] .zone-picker button { min-height: var(--glass-control-md); padding-inline: var(--glass-space-3); }
 
-/* ── 工作区页面 ─────────────────────────────────────────────── */
-
-/* 主样式给裸 button 写了 12.5px（不在六档字号里）。共享层只覆盖 .pk-btn，
-   这里把裸按钮一并归到 11px 说明档，和页签、预设胶囊同一层级。 */
-html[data-pk-glass] #root button {
-  font-size: var(--glass-text-sm);
-}
-
-html[data-pk-glass] .converter,
-html[data-pk-glass] .batch,
-html[data-pk-glass] .date-math {
-  padding: var(--glass-space-5);
-}
-
-/* ── 顶栏内容 ─────────────────────────────────────────────── */
-
-html[data-pk-glass] .live-dot {
-  width: 6px;
-  height: 6px;
-}
-html[data-pk-glass] .live-label,
-html[data-pk-glass] header time {
-  font-size: var(--glass-text-sm);
-}
-html[data-pk-glass] header time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-
-/* 页签：玻璃分段控件，选中项浮起。 */
-html[data-pk-glass] header nav {
-  margin-left: 0;
-  max-width: 100%;
-  overflow-x: auto;
-}
-html[data-pk-glass] header nav button { flex: none; }
-html[data-pk-glass] header nav button:hover:not([aria-selected="true"]) { background: var(--pk-action-hover); }
-
-/* 暂停按钮 */
-html[data-pk-glass] #pause {
-  margin-left: auto;
-  min-height: var(--glass-control-md);
-  padding: 0 var(--glass-space-3);
-  font-size: var(--glass-text-sm);
-  border-radius: var(--glass-control-radius-sm);
-}
-
-/* ── 转换页 ───────────────────────────────────────────────── */
-
-html[data-pk-glass] .query {
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-space-2);
-}
-html[data-pk-glass] .query > .eyebrow {
-  margin: 0;
-  padding-left: var(--glass-space-1);
-}
+/* 换算、批量和日期共用工具选择与时区。 */
+html[data-pk-glass] #root button { font-size: var(--glass-text-sm); }
+html[data-pk-glass] #root .time-tools .time-mode { font-size: var(--glass-text-base); }
+html[data-pk-glass] #root .time-tools :is(.pk-select-trigger, #zone) { height: var(--glass-control-lg); }
 
 /* ── 双向转换：两个输入框上下排，中间一枚交换钮 ─────────── */
 
 html[data-pk-glass] .swap {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 30px;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "stamp stamp"
     "date swap";
@@ -260,9 +111,9 @@ html[data-pk-glass] #root .swap-button {
   grid-area: swap;
   align-self: end;
   /* 和日期框同高，底边对齐。 */
-  width: 30px;
+  width: auto;
   height: var(--glass-control-lg);
-  min-width: 30px;
+  min-width: 76px;
   min-height: var(--glass-control-lg);
   padding: 0;
   display: grid;
@@ -304,45 +155,6 @@ html[data-pk-glass] #root .swap-input::placeholder {
 html[data-pk-glass] #root .swap-field:last-child .swap-input::placeholder {
   font-size: var(--glass-text-base);
 }
-/* 单位与时区 */
-html[data-pk-glass] .options {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-4);
-  margin: var(--glass-space-3) 0 0;
-  padding-left: var(--glass-space-1);
-  flex-wrap: wrap;
-}
-html[data-pk-glass] .options label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  font-size: var(--glass-text-sm);
-  color: var(--text-2);
-  white-space: nowrap;
-}
-html[data-pk-glass] .options select,
-html[data-pk-glass] .options input,
-html[data-pk-glass] .options .pk-select-trigger {
-  min-height: var(--glass-control-lg);
-  padding: 0 var(--glass-space-3);
-  font-size: var(--glass-text-base);
-  border: 1px solid var(--glass-field-border);
-  border-radius: var(--glass-control-radius);
-  background: var(--glass-field-bg);
-  box-shadow: var(--glass-field-shadow);
-}
-html[data-pk-glass] .options :is(select, input, .pk-select-trigger):hover {
-  border-color: var(--glass-field-border-hover);
-  background: var(--glass-field-bg-hover);
-}
-html[data-pk-glass] .options :is(select, input, .pk-select-trigger):focus-visible {
-  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
-  background: var(--glass-field-bg-focus);
-  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
-}
-html[data-pk-glass] #zone { width: 180px; }
-
 html[data-pk-glass] #error {
   margin: 0;
   padding-left: var(--glass-space-1);
@@ -359,7 +171,7 @@ html[data-pk-glass] .results {
 }
 html[data-pk-glass] #root .result-row {
   display: grid;
-  grid-template-columns: minmax(0, 132px) minmax(0, 1fr) 16px;
+  grid-template-columns: minmax(0, 132px) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--glass-space-3);
   min-height: var(--glass-row-h-roomy);
@@ -397,7 +209,8 @@ html[data-pk-glass] .result-row .value {
 html[data-pk-glass] .result-row .copy-hint {
   margin: 0;
   justify-self: end;
-  opacity: 0;
+  font-size: var(--glass-text-sm);
+  opacity: 1;
   color: var(--text-3);
   transition: opacity var(--pk-speed) ease;
 }
@@ -604,57 +417,64 @@ html[data-pk-glass] .date-math hr {
   border-top: 1px solid var(--glass-line);
   margin: var(--glass-space-5) 0;
 }
-html[data-pk-glass] .date-math > .pk-btn,
-html[data-pk-glass] .date-math .actions .pk-btn {
+html[data-pk-glass] #root .date-math > .pk-btn {
+  width: 100%;
   min-height: var(--glass-control-lg);
+  margin-bottom: var(--glass-space-3);
   border-radius: var(--glass-control-radius);
 }
-html[data-pk-glass] .date-math > .pk-btn { margin-bottom: var(--glass-space-3); }
-html[data-pk-glass] .date-math .actions {
-  display: flex;
-  gap: var(--glass-space-2);
-  margin-top: var(--glass-space-3);
-}
-/* 两个主操作都占满整行，和上面的双列输入框对齐。 */
-html[data-pk-glass] #root .date-math > .pk-btn,
-html[data-pk-glass] #root .date-math .actions .pk-btn:first-child {
-  width: 100%;
-}
-html[data-pk-glass] .date-math .actions .pk-iconbtn { flex: none; }
+.date-math .offset-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.date-math .offset-result output { flex: 1 1 230px; min-width: 0; }
+.date-math .offset-result button { flex: none; }
+.date-math .offset-result:has(button:disabled) output { color: var(--danger); }
+.batch .actions { flex-wrap: wrap; }
 
-/* ── 窄窗 ─────────────────────────────────────────────────── */
-
-@container tsapp (max-width: 620px) {
-  html[data-pk-glass] .pane-scroll { width: 100%; }
-  html[data-pk-glass] :is(.converter, .batch, .date-math) { padding: var(--glass-space-4); }
-  html[data-pk-glass] #root .result-row { grid-template-columns: minmax(0, 112px) minmax(0, 1fr) 16px; gap: var(--glass-space-2); }
-  html[data-pk-glass] #root .template-card { grid-template-columns: minmax(0, 112px) minmax(0, 1fr); gap: var(--glass-space-2); }
+/* 小窗口把表盘缩到数字时钟旁，保留暂停、填入当前时间和模式选择。 */
+@media (max-width: 760px), (max-height: 396px) {
+  .workspace { display: flex; flex-direction: column; overflow: auto; }
+  .clock-panel, .pane-scroll { flex: none; overflow: visible; }
+  .clock-panel { padding: 10px 14px; }
+  .clock-meta { display: flex; align-items: center; gap: 12px; padding: 0; }
+  .clock-face { width: 58px; flex: none; }
+  #clock { font-size: 23px; align-items: flex-start; }
+  #clock span { font-size: 11px; }
+  .clock-actions { margin: 0 0 0 auto; flex: none; }
+  .time-zone { flex-direction: column; align-items: flex-start; gap: 2px; }
+  #clock-zone { max-width: 100%; }
+  html[data-pk-glass] .world { margin-top: 6px; padding-top: 6px; }
+}
+@media (max-width: 730px), (max-height: 490px) {
+  .time-tools { padding: 10px 10px 0; }
+  .converter, .batch, .date-math { padding: 10px; }
+  html[data-pk-glass] #root .swap-field:first-child .swap-input { min-height: 36px; font-size: 16px; }
+  html[data-pk-glass] .swap-field { gap: 3px; }
+  html[data-pk-glass] .results { margin-top: 6px; }
+  html[data-pk-glass] .swap { gap: 4px; }
+}
+@container tsapp (max-width: 550px) {
+  .time-zone { display: none; }
+  html[data-pk-glass] #root .result-row { grid-template-columns: minmax(0, 98px) minmax(0, 1fr) auto; gap: var(--glass-space-2); }
+  html[data-pk-glass] #root .template-card { grid-template-columns: minmax(0, 98px) minmax(0, 1fr); gap: var(--glass-space-2); }
   html[data-pk-glass] .date-math .field-grid { grid-template-columns: minmax(0, 1fr); }
 }
-@container tsapp (max-width: 460px) {
-  html[data-pk-glass] .time-studio > header { gap: var(--glass-space-2); padding-inline: var(--glass-space-3); }
-  html[data-pk-glass] header time { display: none; }
-  html[data-pk-glass] .options { gap: var(--glass-space-2); }
-  html[data-pk-glass] #zone { width: 150px; }
+@container tsapp (max-width: 396px) {
+  .time-tools { flex-wrap: wrap; }
+  .time-tools .options { order: 1; width: 100%; }
+  .time-tools .pk-set-trigger { margin-left: auto; }
+  #zone { flex: 1; }
+  .clock-face { display: none; }
+  .clock-meta { flex-wrap: wrap; gap: 6px; }
 }
 
-/* ── Quick 模式 ───────────────────────────────────────────── */
-
-html[data-pk-glass][data-mode="quick"] #root { padding: var(--glass-space-2); }
-html[data-pk-glass][data-mode="quick"] .time-studio > header { min-height: var(--glass-control-md); }
-html[data-pk-glass][data-mode="quick"] .workspace { padding-block: 0; }
-html[data-pk-glass][data-mode="quick"] .converter,
-html[data-pk-glass][data-mode="quick"] .batch,
-html[data-pk-glass][data-mode="quick"] .date-math { padding: var(--glass-space-3); padding-bottom: var(--glass-space-5); }
-html[data-pk-glass][data-mode="quick"] #root .swap-field:first-child .swap-input {
-  min-height: 44px;
-  font-size: var(--glass-text-lg);
-}
-html[data-pk-glass][data-mode="quick"] .results { margin-top: var(--glass-space-3); }
-html[data-pk-glass][data-mode="quick"] .conversion-extras { display: none; }
-html[data-pk-glass][data-mode="quick"] .templates,
-html[data-pk-glass][data-mode="quick"] .note { display: none; }
-html[data-pk-glass][data-mode="quick"] .options { margin: 0; }
+/* 快捷窗口把时钟收为单行，预留空间给上下键选择的结果。 */
+html[data-mode="quick"] #root { padding: var(--glass-space-2); }
+html[data-mode="quick"] .workspace { display: flex; flex-direction: column; overflow: auto; }
+html[data-mode="quick"] .clock-panel { padding: 4px 10px; flex: none; }
+html[data-mode="quick"] .clock-meta { display: flex; align-items: center; gap: 10px; padding: 0; }
+html[data-mode="quick"] #clock { font-size: 16px; }
+html[data-mode="quick"] .clock-actions { margin: 0 0 0 auto; }
+html[data-mode="quick"] .pane-scroll { flex: 1; overflow: auto; }
+html[data-mode="quick"] :is(.clock-face, #clock span, .world, .conversion-extras, .note) { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   html[data-pk-glass] #time-studio *,
@@ -669,43 +489,4 @@ html[data-anim="low"] .time-studio * {
 }
 @media (forced-colors: active) {
   html[data-pk-glass] #root .result-row.selected { outline: 1px solid Highlight; }
-}
-
-/* 宽窗把输入和时区结果并排，单行时间戳不再独占整个工作区。 */
-html[data-pk-glass] .clock-meta { flex-wrap: wrap; }
-html[data-pk-glass] .pane-scroll > * { flex-shrink: 0; }
-@media (min-width: 820px) {
-  html[data-pk-glass] .converter:not([hidden]) {
-    display: grid;
-    grid-template-columns: minmax(300px, .92fr) minmax(0, 1.08fr);
-    gap: 12px 24px;
-    align-items: start;
-    grid-template-rows: auto auto 1fr;
-  }
-  html[data-pk-glass] .converter .results { grid-column: 2; grid-row: 1 / 4; margin: 0; }
-  html[data-pk-glass] .converter .conversion-extras { grid-column: 1 / -1; }
-  html[data-pk-glass] .clock-panel { padding-bottom: 12px; }
-}
-@media (max-height: 490px), (max-width: 620px) {
-  html[data-pk-glass] .workspace { align-items: flex-start; padding-block: 0; }
-  html[data-pk-glass] .clock-panel { padding: 8px 10px 0; }
-  html[data-pk-glass] .pane-scroll > :is(.converter, .batch, .date-math) { padding: 8px 10px; }
-  html[data-pk-glass][data-mode] #root .swap-field:first-child .swap-input { min-height: 36px; font-size: 16px; }
-  html[data-pk-glass] .swap-field { gap: 3px; }
-  html[data-pk-glass] .options { flex-wrap: wrap; gap: 4px 8px; }
-  html[data-pk-glass][data-mode] .results { margin-top: 6px; }
-  html[data-pk-glass] .swap { gap: 4px; }
-}
-
-/* 当前时区和日期放在同一个色带上，时间变化时数字等宽，其他控件保持位置。 */
-@media (min-width: 820px) and (min-height: 510px) {
-  html[data-pk-glass][data-mode="shell"] .clock-panel {
-    background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 13%, var(--pk-glass-panel)), color-mix(in srgb, var(--accent) 3%, var(--pk-glass-panel)));
-    padding: 20px;
-  }
-  html[data-pk-glass] #clock { display: inline-flex; gap: 14px; align-items: baseline; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.04em; }
-  html[data-pk-glass] #clock span { color: var(--text-2); font-size: 14px; letter-spacing: 0; }
-  html[data-pk-glass] .clock-meta > .eyebrow { display: none; }
-  html[data-pk-glass] .converter .swap { gap: 12px; }
-  html[data-pk-glass] .results { padding-inline-start: 6px; }
 }

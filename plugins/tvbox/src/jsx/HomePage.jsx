@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadHistory } from '../js/api.js'
-import { Empty, ErrorBox, SkeletonRow } from './widgets.jsx'
+import { Empty, ErrorBox } from './widgets.jsx'
 
 /** 一个首页板块：标题 + 横向卡片行 + 「更多」进分类页 */
 function Section({ title, list, onMore, onOpen }) {
@@ -30,13 +30,13 @@ export function HomePage({ sites, onOpenVod, onGoConfig, onPlayResume, onGoCateg
   const [sections, setSections] = useState([])
   const [sourceCount, setSourceCount] = useState(0)
   const [history, setHistory] = useState([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => { void loadHistory().then(setHistory).catch(() => {}) }, [])
 
   useEffect(() => {
-    if (!sites.length) { setSections([]); return }
+    if (!sites?.length) { setSections([]); return }
     let alive = true
     setLoading(true); setError('')
     void (async () => {
@@ -56,12 +56,16 @@ export function HomePage({ sites, onOpenVod, onGoConfig, onPlayResume, onGoCateg
 
   const open = (v) => onOpenVod({ ...v, siteName: v.sources?.length ? `${v.sources[0].siteName}${v.sources.length > 1 ? ` 等${v.sources.length}源` : ''}` : v.siteName })
 
+  if (!sites) return <div className="pk-loading-state" role="status">正在读取影视源…</div>
   if (!sites.length) {
     return (
       <Empty title="暂无影视源" hint="导入配置后，即可浏览和搜索影片。">
         <button className="pk-btn pk-btn-primary" onClick={onGoConfig}>导入配置地址</button>
       </Empty>
     )
+  }
+  if (loading && !history.length && !sections.length) {
+    return <div className="pk-loading-state" role="status">正在加载推荐影片…</div>
   }
 
   return (
@@ -73,13 +77,18 @@ export function HomePage({ sites, onOpenVod, onGoConfig, onPlayResume, onGoCateg
         </div>
       </div>
 
+      {loading && (
+        <div className="pk-loading-state is-compact" role="status">
+          正在加载推荐影片…
+        </div>
+      )}
       {history.length ? (
         <section className="tb-section">
           <div className="tb-section-title"><span className="tb-section-title-text">继续观看</span></div>
           <div className="tb-row">
             {history.slice(0, 12).map(h => (
               <div key={`${h.siteKey}-${h.vodId}`} className="tb-card" onClick={() => onPlayResume(h)}>
-                <div className="tb-card-poster">
+                <div className="tb-card-poster" aria-busy={src === null}>
                   <Poster pic={h.vodPic} siteKey={h.siteKey} name={h.vodName} />
                   {(() => {
                     // 优先实测画质（播放器回写），否则从片名/remarks 提取
@@ -100,7 +109,6 @@ export function HomePage({ sites, onOpenVod, onGoConfig, onPlayResume, onGoCateg
       ) : null}
 
       <ErrorBox error={error} onRetry={() => setSections([])} />
-      {loading && !sections.length ? <SkeletonRow count={6} label="正在聚合各内容源…" /> : null}
 
       {sections.map(sec => (
         <Section
@@ -143,7 +151,7 @@ export function extractQuality(...texts) {
   return null
 }
 
-/** 影片卡片（封面 2:3 + 画质角标 + 多源标识；封面三态：shimmer/图/首字） */
+/** 影片卡片（封面 2:3 + 画质角标 + 多源标识；封面先显示底色，加载失败时显示首字） */
 export function Card({ item, sub, onOpen }) {
   const [src, setSrc] = useState(null)   // null=加载中 ''=失败
   useEffect(() => {
@@ -158,28 +166,23 @@ export function Card({ item, sub, onOpen }) {
   const quality = extractQuality(item.vod_name, item.vod_remarks, sub)
   const multiSource = item.sources?.length > 1
   // 更新状态本身就是画质词时只留左上角标，避免同一张海报上「HD」出现两次
-  const remark = quality && isQualityOnly(item.vod_remarks) ? '' : item.vod_remarks
+  const remark = quality && (isQualityOnly(item.vod_remarks) || quality.label === item.vod_remarks) ? '' : item.vod_remarks
+  const source = multiSource ? `${item.sources.length} 源` : item.sources?.[0]?.siteName
+  const metadata = [source, item.vod_year].filter(Boolean).join(' · ') || item.type_name
   return (
-    <div className="tb-card" onClick={onOpen} title={item.vod_name}>
-      <div className="tb-card-poster">
+    <button type="button" className="tb-card tb-vod-card" onClick={onOpen} title={item.vod_name}>
+      <div className="tb-card-poster" aria-busy={src === null}>
         {src
-          ? <img src={src} alt={item.vod_name} loading="lazy" />
-          : src === null
-            ? <div className="tb-skeleton tb-card-skeleton-fill" />
-            : <div className="tb-card-fallback">{(item.vod_name || '·').slice(0, 1)}</div>}
+          ? <img src={src} alt="" loading="lazy" onError={() => setSrc('')} />
+          : src === null ? null : <div className="tb-card-fallback">{(item.vod_name || '·').slice(0, 1)}</div>}
         {quality ? <span className={`tb-card-quality ${quality.cls}`}>{quality.label}</span> : null}
-        {multiSource ? <span className="tb-card-multisource">{item.sources.length} 源</span> : null}
         {remark ? <span className="tb-card-remark">{remark}</span> : null}
       </div>
       <div className="tb-card-info">
         <div className="tb-card-name">{item.vod_name}</div>
-        <div className="tb-card-sub">
-          {multiSource
-            ? `${item.sources[0].siteName} 等 ${item.sources.length} 源`
-            : (remark || item.vod_year || item.type_name || item.sources?.[0]?.siteName || '')}
-        </div>
+        <div className="tb-card-sub" title={metadata}>{metadata}</div>
       </div>
-    </div>
+    </button>
   )
 }
 

@@ -1,6 +1,4 @@
-/* 局域网传件 — 主题 token 驱动；8px 圆角上限；分段双模式；容器查询单列。
-   层级用阴影编码：投放区与二维码是舞台级（重阴影），面板是结构级（浅阴影）。 */
-
+/* 文件收发共用主面板，设备名与历史独立滚动。 */
 html, body, #root { height: 100%; }
 
 .lan-app {
@@ -13,42 +11,32 @@ html, body, #root { height: 100%; }
   container: lan / inline-size;
 }
 
-/* 发送和接收切换靠左，设置靠右。 */
+/* 面板里只给出反向入口，发送中的队列和日志在切换时保留。 */
 .app-head {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+.app-head h1 { margin: 0 auto 0 0; font-size: 15px; font-weight: 600; }
+.app-head, .device-panel > .block-title {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.device-panel > .block-title { font-size: 15px; color: var(--text); }
+.active-share {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-}
-.app-head .pk-set-trigger { margin-inline-start: auto; }
-
-.mode-seg {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  border-radius: var(--pk-control-radius);
-  background: var(--pk-action-bg);
-}
-.mode-btn {
-  padding: 5px 18px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-2, #666c70);
-  font-size: 13px;
-  transition: background-color var(--pk-speed, 120ms), color var(--pk-speed, 120ms), box-shadow var(--pk-speed, 120ms);
-}
-.mode-btn:hover { color: var(--text, #292c2e); }
-.mode-btn:active { transform: scale(0.97); }
-.mode-btn[aria-selected="true"] {
-  background: var(--glass-row-selected);
-  color: var(--text, #292c2e);
-  font-weight: 600;
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--text, #292c2e) 14%, transparent);
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--glass-line);
 }
 
-/* —— 布局：占满头部以下的全部高度，两列等高 —— */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(190px, 34%, 320px);
@@ -57,8 +45,9 @@ html, body, #root { height: 100%; }
   flex: 1;
   min-height: 0;
 }
-.layout > .stage { container-type: inline-size; overflow: auto; }
-.layout > #receive-panel { overflow: auto; }
+.layout > .stage { container-type: inline-size; }
+.stage > section:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
+#send-panel > .view { min-height: min-content; }
 
 .panel {
   display: flex;
@@ -88,17 +77,18 @@ html, body, #root { height: 100%; }
 }
 .hint { margin: 8px 0 0; font-size: 11px; color: var(--text-3, #82888b); line-height: 1.6; }
 
-/* 拖入或悬停时才提示投放范围，保留拖拽时的边界反馈。 */
+/* 飞机与轨迹提示投放范围，拖拽时加深边线。 */
 .drop-zone {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   flex: 1;
-  min-height: 136px;
+  min-height: clamp(200px, 52vh, 300px);
   gap: 6px;
   padding: 16px 10px;
-  border: 1.5px dashed transparent;
+  border: 1px dashed color-mix(in srgb, var(--accent) 30%, transparent);
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%);
   border-radius: 8px;
   text-align: center;
   cursor: pointer;
@@ -113,33 +103,32 @@ html, body, #root { height: 100%; }
 }
 .drop-zone:focus-visible { outline: 2px solid transparent; outline-offset: 0; border-color: var(--accent, #bd542b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #bd542b) 20%, transparent); }
 .dz-glyph {
-  width: 40px;
-  height: 40px;
-  margin-bottom: 4px;
-  fill: none;
-  stroke: var(--text-3, #82888b);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: stroke var(--pk-speed, 120ms);
+  width: clamp(110px, 32cqw, 188px);
+  max-height: 17vh;
+  margin-bottom: 6px;
+  color: color-mix(in srgb, var(--accent) 78%, #248cf2);
+  fill: currentColor;
+  filter: drop-shadow(0 8px 9px color-mix(in srgb, currentColor 20%, transparent));
 }
-.drop-zone.armed .dz-glyph { stroke: var(--accent, #bd542b); }
-.dz-title { margin: 0; font-size: 14px; font-weight: 600; }
+.dz-glyph .wing { fill: color-mix(in srgb, currentColor 44%, white); }
+.dz-glyph .crease { fill: color-mix(in srgb, currentColor 80%, white); }
+.dz-glyph .fold { fill: color-mix(in srgb, currentColor 75%, #161939); }
+.dz-title { margin: 0; font-size: 16px; font-weight: 600; }
 .dz-sub { margin: 0; font-size: 12px; color: var(--text-2, #666c70); }
 .drop-zone .btn { margin-top: 10px; }
 
-@media (max-height: 480px) {
-  .has-queue .drop-zone {
-    flex: none;
-    flex-direction: row;
-    justify-content: flex-start;
-    min-height: 48px;
-    padding: 8px 10px;
-  }
-  .has-queue .dz-glyph { width: 22px; height: 22px; margin-bottom: 0; }
-  .has-queue .dz-sub { display: none; }
-  .has-queue .drop-zone .btn { margin: 0 0 0 auto; }
+/* 选中后缩小投放区，把高度让给文件队列。 */
+.has-queue .drop-zone {
+  flex: none;
+  flex-direction: row;
+  justify-content: flex-start;
+  min-height: 48px;
+  padding: 8px 10px;
 }
+.has-queue .dz-glyph { width: 36px; margin-bottom: 0; }
+.has-queue .dz-title { font-size: 13px; }
+.has-queue .dz-sub { display: none; }
+.has-queue .drop-zone .btn { margin: 0 0 0 auto; }
 
 /* —— 待发送队列 —— */
 .picked-list {
@@ -214,29 +203,7 @@ html, body, #root { height: 100%; }
 #start-btn { margin-inline-start: auto; min-width: 90px; }
 .field-label { font-size: 12px; color: var(--text-2, #666c70); }
 
-.segmented {
-  display: inline-flex;
-  border: 1px solid var(--border, #d9dfe6);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.segmented button {
-  padding: 5px 9px;
-  border: none;
-  background: transparent;
-  font-size: 12px;
-  color: var(--text-2, #666c70);
-  font-variant-numeric: tabular-nums;
-  transition: background-color var(--pk-speed, 120ms), color var(--pk-speed, 120ms);
-}
-.segmented button:hover { color: var(--text, #292c2e); background: color-mix(in srgb, var(--text, #292c2e) 5%, transparent); }
-.segmented button + button { border-left: 1px solid var(--border, #d9dfe6); }
-.segmented button:active { transform: scale(0.96); }
-.segmented button[aria-pressed="true"] {
-  background: var(--accent, #bd542b);
-  color: var(--accent-contrast, #fff);
-  font-weight: 600;
-}
+.duration-row .pk-select-trigger { min-width: 0; width: 96px; }
 
 /* —— 分享中：码 + 二维码在上，日志吃掉剩余高度 —— */
 .live-grid {
@@ -374,7 +341,10 @@ html, body, #root { height: 100%; }
   .req-log .pk-empty-state:only-child { padding-block: 4px; }
 }
 
-/* —— 接收面板 —— */
+/* 接收端说明与常用目录。 */
+.receive-guide { width: min(100%, 460px); margin: auto; padding-block: 10px; }
+.receive-icon { display: block; color: var(--glass-accent-ink); }
+.receive-guide h2 { margin: 8px 0 14px; font-size: 17px; }
 .steps {
   margin: 0 0 16px;
   padding-left: 18px;
@@ -471,7 +441,7 @@ body #plugin-notice[data-type='error'] {
 }
 @container lan (max-width: 570px) {
   .layout { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; align-content: start; }
-  .layout > .stage { overflow: visible; }
+  .stage > section:not([hidden]) { overflow: visible; flex: auto; }
   .picked-list { max-height: clamp(56px, 100dvh - 234px, 180px); }
   .req-log { max-height: clamp(70px, 100dvh - 296px, 180px); }
   .history-list { max-height: 170px; }
@@ -479,6 +449,6 @@ body #plugin-notice[data-type='error'] {
 
 /* —— 动效降级 —— */
 @media (prefers-reduced-motion: reduce) {
-  .drop-zone, .btn, .mode-btn, .segmented button { transition: none; }
+  .drop-zone, .btn { transition: none; }
   .drop-zone.armed { transform: none; }
 }

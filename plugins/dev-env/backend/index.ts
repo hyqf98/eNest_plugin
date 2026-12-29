@@ -207,7 +207,16 @@ const methods: Record<string, (...args: never[]) => unknown> = {
   'pm.list': (...args: never[]) => {
     const item = argObject(args)
     const adapter = pmAdapter(item.pm)
-    return adapter.listInstalled().then(packages => ({ items: packages }))
+    const warnings: string[] = []
+    return adapter.listInstalled({
+      deferOutdated: item.deferOutdated === true,
+      onWarning: message => warnings.push(message)
+    }).then(items => {
+      if (!warnings.length) return { items }
+      const warning = warnings.join('\n')
+      if (!items.length) throw new Error(warning)
+      return { items, warning }
+    })
   },
 
   'pm.search': (...args: never[]) => {

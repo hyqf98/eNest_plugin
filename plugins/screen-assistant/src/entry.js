@@ -20,7 +20,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.jsx'
 import './ui/pk-ui.css'
-// 顶部导航和设置面板共用工具栏样式，导航在设置页首次打开前就要排版。
+// 快捷拍摄命令与设置面板共用工具栏样式。
 import '@enest/plugin-kit/tool-settings.css'
 
 // 玻璃层必须最后

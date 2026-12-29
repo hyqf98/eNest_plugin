@@ -1,6 +1,6 @@
 /** 从粘贴的启动脚本、VM.command_line 和启动日志里只提取容量与回收参数。原文只在当前弹窗使用。 */
 import { useMemo, useState } from 'react'
-import { Button, Help, Icon, Input, Meter, Modal } from './controls'
+import { Button, Help, Input, Meter, Modal } from './controls'
 import { bytes, startup } from './format'
 import type { Environment, Frame } from './shared/contracts'
 
@@ -75,35 +75,41 @@ export function LaunchTable({ env, frame }: { env: Environment; frame?: Frame })
   )
 }
 
+// 只记录每行提取数量，避免在结果中回显原命令可能携带的业务参数。
+function parseCommand(text: string) {
+  const args: string[] = []
+  const lines: string[] = []
+  const supported = /^-X(?:m[sxn]|ss)\d+[kKmMgGtT]?$|^-XX:(?:[+-][a-zA-Z\d]+|[a-zA-Z\d]+=(?:[\d.]+[kKmMgGtT]?|summary|detail|off|true|false))$/
+  let overflow = false
+  text.split(/\r?\n/).forEach((line, index) => {
+    const parts = line.replace(/["'\\]/g, ' ').split(/\s+/).filter(Boolean)
+    if (!parts.length) return
+    const before = args.length
+    for (const arg of parts) {
+      if (!supported.test(arg)) continue
+      if (args.length < 150) args.push(arg)
+      else overflow = true
+    }
+    const count = args.length - before
+    lines.push('第 ' + (index + 1) + ' 行　已识别 ' + count + ' 项，忽略 ' + (parts.length - count) + ' 项')
+  })
+  return { args, lines, overflow }
+}
+
 export function LaunchTool() {
   const [open, show] = useState(false),
     [command, set] = useState('')
-  const args = useMemo(
-    () =>
-      command
-        .replace(/["'\\\r\n]/g, ' ')
-        .split(/\s+/)
-        .filter((arg) =>
-          /^-X(?:m[sxn]|ss)\d+[kKmMgGtT]?$|^-XX:(?:[+-][a-zA-Z\d]+|[a-zA-Z\d]+=(?:[\d.]+[kKmMgGtT]?|summary|detail|off|true|false))$/.test(
-            arg,
-          ),
-        )
-        .slice(0, 150),
-    [command],
-  )
+  const { args, lines, overflow } = useMemo(() => parseCommand(command), [command])
   const close = () => {
     set('')
     show(false)
   }
   return (
     <>
-      <Button className="launch-tool" onClick={() => show(true)}>
-        <Icon name="terminal" />
-        解析启动命令
-      </Button>
+      <Button className="launch-tool" onClick={() => show(true)}>解析启动命令</Button>
       {open && (
-        <Modal title="解析 JVM 启动命令" close={close} wide>
-          <p>可粘贴完整命令或一组参数。仅在本页提取内存和回收选项，关闭即清空。</p>
+        <Modal title="解析启动命令 · 仅解析文本" close={close} wide>
+          <p>最多输入 64000 字，提取前 150 项内存和回收参数。结果按文本推算，关闭即清空。</p>
           <textarea
             className="pk-input launch-text"
             aria-label="启动命令"
@@ -113,7 +119,10 @@ export function LaunchTool() {
             onChange={(e) => set(e.target.value)}
             placeholder="java -Xms512m -Xmx4g -Xss1m -XX:MaxDirectMemorySize=256m -jar app.jar"
           />
-          {!!command && <LaunchTable env={{ args }} />}
+          {command.length === 64000 && <p role="status">已达到输入上限，只保留了 64000 字。</p>}
+          {overflow && <p role="status">已提取前 150 项，后续参数已忽略。</p>}
+          {!!lines.length && <pre className="launch-lines">{lines.join('\n')}</pre>}
+          {!!args.length && <LaunchTable env={{ args }} />}
         </Modal>
       )}
     </>

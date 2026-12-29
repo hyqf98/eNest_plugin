@@ -9,7 +9,7 @@ import type { ServiceInfo } from '../../shared/contracts'
 
 export function ServicesPage({ search }: { search: string }) {
   const [services, setServices] = useState<ServiceInfo[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [hideSystem, setHideSystem] = useState(true)
@@ -107,7 +107,8 @@ export function ServicesPage({ search }: { search: string }) {
               ))}
             </tbody>
           </table>
-          {!filtered.length && !loading ? <div className="tm-empty"><span className="tm-empty-title">没有匹配的服务</span></div> : null}
+          {!filtered.length && loading && <div className="pk-loading-state" role="status">正在读取服务…</div>}
+          {!filtered.length && !loading && !error ? <div className="pk-empty-state" role="status"><span className="tm-empty-title">没有匹配的服务</span></div> : null}
         </div>
       </div>
     </div>

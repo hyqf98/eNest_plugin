@@ -3,6 +3,7 @@ import type { DbInspection, DbInspectionKind, DbWorkbenchRequest } from '@backen
 import type { QueryResult, TableRef } from '@backend/contracts/ssh-db'
 import { driverDescriptors } from '@backend/driverRuntime'
 import { dbClose, dbExecute, dbCancel, dbTransaction, dbTest, dbScanKeys, dbObjectsList, dbObjectDetails, dbSchemaDescribe, requireSession } from '@backend/dbService'
+import { hasForegroundWork, inSession } from './dbSessionCore'
 import { normalizeLimit } from '@backend/queryPolicy'
 import { cancelComparison, dbCompare, dbCompareStructure } from '@backend/compareRuntime'
 import {
@@ -21,15 +22,18 @@ async function inspect(pluginId: string, sessionKey: string, kind: DbInspectionK
     const counters = Object.entries(runtime).filter(([key, value]) => ['created','activeCount','total','active','waiting','transaction','backendPid'].includes(key) && ['number','boolean'].includes(typeof value))
     return { ...base, state: 'available', columns: [{ name: 'metric' }, { name: 'value' }], rows: [['transport', driver.capabilities.fileBased ? 'local file handle' : driver.clientTransport || 'client connection'], ['active queries', session.running.size], ...counters], note: 'Only eNest client connections are shown. These are not all database-server sessions; cumulative created connections are not current pool size.' }
   }
+  if (session.running.size || session.busyOperation || session.inspection || session.handle.runtime?.transaction) return { ...base, state: 'not-configured', columns: [], rows: [], reason: 'This console is busy or holds a transaction. Open a dedicated monitoring console.' }
+  // 采样不排队，只在空闲时进入。前台工作等待 inSession 的 finally 释放占用后再使用驱动。
+  const read = inSession(session, 'server inspection', async () => driver.inspect?.(session.handle, kind, AbortSignal.any([session.handle.controller!.signal, AbortSignal.timeout(5000)])))
+  session.inspection = read.then(() => {}, () => {})
   try {
-    if (session.running.size || session.busyOperation || session.handle.runtime?.transaction) return { ...base, state: 'not-configured', columns: [], rows: [], reason: 'This console is busy or holds a transaction. Open a dedicated monitoring console.' }
-    const result = await driver.inspect?.(session.handle, kind, AbortSignal.any([session.handle.controller!.signal, AbortSignal.timeout(5000)]))
+    const result = await read
     if (!result) return { ...base, state: 'unsupported', columns: [], rows: [], reason: 'The driver does not implement this inspection.' }
-    return { ...base, state: 'available', columns: result.columns, rows: result.rows, note: kind === 'queries' ? 'Server-provided data: cumulative query digests and local eNest history are distinct; unavailable collectors are not enabled automatically.' : undefined }
+    return { ...base, state: 'available', columns: result.columns, rows: result.rows, truncated: result.truncated, note: kind === 'queries' ? 'Server-provided data: cumulative query digests and local eNest history are distinct; unavailable collectors are not enabled automatically.' : undefined }
   } catch (error) {
     const reason = (error as Error).message
     return { ...base, state: /permission|denied|privilege|authorized/i.test(reason) ? 'permission-denied' : /exist|unknown table|undefined|not found/i.test(reason) ? 'not-configured' : 'error', columns: [], rows: [], reason }
-  }
+  } finally { session.inspection = undefined }
 }
 
 export async function browse(pluginId: string, input: { sessionKey: string; table: TableRef; maxRows?: number; surface?: 'quick' | 'shell' }): Promise<QueryResult> {
@@ -37,10 +41,10 @@ export async function browse(pluginId: string, input: { sessionKey: string; tabl
   const table = input.table
   if (!table?.table) throw new Error('Object name required')
   if (!driver.browseQuery) throw new Error('This driver does not provide object browsing')
-  const browseSql = await driver.browseQuery(session.handle, table, max)
+  const browseSql = await inSession(session, 'table browsing', async () => driver.browseQuery!(session.handle, table, max))
   const result = await dbExecute(pluginId, { sessionKey: input.sessionKey, sql: browseSql, maxRows: max, surface: input.surface })
   if (driver.capabilities.updatableResult) {
-    const detail = await driver.describeTable(session.handle, table, table.table)
+    const detail = await inSession(session, 'object metadata', () => driver.describeTable(session.handle, table, table.table))
     const keyColumns = detail.primaryKey || detail.columns.filter(column => column.primaryKey || column.pk).map(column => column.name)
     const indices = keyColumns.map(name => result.columns.findIndex(column => column.name === name))
     if (keyColumns.length && indices.every(index => index >= 0)) {
@@ -86,7 +90,7 @@ export async function dbWorkbenchService(pluginId: string, request: DbWorkbenchR
       if (session.readOnly) throw new Error('Read-only connections cannot change table design')
       if (!session.driver.tableDesign) throw new Error('This driver does not provide a table designer')
       if (session.handle.runtime?.transaction) throw new Error('Finish the current transaction before applying table design')
-      if (session.running.size || session.busyOperation) throw new Error('Wait for the active query before changing table design')
+      if (hasForegroundWork(session)) throw new Error('Wait for the active query before changing table design')
       if (request.input.confirmed !== true) throw new Error('Review the generated SQL and confirm before applying table design')
       const previewToken = typeof request.input.previewToken === 'string' ? request.input.previewToken : ''
       if (!previewToken) throw new Error('请先预览表设计，再确认执行')

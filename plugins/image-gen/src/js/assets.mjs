@@ -112,9 +112,10 @@ function updateRecords(change) {
     const storage = store().storage
     // Writes cannot use the display-only empty fallback: a failed read must not erase the index.
     const records = await readRecords(storage)
-    change(records)
-    if (storage.commit) await storage.commit([{ op: 'set', key: RECORDS_KEY, value: records }])
+    const updates = await change(records) ?? []
+    if (storage.commit) await storage.commit([{ op: 'set', key: RECORDS_KEY, value: records }, ...updates])
     else {
+      for (const update of updates) await storage.set(update.key, update.value)
       await storage.set(RECORDS_KEY, records)
       if (storage.flush) await storage.flush()
     }
@@ -134,23 +135,25 @@ export async function loadRecords() {
 /** 生成成功后追加一条记录（时间倒序插入队首） */
 export async function attachRecord(record) {
   const snapshot = structuredClone(record)
-  return updateRecords(records => {
-    records.unshift(snapshot)
-    if (records.length > RECORDS_LIMIT) records.length = RECORDS_LIMIT
-  })
-}
-
-/** 删除记录（不动资源本身，资源由调用方显式删除） */
-export async function removeRecord(id) {
-  return updateRecords(records => {
-    const index = records.findIndex(r => r.id === id)
-    if (index >= 0) records.splice(index, 1)
-  })
+  try {
+    return await updateRecords(records => {
+      records.unshift(snapshot)
+      if (records.length > RECORDS_LIMIT) records.length = RECORDS_LIMIT
+    })
+  } catch (error) {
+    // 回执丢失时先确认提交结果，只回收确定没有入库的新图片。
+    const stored = await readRecords(store().storage).catch(() => null)
+    if (stored?.some(item => item.assetId === snapshot.assetId)) return stored
+    if (stored) await deleteAsset(snapshot.assetId).catch(() => {})
+    throw error
+  }
 }
 
 /** 删除指向某资产的全部记录。会话页删图时只知道 assetId；同批多图时一张资产可能对应多条 */
-export async function removeRecordByAsset(assetId) {
-  return updateRecords(records => {
+export async function removeRecordByAsset(assetId, updateSessions) {
+  return updateRecords(async records => {
+    const updates = await updateSessions?.(records.filter(record => record.assetId === assetId))
     for (let i = records.length - 1; i >= 0; i -= 1) if (records[i].assetId === assetId) records.splice(i, 1)
+    return updates
   })
 }

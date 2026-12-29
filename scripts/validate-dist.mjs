@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { lstatSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { resolve, join, dirname, extname, posix } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -10,6 +11,9 @@ import { loadPluginBuildHooks } from './plugin-build-hooks.mjs'
 
 export async function validateDistribution(directory, { release = true, requireRuntime = false, source, repositoryRoot = root, target = 'universal' } = {}) {
   if (requireRuntime && !source) throw new Error('Runtime-specific validation requires the owning plugin source')
+  // 外部工具生成的目录也要先检查清单是包内普通文件，大小沿用宿主安装上限。
+  const manifestFile = localFile(directory, 'plugin.json')
+  if (lstatSync(manifestFile).size > 256 * 1024) throw new Error('plugin.json exceeds 256 KiB')
   const manifest = readManifest(directory), errors = validateManifest(loadManifestValidator(), manifest, manifest.id)
   if (errors.length) throw new Error(errors.join('\n'))
   if (manifest.development) throw new Error('Published manifest must not contain development')
@@ -28,7 +32,7 @@ export async function validateDistribution(directory, { release = true, requireR
       const backend = !!manifest.backend && (relative === 'backend' || relative.startsWith('backend/'))
       const declaredHome = homeEntries.has(relative) || (entry.isDirectory() && [...homeEntries].some(home => home.startsWith(`${relative}/`)))
       const publicAsset = relative === 'assets' || relative.startsWith('assets/')
-      if (!runtime && ((!backend && relative.split('/').some(part => ['src', 'tests', 'node_modules'].includes(part))) || !(backend ? validBackendPath(relative) : validPath(relative)) || (!backend && !declaredHome && !publicAsset && !['plugin.json', 'index.html'].includes(relative)) || /\.(map|tsx?|vue)$/i.test(relative))) throw new Error(`File outside distribution contract: ${relative}`)
+      if (!runtime && ((!backend && relative.split('/').some(part => ['src', 'test', 'tests', 'node_modules'].includes(part))) || !(backend ? validBackendPath(relative) : validPath(relative)) || (!backend && !declaredHome && !publicAsset && !['plugin.json', 'index.html'].includes(relative)) || /\.(map|tsx?|vue)$/i.test(relative))) throw new Error(`File outside distribution contract: ${relative}`)
       if (entry.isDirectory()) await walk(absolute, relative + '/')
       else if (entry.isFile()) files.push(relative)
       else throw new Error(`Non-regular distribution file: ${relative}`)
@@ -71,11 +75,13 @@ export async function validateDistribution(directory, { release = true, requireR
     const hooks = await loadPluginBuildHooks(source)
     await hooks.validateDistribution?.({ source, directory, repositoryRoot, target, release, requireRuntime })
   }
-  return { id: manifest.id, files: files.length }
+  // 打包时用这份已校验的清单与归档内容核对，避免构建工具中途重写文件导致前后不一致。
+  return { id: manifest.id, files: files.length, manifest }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const id of pluginIds()) {
     const source = join(root, 'plugins', id)
-    console.log(await validateDistribution(join(source, 'dist'), { source }))
+    const result = await validateDistribution(join(source, 'dist'), { source })
+    console.log({ id: result.id, files: result.files })
   }
 }

@@ -1,34 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadSearchHistory, saveSearchTerm, removeSearchTerm, clearSearchHistory } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
-import { BookGrid, GridSkeleton, ErrorBox, LoadMore, FavToggle, CoverImage } from './widgets.jsx'
+import { BookGrid, Loading, TaskProgress, RefreshButton, FavToggle, CoverImage } from './widgets.jsx'
 
-/** 浏览页：顶行（页签 + 搜索框）；内容 = 聚合发现 / 聚合分类 / 聚合搜索结果（流式） */
-export function BrowsePage({ sources, latest, onOpenSources, onOpenBook }) {
-  const [tab, setTab] = useState('explore')          // explore | ranking
-  const [searching, setSearching] = useState(null)   // 搜索关键词（非 null 时内容区显示结果）
-  const searchRef = useRef(null)
-
-  // 顶部搜索入口点进来：聚焦浏览页的搜索输入，顺带把结果态切回发现页
-  useEffect(() => {
-    const focus = () => {
-      if (!sources.filter(s => s.enabled).length) {
-        onOpenSources()
-        return
-      }
-      setSearching(null)
-      setTab('explore')
-      requestAnimationFrame(() => searchRef.current?.focus())
-    }
-    window.addEventListener('nh:focus-search', focus)
-    return () => window.removeEventListener('nh:focus-search', focus)
-  }, [sources, onOpenSources])
+/** 浏览模式由左侧目录切换，书源与分类合并为一份目录。 */
+export function BrowsePage({ sources, latest, mode, onOpenSources, onOpenBook, searching, onSearching, searchBox }) {
+  const [filter, setFilter] = useState(null)
+  const [reload, setReload] = useState(0)
+  const [loading, setLoading] = useState(true)
 
   if (!sources.filter(s => s.enabled).length) {
     return (
       <div className="pk-empty-state">
-        <span className="nh-empty-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
+        <span className="nh-empty-glyph pk-empty-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
         <strong className="pk-empty-title">暂无启用的书源</strong>
         <p className="pk-empty-hint">启用书源后，即可浏览和搜索小说。</p>
         <button className="pk-btn pk-btn-primary" onClick={onOpenSources}>管理书源</button>
@@ -36,40 +21,33 @@ export function BrowsePage({ sources, latest, onOpenSources, onOpenBook }) {
     )
   }
 
-  const activeTab = searching ? 'search' : tab
-
+  const explore = !searching && mode === 'browse'
+  const refreshLabel = searching ? '刷新搜索结果' : explore && filter?.kind !== 'category' ? '刷新当前书架' : '刷新分类'
   return (
     <div className="nh-browse">
-      <div className="nh-browse-tabs">
-        <div className="nh-seg-group" role="tablist" aria-label="浏览方式">
-          <button
-            role="tab"
-            aria-selected={activeTab === 'explore'}
-            className={activeTab === 'explore' ? 'nh-seg pk-active' : 'nh-seg'}
-            onClick={() => { setTab('explore'); setSearching(null) }}
-          >发现</button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'ranking'}
-            className={activeTab === 'ranking' ? 'nh-seg pk-active' : 'nh-seg'}
-            onClick={() => { setTab('ranking'); setSearching(null) }}
-          >分类</button>
-        </div>
-        <SearchBox onSearching={setSearching} inputRef={searchRef} />
+      <div className="nh-browse-tools">
+        {searching ? (
+          <button type="button" className="pk-btn pk-btn-ghost" onClick={() => onSearching(null)}>
+            <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />返回{mode === 'browse' ? '书架' : '分类'}
+          </button>
+        ) : explore ? <FilterBar active={filter} onFilter={setFilter} /> : <h2>分类</h2>}
+        <RefreshButton label={refreshLabel} disabled={loading} onClick={() => setReload(value => value + 1)} />
+        {searchBox}
       </div>
-      <div className="nh-browse-scroll">
-        {latest && activeTab === 'explore' && (
+      {/* 只替换正在看的内容，保留书源、分类与搜索框中未提交的文本。 */}
+      <div className="nh-browse-scroll" key={reload}>
+        {latest && explore && !filter && (
           <button className="nh-latest" type="button" onClick={() => onOpenBook(latest)}>
             <span>最近阅读</span><strong>{latest.title}</strong>
             <span>{latest.lastChTitle || latest.author}</span>
           </button>
         )}
         {searching !== null ? (
-          <SearchResults keyword={searching} onOpen={onOpenBook} />
-        ) : tab === 'explore' ? (
-          <ExplorePane onOpen={onOpenBook} />
+          <SearchResults keyword={searching} onOpen={onOpenBook} onLoading={setLoading} />
+        ) : explore ? (
+          <ExplorePane filter={filter} onOpen={onOpenBook} onLoading={setLoading} />
         ) : (
-          <RankingPane onOpen={onOpenBook} />
+          <RankingPane onOpen={onOpenBook} onLoading={setLoading} />
         )}
       </div>
     </div>
@@ -77,8 +55,9 @@ export function BrowsePage({ sources, latest, onOpenSources, onOpenBook }) {
 }
 
 /* ---------------- 顶行搜索框（历史 + 聚合建议 + 模糊匹配下拉） ---------------- */
-function SearchBox({ onSearching, inputRef }) {
-  const [value, setValue] = useState('')
+export function SearchBox({ keyword, onSearching, inputRef }) {
+  const [value, setValue] = useState(keyword ?? '')
+  useEffect(() => { setValue(keyword ?? '') }, [keyword])
   const [history, setHistory] = useState([])
   const [online, setOnline] = useState([])   // 在线建议（书名，聚合全部源）
   const [onlineLoading, setOnlineLoading] = useState(false)
@@ -86,8 +65,7 @@ function SearchBox({ onSearching, inputRef }) {
   const [open, setOpen] = useState(false)
   const [activeIdx, setActiveIdx] = useState(-1)
   const boxRef = useRef(null)
-  const onlineReq = useRef(0)
-  const composing = useRef(false)   // 输入法组合态：拼音未上屏时不触发查询
+  const [composing, setComposing] = useState(false)
 
   useEffect(() => {
     void loadSearchHistory().then(setHistory).catch(() => {})
@@ -100,55 +78,62 @@ function SearchBox({ onSearching, inputRef }) {
     return () => document.removeEventListener('mousedown', onDoc)
   }, [])
 
-  // 在线建议：聚合搜索全部源，收前 6 个去重书名（等待流结束）
-  const queryOnline = useCallback((q) => {
-    const seq = ++onlineReq.current
-    setOnlineLoading(true)
-    call('search.aggregate', [q, 1], { timeoutMs: 25_000 }).then(started => {
-      if (seq !== onlineReq.current) return
-      const streamId = started?.streamId ?? ''
-      if (!streamId) { setOnlineLoading(false); return }
-      const enest = window.enest || window.zapi
-      const titles = []
-      let settled = 0
-      const total = started.total ?? 0
-      const onEvent = ({ event, data }) => {
-        if (event !== 'search.aggregate' || data?.streamId !== streamId) return
-        for (const b of data.books ?? []) {
-          if (titles.length < 8 && !titles.includes(b.title)) titles.push(b.title)
-        }
-        settled++
-        if (settled >= total || data.finished) {
-          enest?.off?.('backend.event', onEvent)
-          if (seq !== onlineReq.current) return
-          setOnline(titles.slice(0, 6))
-          setOnlineLoading(false)
-          setOnlineFailed(false)
-        }
-      }
-      enest?.on?.('backend.event', onEvent)
-    }, () => {
-      if (seq === onlineReq.current) { setOnlineLoading(false); setOnlineFailed(true) }
-    })
-  }, [])
-
-  // 输入防抖 400ms；输入法组合期间（拼音未上屏）不查询
+  // 仅接收当前输入对应的书源建议，关闭或改词时注销上次查询的事件监听。
   useEffect(() => {
     const q = value.trim()
-    if (!q || composing.current) {
-      if (composing.current) return
-      setOnline([]); setOnlineLoading(false); setOnlineFailed(false); return
-    }
-    const timer = setTimeout(() => queryOnline(q), 400)
-    return () => { clearTimeout(timer); }
-  }, [value, queryOnline])
+    const enabled = open && !composing && !!q
+    setOnline([])
+    setOnlineFailed(false)
+    setOnlineLoading(enabled)
+    setActiveIdx(-1)
+    if (!enabled) return
 
-  // 输入法上屏：拿到最终中文再查一次
-  const onCompositionEnd = (e) => {
-    composing.current = false
-    const q = (e.currentTarget.value || '').trim()
-    if (q) queryOnline(q)
-  }
+    const enest = window.enest || window.zapi
+    let cancelled = false
+    let streamId = ''
+    let total = 0
+    let settled = 0
+    let errors = 0
+    const titles = new Set()
+    const onEvent = ({ event, data }) => {
+      if (cancelled || event !== 'search.aggregate' || data?.streamId !== streamId) return
+      if (!data.finished) {
+        settled++
+        if (data.error) errors++
+        for (const book of data.books ?? []) {
+          if (titles.size >= 6) break
+          titles.add(book.title)
+        }
+        if (settled < total) return
+      }
+      enest.off('backend.event', onEvent)
+      setOnline([...titles])
+      setOnlineFailed(errors === total)
+      setOnlineLoading(false)
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const started = await call('search.aggregate', [q, 1], { timeoutMs: 25_000 })
+        if (cancelled) return
+        streamId = started?.streamId
+        total = started?.total ?? 0
+        if (!streamId || !total) {
+          setOnlineLoading(false)
+          return
+        }
+        enest.on('backend.event', onEvent)
+      } catch {
+        if (cancelled) return
+        setOnlineLoading(false)
+        setOnlineFailed(true)
+      }
+    }, 400)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+      enest?.off?.('backend.event', onEvent)
+    }
+  }, [value, composing, open])
 
   // 两段建议：历史记录（本地匹配）与最佳匹配（聚合搜索）
   const histSuggestions = useMemo(() => {
@@ -160,7 +145,8 @@ function SearchBox({ onSearching, inputRef }) {
   const onlineSuggestions = useMemo(() => {
     return online.filter(t => !histSuggestions.some(h => h === t)).slice(0, 6)
   }, [online, histSuggestions])
-  const hasAny = histSuggestions.length > 0 || onlineSuggestions.length > 0 || onlineLoading || value.trim().length > 0
+  const showEmpty = !composing && !onlineLoading && !onlineSuggestions.length && !histSuggestions.length && !!value.trim()
+  const hasAny = histSuggestions.length > 0 || onlineSuggestions.length > 0 || onlineLoading || showEmpty
 
   const submit = (term) => {
     const kw = (term ?? value).trim()
@@ -172,15 +158,16 @@ function SearchBox({ onSearching, inputRef }) {
   }
 
   const onKeyDown = (e) => {
+    if (composing || e.nativeEvent.isComposing) return
+    if (e.key === 'Escape' && open) { e.preventDefault(); setOpen(false); return }
     const all = [...histSuggestions, ...onlineSuggestions]
     if (!open || !all.length) {
       if (e.key === 'Enter') submit()
       return
     }
     if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, all.length - 1)) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx(i => Math.max(i, -1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx(i => Math.max(i - 1, -1)) }
     else if (e.key === 'Enter') { e.preventDefault(); submit(activeIdx >= 0 ? all[activeIdx] : undefined) }
-    else if (e.key === 'Escape') setOpen(false)
   }
 
   return (
@@ -193,19 +180,17 @@ function SearchBox({ onSearching, inputRef }) {
         value={value}
         aria-label="搜索小说"
         onChange={e => {
-          // 组合输入中（拼音阶段）仍更新文本，但标记组合态以抑制在线查询
-          composing.current = e.nativeEvent?.isComposing === true
           setValue(e.target.value)
           setOpen(true)
           setActiveIdx(-1)
         }}
-        onCompositionStart={() => { composing.current = true }}
-        onCompositionEnd={onCompositionEnd}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
       />
       {value && (
-        <button type="button" className="nh-searchbox-clear" aria-label="清空" onClick={() => { setValue(''); inputRef.current?.focus() }}
+        <button type="button" className="nh-searchbox-clear" aria-label="清空" onClick={() => { setValue(''); onSearching(null); inputRef.current?.focus() }}
           dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
       )}
       {open && hasAny && (
@@ -247,11 +232,8 @@ function SearchBox({ onSearching, inputRef }) {
             <>
               <div className="nh-searchbox-drop-head">
                 <span className="pk-muted">最佳匹配</span>
-                {onlineLoading && <span className="nh-searchbox-spin" aria-label="搜索建议加载中" />}
               </div>
-              {onlineLoading && onlineSuggestions.length === 0 && (
-                <div className="nh-searchbox-item nh-searchbox-loading-row">正在从全部书源获取建议…</div>
-              )}
+              {onlineLoading && <Loading compact label="正在获取搜索建议…" />}
               {onlineSuggestions.map((t, i) => (
                 <div
                   key={t}
@@ -267,12 +249,12 @@ function SearchBox({ onSearching, inputRef }) {
                   </span>
                 </div>
               ))}
-              {!onlineLoading && onlineSuggestions.length === 0 && value.trim().length >= 1 && (
-                <div className="nh-searchbox-item nh-searchbox-loading-row">
-                  {onlineFailed ? '未能获取建议，' : '暂无匹配建议，'}按回车搜索「{value.trim()}」
-                </div>
-              )}
             </>
+          )}
+          {showEmpty && (
+            <div className="pk-empty-state is-compact" role="status">
+              <span>{onlineFailed ? '未能获取建议' : '暂无匹配建议'}，按回车搜索「{value.trim()}」</span>
+            </div>
           )}
         </div>
       )}
@@ -287,11 +269,12 @@ function fuzzyMatch(target, q) {
 }
 
 /* ---------------- 搜索结果（聚合：并行查所有源，流式逐源显示） ---------------- */
-function SearchResults({ keyword, onOpen }) {
+function SearchResults({ keyword, onOpen, onLoading }) {
   const [groups, setGroups] = useState([])   // [{sourceKey, sourceName, books, error}]
-  const [progress, setProgress] = useState({ done: 0, total: 0, active: false })
+  const [progress, setProgress] = useState({ done: 0, total: 0, active: true })
   const streamRef = useRef('')
   const reqRef = useRef(0)
+  useEffect(() => onLoading(progress.active), [onLoading, progress.active])
 
   useEffect(() => {
     const enest = window.enest || window.zapi
@@ -316,9 +299,14 @@ function SearchResults({ keyword, onOpen }) {
       r => {
         if (seq !== reqRef.current) return
         streamRef.current = r?.streamId ?? ''
-        setProgress({ done: 0, total: r?.total ?? 0, active: true })
+        // 没有可用来源时，完成事件可能在请求返回前到达。
+        setProgress({ done: 0, total: r?.total ?? 0, active: Boolean(r?.total && r.streamId) })
       },
-      e => { notifyError(e); setProgress({ done: 0, total: 0, active: false }) }
+      e => {
+        if (seq !== reqRef.current) return
+        notifyError(e)
+        setProgress({ done: 0, total: 0, active: false, failed: true })
+      }
     )
     return () => { enest?.off?.('backend.event', onEvent); reqRef.current++ }
   }, [keyword])
@@ -326,17 +314,22 @@ function SearchResults({ keyword, onOpen }) {
   const withResults = groups.filter(g => g.books.length > 0)
   const failed = groups.filter(g => g.error)
   const totalBooks = withResults.reduce((s, g) => s + g.books.length, 0)
-  const idle = !progress.active && groups.length > 0
+  const idle = !progress.active
+  const searchFailed = progress.failed || (failed.length > 0 && failed.length === groups.length)
   const empty = idle && totalBooks === 0
+
+  const progressLabel = progress.total ? `正在搜索 ${progress.done}/${progress.total} 个书源…` : '正在搜索…'
+  const searchProgress = progress.active && (progress.total > 0 ? (
+    <div className="nh-task-progress">
+      <TaskProgress done={progress.done} total={progress.total} label="书源搜索进度" />
+      {progressLabel}
+    </div>
+  ) : <Loading compact={withResults.length > 0} label={progressLabel} />)
+  if (progress.active && !withResults.length) return searchProgress
 
   return (
     <div className={empty ? 'nh-empty-results' : undefined}>
-      {progress.active && (
-        <div className="nh-agg-status pk-muted">
-          <span className="nh-searchbox-spin" aria-hidden /> 并行搜索中 {progress.done}/{progress.total || '?'} 个书源…
-        </div>
-      )}
-      {progress.active && groups.length === 0 && <GridSkeleton />}
+      {searchProgress}
       {withResults.map(g => (
         <section className="nh-part" key={g.sourceKey}>
           <h3 className="nh-part-title">
@@ -347,8 +340,8 @@ function SearchResults({ keyword, onOpen }) {
         </section>
       ))}
       {empty && <div className="pk-empty-state">
-        <strong className="pk-empty-title">暂无搜索结果</strong>
-        <p className="pk-empty-hint">没有找到「{keyword}」相关小说，可以换个关键词试试。</p>
+        <strong className="pk-empty-title">{searchFailed ? '搜索失败' : '暂无搜索结果'}</strong>
+        <p className="pk-empty-hint">{searchFailed ? '请检查数据源后重试。' : `没有找到「${keyword}」相关小说，可以换个关键词试试。`}</p>
       </div>}
       {idle && failed.length > 0 && (
         <div className="nh-agg-failed pk-muted">
@@ -359,117 +352,70 @@ function SearchResults({ keyword, onOpen }) {
   )
 }
 
-/* ---------------- 聚合筛选栏（第一行切源，第二行该源/全部源的分类） ---------------- */
-function FilterBar({ onFilter, active }) {
-  const [dims, setDims] = useState(null)
-  const [picked, setPicked] = useState('')   // '' = 全部源
-
+/** 同一来源的推荐及分类集中在一组。选择来源本身时只展示该来源的推荐。 */
+function FilterBar({ active, onFilter }) {
+  const [groups, setGroups] = useState([])
   useEffect(() => {
     let alive = true
     call('filters.aggregate', [], { timeoutMs: 60_000 }).then(
-      list => { if (alive) setDims(list ?? []) },
-      () => { if (alive) setDims([]) }
+      list => { if (alive) setGroups(list ?? []) },
+      error => { if (alive) notifyError(error) }
     )
     return () => { alive = false }
   }, [])
 
-  if (!dims || !dims.length) return null
-  const current = dims.find(d => d.sourceKey === picked)
-
+  const options = groups.map(group => {
+    const name = group.sourceName
+    const entries = [
+      { kind: 'source', label: name },
+      ...(group.categories ?? []).map(category => ({ kind: 'category', value: category.param, label: category.label })),
+    ]
+    return {
+      key: group.sourceKey,
+      name,
+      entries: entries.map((entry, index) => ({ ...entry, key: group.sourceKey, name, id: group.sourceKey + ':' + index })),
+    }
+  })
   return (
-    <div className="nh-filterbar">
-      {/* 第一行：数据源切换 */}
-      <div className="nh-filter-row nh-filter-sources" role="tablist" aria-label="书源">
-        <button
-          className={!picked ? 'nh-seg pk-active' : 'nh-seg'}
-          onClick={() => { setPicked(''); onFilter(null) }}
-        >全部源</button>
-        {dims.map(d => (
-          <button
-            key={d.sourceKey}
-            className={picked === d.sourceKey ? 'nh-seg pk-active' : 'nh-seg'}
-            onClick={() => { setPicked(d.sourceKey); onFilter(null) }}
-            title={d.sourceName}
-          >
-            {d.sourceName}
-          </button>
+    <div className="nh-filter-picker">
+      <select value={active?.id ?? ''} aria-label="选择书源或分类" onChange={event => {
+        const next = options.flatMap(group => group.entries).find(entry => entry.id === event.target.value)
+        onFilter(next ?? null)
+      }}>
+        <option value="">全部书源</option>
+        {options.map(group => (
+          <optgroup key={group.key} label={group.name}>
+            {group.entries.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+          </optgroup>
         ))}
-      </div>
-
-      {/* 第二行：筛选条件（默认折叠，点「更多」展开） */}
-      <FilterTermsView
-        groups={current ? [current] : dims}
-        active={active}
-        onFilter={onFilter}
-      />
+      </select>
     </div>
   )
 }
 
-/** 筛选条件行：每源一行，默认只显示前 6 项，可展开/收起 */
-function FilterTermsView({ groups, active, onFilter }) {
-  const [expanded, setExpanded] = useState({})
-  const usable = groups.filter(d => (d.rankings?.length ?? 0) + (d.categories?.length ?? 0) > 0)
-  if (!usable.length) return null
-  return (
-    <>
-      {usable.map(d => {
-        const all = [
-          ...d.rankings.map(r => ({ kind: 'ranking', label: r, value: r })),
-          ...d.categories.map(c => ({ kind: 'category', label: c.label, value: c.param })),
-        ]
-        const LIMIT = 6
-        const open = !!expanded[d.sourceKey]
-        const shown = open ? all : all.slice(0, LIMIT)
-        const hidden = all.length - shown.length
-        return (
-          <div className="nh-filter-row nh-filter-terms" key={d.sourceKey}>
-            <span className="nh-filter-source pk-muted" title={d.sourceName}>
-              {d.sourceName}
-            </span>
-            {shown.map(t => (
-              <button
-                key={`${t.kind}-${t.value}`}
-                className={active?.kind === t.kind && active.key === d.sourceKey && active.value === t.value ? 'nh-seg pk-active' : 'nh-seg'}
-                onClick={() => onFilter({ kind: t.kind, key: d.sourceKey, name: d.sourceName, value: t.value, label: t.label })}
-              >{t.label}</button>
-            ))}
-            {hidden > 0 && (
-              <button className="nh-seg nh-filter-more" onClick={() => setExpanded(prev => ({ ...prev, [d.sourceKey]: true }))}>
-                更多 +{hidden}
-              </button>
-            )}
-            {open && all.length > LIMIT && (
-              <button className="nh-seg nh-filter-more" onClick={() => setExpanded(prev => ({ ...prev, [d.sourceKey]: false }))}>
-                收起
-              </button>
-            )}
-          </div>
-        )
-      })}
-    </>
-  )
-}
-
 /* ---------------- 发现（聚合所有源 + 筛选栏） ---------------- */
-function ExplorePane({ onOpen }) {
-  const [filter, setFilter] = useState(null)
+function ExplorePane({ onOpen, filter, onLoading }) {
+  const source = filter?.kind === 'source' ? filter.key : ''
+  const showHome = !filter || !!source
   const [agg, setAgg] = useState({ loading: true, items: [] })
+  const [filtered, setFiltered] = useState({ loading: false, books: [], label: '' })
+  const loading = showHome ? agg.loading : filtered.loading
+  useEffect(() => onLoading(loading), [loading, onLoading])
 
   useEffect(() => {
+    // 分类刷新只请求当前分类。切回推荐时复用已加载的书架。
+    if (!showHome || !agg.loading) return
     let alive = true
-    setAgg({ loading: true, items: [] })
     call('home.aggregate', [], { timeoutMs: 180_000 }).then(
       items => { if (alive) setAgg({ loading: false, items: items ?? [] }) },
       e => { if (alive) { notifyError(e); setAgg({ loading: false, items: [] }) } }
     )
     return () => { alive = false }
-  }, [])
+  }, [showHome, agg.loading])
 
   // 筛选态：按选中维度加载单个源的内容
-  const [filtered, setFiltered] = useState({ loading: false, books: [], label: '' })
   useEffect(() => {
-    if (!filter) { setFiltered({ loading: false, books: [], label: '' }); return }
+    if (!filter || source) { setFiltered({ loading: false, books: [], label: '' }); return }
     let alive = true
     setFiltered({ loading: true, books: [], label: filter.label })
     call('filters.load', [filter.key, filter.kind, filter.value, 1], { timeoutMs: 120_000 }).then(
@@ -477,33 +423,28 @@ function ExplorePane({ onOpen }) {
       e => { if (alive) { notifyError(e); setFiltered({ loading: false, books: [], label: filter.label }) } }
     )
     return () => { alive = false }
-  }, [filter])
+  }, [filter, source])
 
-  const bar = <FilterBar onFilter={setFilter} active={filter} />
-
-  if (filter) {
+  if (filter && !source) {
+    if (filtered.loading) return <Loading label="正在加载分类内容…" />
     return (
-      <div className={filtered.loading || filtered.books.length ? undefined : 'nh-empty-results'}>
-        {bar}
-        {filtered.loading ? <GridSkeleton /> : (
-          <section className="nh-part">
-            <h3 className="nh-part-title">{filter.name} · {filtered.label}<span className="pk-muted nh-timeline-count">{filtered.books.length}</span></h3>
-            <BookGrid books={filtered.books} onOpen={onOpen} empty="该分类没有内容" />
-          </section>
-        )}
+      <div className={filtered.books.length ? undefined : 'nh-empty-results'}>
+        <section className="nh-part">
+          <h3 className="nh-part-title">{filter.name} · {filtered.label}<span className="pk-muted nh-timeline-count">{filtered.books.length}</span></h3>
+          <BookGrid books={filtered.books} onOpen={onOpen} empty="该分类没有内容" />
+        </section>
       </div>
     )
   }
 
-  if (agg.loading) return <div>{bar}<GridSkeleton /><GridSkeleton count={6} /></div>
-  const shown = agg.items.filter(x => x.sections?.length)
+  if (agg.loading) return <Loading label="正在加载推荐内容…" />
+  const shown = agg.items.filter(x => x.sections?.length && (!source || x.sourceKey === source))
   if (!shown.length) return <div className="pk-empty-state">
     <strong className="pk-empty-title">暂无推荐内容</strong>
     <p className="pk-empty-hint">请检查书源是否可访问。</p>
   </div>
   return (
     <div>
-      {bar}
       <div className="nh-parts">
       {shown.map(item => (
         <div key={item.sourceKey}>
@@ -539,8 +480,9 @@ function ExplorePane({ onOpen }) {
 }
 
 /* ---------------- 分类（聚合所有源） ---------------- */
-function RankingPane({ onOpen }) {
+function RankingPane({ onOpen, onLoading }) {
   const [agg, setAgg] = useState({ loading: true, items: [] })
+  useEffect(() => onLoading(agg.loading), [agg.loading, onLoading])
   useEffect(() => {
     let alive = true
     setAgg({ loading: true, items: [] })
@@ -550,9 +492,9 @@ function RankingPane({ onOpen }) {
     )
     return () => { alive = false }
   }, [])
-  if (agg.loading) return <div><GridSkeleton /><GridSkeleton count={6} /></div>
+  if (agg.loading) return <Loading label="正在加载分类内容…" />
   const shown = agg.items.filter(x => x.books?.length)
-  if (!shown.length) return <div className="pk-empty-state">暂无分类内容</div>
+  if (!shown.length) return <div className="pk-empty-state"><span>暂无分类内容</span></div>
   return (
     <div className="nh-parts">
       {shown.map(item => (

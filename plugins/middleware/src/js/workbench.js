@@ -9,7 +9,7 @@ import api from './api.js'
 import { logError, errorText } from '@enest/plugin-kit/log'
 import store from './store.js'
 import { closeContextMenu, emptyState } from './components.js'
-import { renderAll, closeTaskTab, disposePanels, openSettings, watchTabsOverflow } from './tabs.js'
+import { renderAll, closeTaskTab, disposePanels, openSettings, watchTabsOverflow, initializeHome, flushHome } from './tabs.js'
 import { applyTreeWidth, initializeNavigation, closeNavigation, disposeNavigation, focusConnectionNavigation } from './tree.js'
 import { applyWorkbenchPaper } from '@enest/plugin-kit/paper-settings'
 import { refreshDrivers } from './extensions.js'
@@ -75,6 +75,7 @@ async function boot() {
   applyMode(await api.mode())
   await refreshDrivers().catch(() => {})
   await store.load()
+  await initializeHome()
   applyWorkbenchPaper(store.ui.paper)
   // Runtime sessions are opened per surface and per connection.
   initializeNavigation(currentMode())
@@ -98,13 +99,14 @@ async function boot() {
   // renderAll lazily opens the active task.
 
   /* —— 生命周期 —— */
-  api.onEnter(() => {
+  api.onEnter(event => {
+    if (event?.mode && currentMode() !== event.mode) applyMode(event.mode)
     // 从设置页等回到插件：刷新树/页面（连接可能被外部改）
     renderAll()
   })
   api.onBeforeClose(async () => {
     try {
-      await store.flush()
+      await Promise.all([store.flush(), flushHome()])
     } catch { /* ignore */ }
   })
   api.onDestroy(() => {

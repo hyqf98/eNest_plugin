@@ -57,24 +57,25 @@ export function connectionGroupsMarkup({ searchHtml, groups, searchQuery, connec
     : searchQuery
       ? ''
       : connectionCount
-        ? '<div class="nav-tree-state" role="status">未匹配连接或已加载对象</div>'
-        : `<div class="empty-mini"><div class="empty-icon">${svg('connection')}</div><strong>还没有保存连接</strong><p>建立连接后即可浏览对象和运行查询。</p><div class="empty-mini-actions"><button type="button" class="btn sm primary" data-new>${svg('plus')}<span>新建连接</span></button><button type="button" class="btn sm" data-driver-market>浏览数据库驱动</button></div></div>`)
+        ? '<div class="nav-tree-state pk-empty-state is-compact" role="status"><span>未匹配连接或已加载对象</span></div>'
+        : `<div class="empty-mini pk-empty-state"><div class="empty-icon pk-empty-icon">${svg('connection')}</div><strong>还没有保存连接</strong><p>建立连接后即可浏览对象和运行查询。</p><div class="empty-mini-actions"><button type="button" class="btn sm primary" data-new>${svg('plus')}<span>新建连接</span></button><button type="button" class="btn sm" data-driver-market>浏览数据库驱动</button></div></div>`)
 }
 
 export function sessionsMarkup(tabs, activeId) {
   return `<div class="ide-side-pane-head"><span>会话</span><span class="spacer"></span><button type="button" class="nav-icon-button" data-nav="connections" aria-label="返回连接">${svg('chevron')}</button></div><div class="ide-side-pane-body">${tabs.length ? tabs.map((tab) => {
     const running = tab.running, transaction = tab.transaction
-    return `<button type="button" class="ide-side-row ${activeId === tab.id ? 'active' : ''}" data-session-row="${esc(tab.id)}" title="${esc(tab.title)}">${tab.iconHtml}<span class="ide-side-row-copy"><strong>${esc(tab.title)}</strong><span>${esc(tab.description)}</span></span>${running ? svg('running') : transaction ? '<span class="dot" aria-label="事务中"></span>' : ''}</button>`
-  }).join('') : '<div class="ide-side-empty">尚未打开控制台</div>'}</div>`
+    return `<button type="button" class="ide-side-row ${activeId === tab.id ? 'active' : ''}" data-session-row="${esc(tab.id)}" title="${esc(tab.title)}">${tab.iconHtml}<span class="ide-side-row-copy"><strong>${esc(tab.title)}</strong><span>${esc(tab.description)}</span></span>${running ? '<span class="enest-runner" aria-hidden="true"></span>' : transaction ? '<span class="dot" aria-label="事务中"></span>' : ''}</button>`
+  }).join('') : '<div class="pk-empty-state is-compact"><span>尚未打开控制台</span></div>'}</div>`
 }
 
 export function driversMarkup(drivers) {
-  return `<div class="ide-side-pane-head"><span>驱动</span><span class="spacer"></span><button type="button" class="nav-icon-button" data-nav="connections" aria-label="返回连接">${svg('chevron')}</button></div><div class="ide-side-pane-body">${drivers.map((driver) => `<button type="button" class="ide-side-row" data-driver-settings="${esc(driver.id)}"><span class="nav-icon d-${esc(driver.cls)}">${svg('connection')}</span><span class="ide-side-row-copy"><strong>${esc(driver.label)}</strong><span>${esc(driver.detail || '')}</span></span></button>`).join('') || '<div class="ide-side-empty">尚未安装数据库驱动</div>'}</div><div class="ide-side-pane-foot"><button type="button" class="nav-small-button" data-driver-market>打开驱动市场</button></div>`
+  return `<div class="ide-side-pane-head"><span>驱动</span><span class="spacer"></span><button type="button" class="nav-icon-button" data-nav="connections" aria-label="返回连接">${svg('chevron')}</button></div><div class="ide-side-pane-body">${drivers.map((driver) => `<button type="button" class="ide-side-row" data-driver-settings="${esc(driver.id)}"><span class="nav-icon d-${esc(driver.cls)}">${svg('connection')}</span><span class="ide-side-row-copy"><strong>${esc(driver.label)}</strong><span>${esc(driver.detail || '')}</span></span></button>`).join('') || '<div class="pk-empty-state is-compact"><span>尚未安装数据库驱动</span></div>'}</div><div class="ide-side-pane-foot"><button type="button" class="nav-small-button" data-driver-market>打开驱动市场</button></div>`
 }
 
 export function searchResultsMarkup(search, selectedKey) {
   if (!search || !search.query) return ''
-  if (!search.items.length) return `<div class="nav-tree-state" role="status">${search.loading ? '正在搜索未展开的对象…' : '未找到匹配的对象'}</div>`
+  if (!search.items.length && search.loading) return '<div class="pk-loading-state is-compact" role="status">正在搜索未展开的对象…</div>'
+  if (!search.items.length) return '<div class="nav-tree-state pk-empty-state is-compact" role="status"><span>未找到匹配的对象</span></div>'
   return `<section class="nav-group nav-search-results" role="group" aria-label="搜索结果"><div class="nav-group-label">搜索结果 <span class="nav-count">${search.items.length}</span></div>${search.items.map(({ conn, node }) => {
     const selected = selectedKey === node.key, icon = ICON[node.type] ? node.type : 'table'
     return `<div class="nav-tree-row nav-search-row${selected ? ' active' : ''}" data-node-key="${esc(node.key)}" data-search-hit="${esc(conn.id)}"><span class="nav-disclosure-placeholder"></span><button type="button" class="nav-object-main" role="treeitem" data-object="${esc(node.name)}" data-node-key="${esc(node.key)}" data-focus-key="${esc(node.key)}" aria-level="1" aria-selected="${selected}" tabindex="-1" title="${esc(`${conn.name} · ${node.database || ''} · ${node.label}`)}"><span class="nav-object-icon nav-kind-${esc(node.type)}" style="--object:${esc(objectColor(node.type, node.label))}">${svg(icon)}</span><span class="nav-object-label">${esc(node.label)}</span><span class="nav-object-type">${esc([node.database, conn.name].filter(Boolean).join(' · '))}</span></button></div>`
@@ -91,12 +92,12 @@ export function connectionMarkup({ conn, key, open, meta, active, connected, met
 }
 
 export function treeStateMarkup(kind, { message, key, query } = {}) {
-  if (kind === 'unsupported') return `<div class="nav-tree-state" role="status">${esc(message)}</div>`
-  if (kind === 'driver') return '<div class="nav-tree-state" role="status"><span>驱动不可用</span><button type="button" class="nav-small-button" data-driver-market>打开驱动市场</button></div>'
-  if (kind === 'loading') return '<div class="nav-tree-state loading" role="status">正在读取对象…</div>'
-  if (kind === 'error') return `<div class="nav-tree-state error" role="status"><span>${esc(message)}</span><button type="button" class="nav-small-button" data-load-node="${esc(key)}">重试</button></div>`
+  if (kind === 'unsupported') return `<div class="nav-tree-state pk-empty-state is-compact" role="status"><span>${esc(message)}</span></div>`
+  if (kind === 'driver') return '<div class="nav-tree-state pk-empty-state is-compact" role="status"><span>驱动不可用</span><button type="button" class="nav-small-button" data-driver-market>打开驱动市场</button></div>'
+  if (kind === 'loading') return '<div class="pk-loading-state is-compact" role="status">正在读取对象…</div>'
+  if (kind === 'error') return `<div class="nav-tree-state error pk-empty-state is-compact" role="status"><span>${esc(message)}</span><button type="button" class="nav-small-button" data-load-node="${esc(key)}">重试</button></div>`
   if (kind === 'unloaded') return `<div class="nav-tree-state"><button type="button" class="nav-small-button" data-load-node="${esc(key)}">读取对象</button></div>`
-  return `<div class="nav-tree-state">${query ? '没有匹配的已加载对象' : '没有可见对象'}</div>`
+  return `<div class="nav-tree-state pk-empty-state is-compact"><span>${query ? '没有匹配的已加载对象' : '没有可见对象'}</span></div>`
 }
 
 export function treeRowMarkup({ node, key, depth, open, selected, icon, childrenHtml }) {

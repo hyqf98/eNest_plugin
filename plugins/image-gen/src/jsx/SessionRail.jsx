@@ -5,7 +5,38 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { MoreMenu } from '../ui/index.jsx'
-import { PlusIcon } from '../ui/icons.jsx'
+import { GalleryIcon, LightbulbIcon, MessageIcon, PanelLeftIcon } from '../ui/icons.jsx'
+
+const views = [
+  { id: 'chat', label: '会话', Icon: MessageIcon },
+  { id: 'inspiration', label: '灵感', Icon: LightbulbIcon },
+  { id: 'library', label: '预览库', Icon: GalleryIcon },
+]
+
+/** 在三个视图之间保留同一组可聚焦的工具，历史列表独立开合。 */
+export function StudioNav({ view, onView, railCollapsed, onToggleRail, onSettings }) {
+  const railLabel = railCollapsed ? '展开会话列表' : '收起会话列表'
+  return (
+    <nav className="ig-studio-nav" aria-label="创作工具">
+      <button type="button" className="ig-icon-btn pk-iconbtn" title={railLabel} aria-label={railLabel}
+        aria-expanded={!railCollapsed} aria-controls="ig-session-rail" onClick={onToggleRail}>
+        <PanelLeftIcon size={17} />
+      </button>
+      <div className="ig-studio-tools" role="group" aria-label="视图">
+        {views.map(({ id, label, Icon }) => (
+          <button key={id} type="button" className="ig-studio-page" title={label} aria-label={label}
+            aria-pressed={view === id} onClick={() => onView(id)}>
+            <Icon size={19} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+      <button type="button" className="ig-studio-page" title="设置" aria-label="打开设置" onClick={onSettings}>
+        设置
+      </button>
+    </nav>
+  )
+}
 
 function timeLabel(at) {
   if (!at) return ''
@@ -64,14 +95,14 @@ export function SessionRail({ sessions, activeId, onSelect, onNew, onDelete, onR
   return (
     <aside id="ig-session-rail" className="ig-rail" aria-label="会话列表">
       <div className="ig-rail-head">
-        <span className="ig-rail-title">会话</span>
-        <button type="button" className="ig-icon-btn pk-iconbtn" title="新建会话" aria-label="新建会话" onClick={onNew}>
-          <PlusIcon size={16} />
+        <span className="ig-rail-title">历史会话</span>
+        <button type="button" className="pk-btn" title="新建会话" aria-label="新建会话" onClick={onNew}>
+          新建会话
         </button>
       </div>
       <div className="ig-rail-list">
         {sessions.length === 0 && (
-          <div className="pk-empty-state" data-empty-align="center" role="status">暂无会话</div>
+          <div className="pk-empty-state is-compact" role="status"><span>暂无会话</span></div>
         )}
         {sessions.map(s => (
           <div key={s.id} className={`ig-rail-item ${s.id === activeId ? 'active' : ''}`}

@@ -65,7 +65,15 @@ export async function importAssets() {
   if (!mode) return
 
   if (mode === 'replace') {
-    store.state.profiles = []
+    // 先检查整批目标，避免清空后才发现有正在用的连接。保留同标识的旧档案供写入时核对地址。
+    const ids = new Set()
+    for (const profile of profiles) {
+      if (!profile?.host || !profile.id) continue
+      const issue = store.profileEditIssue(profile)
+      if (issue) return toast(issue, 'warn')
+      ids.add(profile.id)
+    }
+    store.state.profiles = store.state.profiles.filter(profile => ids.has(profile.id))
     store.state.groups = []
   }
   for (const g of groups) {

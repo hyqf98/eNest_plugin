@@ -28,7 +28,9 @@ const escapeHtmlLocal = (value) =>
 
 export function App() {
   const bodyRef = useRef(null)
+  const toolbarRef = useRef(null)
   const kitRef = useRef(null)
+  const listOrigin = useRef({ hash: '#/', top: 0, id: '' })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const display = usePreferences('display.v1', DISPLAY_DEFAULTS, normalizeDisplay)
 
@@ -36,42 +38,48 @@ export function App() {
   const kit = kitRef.current
 
   const onNavigate = useCallback((hash) => {
+    if (hash.startsWith('#/pets/') && !location.hash.startsWith('#/pets/')) {
+      listOrigin.current = {
+        hash: location.hash || '#/', top: bodyRef.current?.scrollTop || 0,
+        id: decodeURIComponent(hash.slice('#/pets/'.length))
+      }
+    }
     if (location.hash === hash) routeRef.current()
     else location.hash = hash
   }, [])
 
   /** 详情页渲染（原 detail.js renderDetail 逐行等价：容器换成 ref 目标） */
   const renderDetailInto = useCallback(async (body, petId) => {
-    body.innerHTML = '<div class="pk-empty-state" role="status">正在加载宠物详情…</div>'
+    body.innerHTML = '<div class="pk-loading-state" role="status">正在加载宠物详情…</div>'
     let pet
     try {
       pet = await getPet(petId)
       if (!body.isConnected) return
     } catch (err) {
-      body.innerHTML = `<div class="pk-empty-state" role="alert"><strong class="pk-empty-title">无法加载宠物详情</strong><p class="pk-empty-hint">${escapeHtmlLocal(err.message)}</p><button type="button" class="cp-btn" data-back>返回宠物市场</button></div>`
-      body.querySelector('[data-back]').addEventListener('click', () => { location.hash = '#/' })
+      body.innerHTML = `<div class="pk-empty-state" role="alert"><strong class="pk-empty-title">无法加载宠物详情</strong><p class="pk-empty-hint">${escapeHtmlLocal(err.message)}</p></div>`
       return
     }
     if (!pet) {
-      body.innerHTML = '<div class="pk-empty-state"><strong class="pk-empty-title">宠物不存在</strong><p class="pk-empty-hint">该宠物可能已从市场移除。</p><button type="button" class="cp-btn" data-back>返回宠物市场</button></div>'
-      body.querySelector('[data-back]').addEventListener('click', () => { location.hash = '#/' })
+      body.innerHTML = '<div class="pk-empty-state"><strong class="pk-empty-title">宠物不存在</strong><p class="pk-empty-hint">该宠物可能已从市场移除。</p></div>'
       return
     }
 
     const rows = detailTabs(pet.spriteVersionNumber)
     const installed = await isInstalled(pet.id)
+    if (!body.isConnected) return
 
     body.innerHTML = `
       <div class="cp-detail">
         <article class="cp-detail-hero">
-          <p class="cp-detail-id">id / <strong>${escapeHtmlLocal(pet.id)}</strong> · by ${escapeHtmlLocal(pet.ownerName || pet.ownerHandle || '匿名')}</p>
+          <p class="cp-detail-id">来源 · Codex Pets · <strong>${escapeHtmlLocal(pet.id)}</strong> · 作者 ${escapeHtmlLocal(pet.ownerName || pet.ownerHandle || '匿名')}</p>
           <h1 class="cp-detail-title">${escapeHtmlLocal(pet.displayName)}</h1>
+          <p class="cp-muted">${installed === null ? '本机安装状态待核对' : installed ? '本机已安装' : '本机未安装'}</p>
           <p class="cp-detail-desc">${escapeHtmlLocal(pet.description)}</p>
           <div class="cp-card-tags">${pet.tags.map((t) => `<span class="cp-tag">${escapeHtmlLocal(t)}</span>`).join('')}</div>
           <p class="cp-card-stats">
-            <span title="浏览">${pkIcon('eye')}${formatCount(pet.viewCount)}</span>
-            <span title="点赞">${pkIcon('star')}${formatCount(pet.likeCount)}</span>
-            <span title="下载">${pkIcon('download')}${formatCount(pet.downloadCount)}</span>
+            <span title="浏览">浏览 ${formatCount(pet.viewCount)}</span>
+            <span title="点赞">点赞 ${formatCount(pet.likeCount)}</span>
+            <span title="下载">下载 ${formatCount(pet.downloadCount)}</span>
             <span title="格式">V${pet.spriteVersionNumber}${pet.spriteVersionNumber === 1 ? ' · 旧版' : ''}</span>
           </p>
           <div class="cp-stage">
@@ -86,15 +94,15 @@ export function App() {
           </div>
           <div class="cp-detail-share">
             <span class="cp-share-url" title="原站链接">codex-pets.net/pets/${escapeHtmlLocal(pet.id)}</span>
-            <button type="button" class="cp-icon-btn" id="d-copy-link" aria-label="复制原站链接" title="复制原站链接">${pkIcon('copy')}</button>
-            <button type="button" class="cp-icon-btn" id="d-open" aria-label="在浏览器打开" title="在浏览器打开">${pkIcon('external')}</button>
+            <button type="button" class="cp-btn" id="d-copy-link">复制原站链接</button>
+            <button type="button" class="cp-btn" id="d-open">打开原站</button>
           </div>
         </article>
 
         <article class="cp-detail-install">
           <h3>安装到 Codex</h3>
           <p class="cp-muted">${INSTALLED_HINT(installed)}</p>
-          <button type="button" class="cp-btn primary cp-install-main" data-install ${installed ? 'data-reinstall' : ''}>${installed ? '重新安装 / 更新' : '一键安装到 Codex'}</button>
+          <button type="button" class="cp-btn primary cp-install-main" data-install ${installed ? 'data-reinstall' : ''}>${installed === null ? '重新核对安装状态' : installed ? '更新' : '安装到 Codex'}</button>
           <div class="cp-cmd">
             <div class="cp-cmd-head">
               <span>终端安装命令</span>
@@ -102,11 +110,11 @@ export function App() {
                 <button type="button" class="cp-seg is-active" data-mode="cli">CLI</button>
                 <button type="button" class="cp-seg" data-mode="curl">curl</button>
               </div>
-              <button type="button" class="pk-iconbtn pk-iconbtn--sm" id="d-copy-cmd" aria-label="复制" title="复制">${pkIcon('copy')}</button>
+              <button type="button" class="cp-btn" id="d-copy-cmd">复制命令</button>
             </div>
             <pre class="cp-cmd-body"><code id="d-cmd"></code></pre>
           </div>
-          <button type="button" class="cp-btn" id="d-export">${pkIcon('download')}导出 .codex-pet.zip</button>
+          <button type="button" class="cp-btn" id="d-export">导出安装包</button>
           <p class="cp-muted cp-install-hint">${escapeHtmlLocal(INSTALL_HINT)}</p>
         </article>
       </div>
@@ -115,6 +123,12 @@ export function App() {
         <div class="cp-more-grid" id="d-more"></div>
       </section>
     `
+
+    // 图片可异步加载，安装状态核对与页面返回不依赖预览。
+    body.querySelector('.cp-install-main').addEventListener('click', () => {
+      if (installed === null) onNavigate(location.hash)
+      else void runInstall(pet, kit, body)
+    })
 
     // hero 舞台：加载 spritesheet 并播放选中行
     const stageSprite = body.querySelector('.cp-stage-frame .sprite')
@@ -145,6 +159,14 @@ export function App() {
     else showStageUnavailable(body)
     const tabs = body.querySelectorAll('.cp-tab')
     for (const tab of tabs) {
+      tab.addEventListener('keydown', event => {
+        if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return
+        event.preventDefault()
+        const next = [...tabs].indexOf(tab) + (event.key === 'ArrowRight' ? 1 : -1)
+        const target = tabs[(next + tabs.length) % tabs.length]
+        target.focus()
+        target.click()
+      })
       tab.addEventListener('click', () => {
         for (const item of tabs) {
           item.classList.toggle('is-active', item === tab)
@@ -184,9 +206,6 @@ export function App() {
       })
     }
     body.querySelector('#d-copy-cmd').addEventListener('click', () => kit.copy(cmdEl.textContent))
-
-    // 一键安装
-    body.querySelector('.cp-install-main').addEventListener('click', () => runInstall(pet, kit, body))
 
     // 导出 zip（宿主保存对话框）
     body.querySelector('#d-export').addEventListener('click', async (event) => {
@@ -228,7 +247,7 @@ export function App() {
 
   /** 已安装管理（原 installed.js renderInstalled 逐行等价） */
   const renderInstalledInto = useCallback(async (body) => {
-    body.innerHTML = '<div class="pk-empty-state" role="status">正在检测本机 Codex…</div>'
+    body.innerHTML = '<div class="pk-loading-state" role="status">正在检测本机 Codex…</div>'
 
     let detected
     try {
@@ -279,6 +298,7 @@ export function App() {
       if (!body.isConnected) return
       const card = document.createElement('article')
       card.className = 'cp-card cp-installed-card'
+      card.dataset.petId = item.id
       card.innerHTML = `
         <div class="cp-card-stage">
           <img class="cp-card-poster" alt="" loading="lazy" />
@@ -292,8 +312,8 @@ export function App() {
         </div>
         <div class="cp-card-actions">
           <button type="button" class="cp-btn ghost" data-detail>详情</button>
-          <button type="button" class="cp-btn ghost" data-install data-reinstall>重装 / 更新</button>
-          <button type="button" class="pk-iconbtn pk-iconbtn--sm" data-tone="danger" data-delete aria-label="删除" title="删除">${pkIcon('trash')}</button>
+          <button type="button" class="cp-btn ghost" data-install data-reinstall>更新</button>
+          <button type="button" class="cp-btn ghost" data-tone="danger" data-delete>删除本机宠物</button>
         </div>
       `
       grid.append(card)
@@ -350,6 +370,9 @@ export function App() {
     host.querySelectorAll('dialog[open]').forEach(dialog => dialog.close())
     host.replaceChildren(body)
     host.scrollTop = 0
+    // 搜索栏随路由更换，和下方宠物列表共用本次筛选条件。
+    const toolbar = toolbarRef.current
+    toolbar.replaceChildren()
     const statusEl = document.getElementById('foot-status')
     // 底栏分页是常驻容器：非市场视图必须主动清空，否则切到「已安装」后
     // 上一次的页码会留在底栏（容器不随 body.innerHTML 重建）。
@@ -361,6 +384,12 @@ export function App() {
         const petId = decodeURIComponent(hash.slice('#/pets/'.length).split('?')[0])
         if (pagerEl) pagerEl.innerHTML = ''
         statusEl.textContent = `宠物详情 · ${petId}`
+        const back = document.createElement('button')
+        back.className = 'cp-btn'
+        back.type = 'button'
+        back.textContent = '返回原列表'
+        back.onclick = () => onNavigate(listOrigin.current.hash)
+        toolbar.append(back)
         await renderDetailInto(body, petId)
       } else if (hash.startsWith('#/installed')) {
         if (pagerEl) pagerEl.innerHTML = ''
@@ -368,7 +397,15 @@ export function App() {
         await renderInstalledInto(body)
       } else {
         statusEl.textContent = '宠物市场'
-        await renderGallery(body, kit, { onNavigate })
+        await renderGallery(body, kit, { onNavigate, toolbar, countEl: statusEl })
+      }
+      const origin = listOrigin.current
+      if (body.isConnected && origin.id && origin.hash === hash) {
+        host.scrollTop = origin.top
+        const card = [...body.querySelectorAll('[data-pet-id]')].find(item => item.dataset.petId === origin.id)
+        card?.scrollIntoView({ block: 'nearest' })
+        card?.querySelector('[data-detail]')?.focus({ preventScroll: true })
+        listOrigin.current = { hash: '#/', top: 0, id: '' }
       }
     } catch (err) {
       if ((location.hash || '#/') !== hash) return
@@ -382,7 +419,7 @@ export function App() {
     const onSearch = event => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.defaultPrevented || settingsOpen) return
       if (document.querySelector('dialog[open]')) return
-      const input = bodyRef.current?.querySelector('#g-q')
+      const input = toolbarRef.current?.querySelector('#g-q')
       if (!input?.getClientRects().length) return
       event.preventDefault()
       input.focus()
@@ -421,28 +458,32 @@ export function App() {
   return (
     <>
       <div className="cp" id="app" data-animate-previews={display.value.animatePreviews}>
-        <header className="cp-nav">
-          <nav className="cp-nav-inner" aria-label="宠物页面">
-            <button type="button" className="cp-nav-btn" data-route="#/" aria-current={navActive === '#/' ? 'page' : undefined}
-              onClick={() => onNavigate('#/')}>宠物市场</button>
-            <button type="button" className="cp-nav-btn" data-route="#/installed" aria-current={navActive === '#/installed' ? 'page' : undefined}
-              onClick={() => onNavigate('#/installed')}>已安装</button>
-          </nav>
+        <nav className="cp-nav" aria-label="宠物页面">
+          <button type="button" className="cp-home" data-route="#/" aria-label="宠物市场" title="宠物市场"
+            aria-current={navActive === '#/' ? 'page' : undefined} onClick={() => onNavigate('#/')}>
+            <img src="./assets/market/icon.svg" alt="" width="34" height="34" />
+            <span>宠物市场</span>
+          </button>
+          <div className="cp-toolbar" ref={toolbarRef} />
           <div className="cp-nav-foot">
+            <button type="button" className="cp-nav-btn" data-route="#/installed" aria-label="已安装" title="已安装"
+              aria-current={navActive === '#/installed' ? 'page' : undefined} onClick={() => onNavigate('#/installed')}>
+              <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('archive', 17) }} />
+              <span>已安装</span>
+            </button>
             <a className="cp-nav-origin" id="origin-link" href="https://codex-pets.net/" title="打开 codex-pets.net" aria-label="在浏览器打开原站" onClick={openOrigin}>
               <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('external', 16) }} />
-              <span>原站</span>
             </a>
             <button type="button" className="cp-nav-settings" aria-label="宠物市场设置" title="宠物市场设置" onClick={() => setSettingsOpen(true)}>
               <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('settings', 17) }} />
             </button>
           </div>
-        </header>
+        </nav>
 
         <div className="cp-main">
           <section className="cp-body" id="body" ref={bodyRef}>{/* 路由视图渲染 */}</section>
           <footer className="cp-foot">
-            <span id="foot-status">就绪</span>
+            <span id="foot-status" role="status">就绪</span>
             <nav className="cp-pager" id="g-pager" aria-label="分页"></nav>
           </footer>
         </div>
@@ -462,6 +503,7 @@ export function App() {
 }
 
 function INSTALLED_HINT(installed) {
+  if (installed === null) return '无法读取本机宠物，请重新核对后再安装。'
   if (installed) return '已安装到本机。可重新安装以更新到线上最新版本。'
   return '将下载宠物包并安装到本机（写入前会弹出确认）。'
 }
@@ -471,7 +513,7 @@ async function isInstalled(petId) {
     const list = await listInstalled()
     return list.some((item) => item.id === petId)
   } catch {
-    return false
+    return null
   }
 }
 
@@ -504,7 +546,7 @@ function showStageUnavailable(body) {
   if (!holder) return
   holder.classList.add('is-unavailable')
   if (!holder.querySelector('.cp-stage-empty')) {
-    holder.insertAdjacentHTML('beforeend', '<span class="cp-stage-empty">动画图集未能加载</span>')
+    holder.insertAdjacentHTML('beforeend', '<div class="cp-stage-empty pk-empty-state is-compact" role="alert"><span>动画图集未能加载</span></div>')
   }
 }
 

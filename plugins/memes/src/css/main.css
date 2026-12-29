@@ -15,25 +15,6 @@
   color: var(--text);
 }
 
-.mm-tab {
-  border: 0;
-  background: transparent;
-  color: var(--text-muted, color-mix(in srgb, var(--text) 62%, transparent));
-  font-size: 13px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-
-.mm-tab:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
-
-.mm-tab.is-active {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
-  font-weight: 600;
-}
-
 /* ============ 页面骨架 ============ */
 
 .mm-page {
@@ -59,14 +40,6 @@
   gap: var(--pk-space-2);
   margin-inline-start: auto;
   white-space: nowrap;
-}
-
-.mm-source-tabs {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--text) 5%, transparent);
 }
 
 .mm-body {
@@ -155,65 +128,12 @@
 
 /* ============ 筛选条 ============ */
 
-.mm-filters {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.mm-filter-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.mm-filter-name {
-  flex: none;
-  font-size: 12px;
-  color: var(--text-muted, color-mix(in srgb, var(--text) 55%, transparent));
-  line-height: 26px;
-}
-
 .mm-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
 }
-
-/* 折叠态：两行高度 + 底部渐隐提示可展开（两行 chip 27×2 + 6 gap） */
-.mm-chips.is-clamped {
-  max-height: 60px;
-  overflow: hidden;
-  position: relative;
-}
-
-.mm-chips.is-clamped::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 12px;
-  background: linear-gradient(to bottom, transparent, var(--bg));
-  pointer-events: none;
-}
-
-.mm-chips-toggle {
-  flex: none;
-  margin-top: 1px;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font-size: 12px;
-  padding: 4px 8px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.mm-chips-toggle:hover { text-decoration: underline; }
 
 .mm-chip {
   border: 1px solid transparent;
@@ -440,7 +360,7 @@
 
 /* 拖拽导入高亮 */
 
-.mm-columns.is-drag::after {
+.mm-body.is-drag::after {
   content: '松开导入到收藏';
   position: fixed;
   inset: 0;
@@ -455,52 +375,6 @@
 }
 
 /* ============ 加载/空/错态 ============ */
-
-/* 骨架占位块：间距由 .mm-column 的 gap 提供，自身不再加 margin。 */
-.mm-skel-card {
-  display: block;
-  width: 100%;
-  border-radius: 10px;
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--text) 5%, transparent) 40%,
-    color-mix(in srgb, var(--text) 9%, transparent) 50%,
-    color-mix(in srgb, var(--text) 5%, transparent) 60%
-  );
-  background-size: 200% 100%;
-  animation: mm-shimmer 1.4s infinite;
-}
-
-@keyframes mm-shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-
-.mm-loading-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 18px 0 6px;
-  font-size: 13px;
-  color: var(--text-muted, color-mix(in srgb, var(--text) 55%, transparent));
-}
-
-.mm-loading-row.is-more { padding: 12px 0 2px; }
-
-.mm-spinner {
-  width: 14px;
-  height: 14px;
-  border: 2px solid color-mix(in srgb, var(--text) 15%, transparent);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: mm-spin 0.8s linear infinite;
-  flex: none;
-}
-
-.mm-spinner-lg { width: 22px; height: 22px; border-width: 3px; }
-
-@keyframes mm-spin { to { transform: rotate(360deg); } }
 
 .mm-end {
   padding: 16px 0 4px;
@@ -660,5 +534,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mm-card, .mm-card-actions, .mm-copied-badge, .mm-toast, .mm-lightbox { transition: none; animation: none; }
-  .mm-skel-card { animation-duration: 2.8s; }
 }

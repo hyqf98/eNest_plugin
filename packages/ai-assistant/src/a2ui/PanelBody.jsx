@@ -31,13 +31,13 @@ function fmtDuration(ms) {
   return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`
 }
 
-function ToolRow({ entry }) {
+function ToolRow({ entry, active }) {
   const [open, setOpen] = useState(false)
   const summary = summarize(entry)
   return (
     <div className={`dbai-tool-row status-${entry.status || 'running'}`}>
       <button type="button" className="dbai-tool-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span className={`dbai-tool-dot ${entry.status || 'running'}`} />
+        <span className={active ? 'enest-runner' : `dbai-tool-dot ${entry.status || 'running'}`} aria-hidden="true" />
         <code className="dbai-tool-name">{entry.tool}</code>
         <span className="dbai-tool-summary">{summary}</span>
         <span className="dbai-tool-ms">{fmtDuration(entry.ms)}</span>
@@ -100,7 +100,9 @@ function MiniTable({ structured }) {
 function TurnBlock({ message, liveEntry }) {
   const [open, setOpen] = useState(true)
   const calls = message.toolCalls || []
-  const running = calls.some((c) => c.status === 'running') || !!liveEntry
+  // 工具按顺序执行，未轮到的工具也标记为 running。只在当前工具或收起后的标题显示小人。
+  const activeIndex = liveEntry ? calls.findIndex((call) => call.status === 'running') : -1
+  const running = activeIndex >= 0
   const errors = calls.filter((c) => c.status === 'error').length
   const finished = message.ms != null
   const label = finished || !running
@@ -110,11 +112,12 @@ function TurnBlock({ message, liveEntry }) {
   return (
     <div className={`dbai-turn${open ? ' open' : ''}${running ? ' running' : ''}`}>
       <button type="button" className="dbai-turn-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {running && !open ? <span className="enest-runner" aria-hidden="true" /> : null}
         <span className="dbai-turn-label">{label}</span>
         <span className="dbai-turn-chevron">⌄</span>
       </button>
       <div className="dbai-turn-tree" hidden={!open}>
-        {calls.map((call, i) => <ToolRow key={i} entry={call} />)}
+        {calls.map((call, i) => <ToolRow key={i} entry={call} active={i === activeIndex} />)}
       </div>
     </div>
   )
@@ -138,7 +141,7 @@ function ReasoningRow({ text, streaming }) {
   return (
     <div className={`dbai-reason${open ? ' open' : ''}`}>
       <button type="button" className="dbai-reason-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span className="dbai-reason-dot" aria-hidden="true" />
+        <span className={streaming ? 'enest-runner' : 'dbai-reason-dot'} aria-hidden="true" />
         <span className="dbai-reason-label">{label}</span>
         <span className="dbai-reason-chevron" aria-hidden="true">›</span>
       </button>
@@ -164,7 +167,7 @@ function EmptyState({ connection, onSuggest }) {
     return (typeof bound === 'function' ? bound(connection) : bound) || DEFAULT_SUGGESTIONS.bound(connection)
   }, [connection, copy])
   return (
-    <div className="dbai-empty">
+    <div className="dbai-empty pk-empty-state">
       <p>{copy.emptyHint || '连接数据库后直接提问，我会调用数据库工具作答。'}</p>
       <div className="dbai-suggest">
         {suggestions.map((text) => (
@@ -230,6 +233,9 @@ export function PanelBody({ host, session, live, connection, resolveConnection, 
     [session, messagesRevision]
   )
   const busy = live?.busy ?? (live?.phase === 'streaming' || !!live?.turnEntries?.length)
+  // 面板复制了实时数组，条目仍与消息中的对象相同。已写入会话的工具轮次只绘制一次。
+  const liveCalls = busy && live?.turnEntries?.length ? live.turnEntries : null
+  const currentTurn = liveCalls && messages.at(-1)?.toolCalls?.[0] === liveCalls[0] ? messages.at(-1) : null
   const interaction = useMemo(
     () => createA2uiInteraction({ host, busy, questionStatuses }),
     [host, busy, questionStatuses]
@@ -264,7 +270,7 @@ export function PanelBody({ host, session, live, connection, resolveConnection, 
         if (message.role === 'assistant-turn') {
           return (
             <div key={i}>
-              <TurnBlock message={message} />
+              <TurnBlock message={message} liveEntry={message === currentTurn} />
               {message.surfaces?.length ? (
                 <A2uiSurfaceList host={host} ids={message.surfaces} interaction={interaction} />
               ) : null}
@@ -278,9 +284,12 @@ export function PanelBody({ host, session, live, connection, resolveConnection, 
         }
         return null
       })}
-      {live?.phase === 'streaming' || live?.turnEntries?.length ? (
+      {busy && (live?.phase === 'streaming' || liveCalls) ? (
         <div>
-          {live.turnEntries?.length ? <TurnBlock message={{ toolCalls: live.turnEntries, ms: null }} liveEntry /> : null}
+          {liveCalls && !currentTurn ? <TurnBlock message={{ toolCalls: liveCalls, ms: null }} liveEntry /> : null}
+          {!liveCalls && !live.text && !live.reasoning && !live.surfaces?.length ? (
+            <span className="pk-loading-state is-compact" role="status">等待回复…</span>
+          ) : null}
           {live.reasoning ? <ReasoningRow text={live.reasoning} streaming={live.phase === 'streaming' && !live.text} /> : null}
           {live.phase === 'streaming' && live.text ? (
             <div className="dbai-msg assistant streaming">

@@ -13,10 +13,10 @@ function ImageCell({ assetId }) {
   const [url, setUrl] = useState(null)
   useEffect(() => {
     let alive = true
-    assetPreviewUrl(assetId).then(u => { if (alive) setUrl(u ?? '') }).catch(() => setUrl(''))
+    assetPreviewUrl(assetId).then(u => { if (alive) setUrl(u ?? '') }).catch(() => { if (alive) setUrl('') })
     return () => { alive = false }
   }, [assetId])
-  if (!url) return <span className="ac-insp-loading">…</span>
+  if (url === null) return <span className="ac-insp-img" aria-hidden="true" />
   return url ? <img className="ac-insp-img" src={url} alt="" draggable={false} /> : <span className="ac-insp-empty">资源缺失</span>
 }
 
@@ -48,7 +48,7 @@ export function InspectorPanel({ nodes, getOutputs, onOverride, onCollapse }) {
             dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
         </div>
         <div className="ac-insp-rows">
-          <div className="pk-empty-state">
+          <div className="pk-empty-state is-compact">
             <strong className="pk-empty-title">暂无节点输出</strong>
             <p className="pk-empty-hint">运行节点后可查看或临时修改输出。</p>
           </div>

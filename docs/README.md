@@ -5,7 +5,7 @@
 1. [开发入门](developer/getting-started.md)：从源码项目到壳内运行。
 2. [仓库工程结构](PLUGIN_STRUCTURE.md)：源码、静态资源、构建与归档边界。
 3. [manifest 参考](manifest.md) 与 [JSON Schema](plugin-manifest.schema.json)：入口、指令与市场资源。
-4. [调试方式](developer/debug.md)：选择任意源码目录、本地或远程 HMR；dev（HMR/源码预览）与 prod（正式包）两种模式，启动命令按插件 package.json 解析（[enest 段 Schema](enest-package.schema.json)），壳子不预设工具链。
+4. [调试方式](developer/debug.md)涵盖[静态模板](../templates/notes/)、框架服务、独立工具和构建预览。[开发配置字段](enest-package.schema.json)
 5. [API](developer/api.md)、[TypeScript 类型](developer/api-types.md)、[系统能力与系统权限](developer/permissions.md)：能力不需要声明，会弹系统窗口的操作只认亲手点击；系统层授权由宿主统一处理。[存储标准](developer/storage.md)说明统一图片入口、旧附件兼容和不同数据域的提交边界。
 6. [大小窗布局](developer/ui-standard.md)、[生命周期](developer/lifecycle.md)：布局切换、销毁、后台与资源释放。
 7. [主题插件](developer/themes.md) 与 [首页提供者](developer/home.md)：外观包、配套首页声明、受限 bridge 和多入口发布。

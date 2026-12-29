@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Input, Segmented } from '@dsh/ui/index.jsx'
+import { Button, Input, Select } from '@dsh/ui/index.jsx'
 import { IconRestart } from './icons.jsx'
 import { EmptyState, InlineMessage, LoadingBlock, Panel } from './SettingsPrimitives.jsx'
 import { listData } from './SettingsController.jsx'
@@ -35,7 +35,7 @@ export function SettingsLogs({ controller }) {
   return (
     <Panel className="dsh-logs">
       <div className="dsh-settings-backup-toolbar">
-        <Segmented value={logKind} ariaLabel="日志进程" disabled={busy} onChange={kind => void selectLogs(kind)}
+        <Select className="dsh-log-source" value={logKind} ariaLabel="日志进程" disabled={busy} onChange={kind => void selectLogs(kind)}
           options={[{ value: 'web', label: '桌面工作区' }, { value: 'sdk', label: '快速对话' }]} />
         <Button disabled={busy} onClick={() => void selectLogs(logKind)}><span className="dsh-settings-icon" aria-hidden="true"><IconRestart /></span>刷新日志</Button>
       </div>

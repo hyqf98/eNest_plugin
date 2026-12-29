@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, readFile, lstat, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, lstat, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { repositoryRoot, localFile, resolvePluginSource } from './plugin-contract.mjs'
+import { loadPluginBuildHooks } from './plugin-build-hooks.mjs'
 import { normalizeTarget, packageMatchesTarget, platformPackagePlan, distributionDirectory } from './distribution-target.mjs'
 import { backendPackageFileExclusions, backendRuntimeExclusions, assertPackageFilesCanBeExcluded } from './backend-package-files.mjs'
 
@@ -58,7 +59,7 @@ async function copyPackage(source, target, name, excludedFiles = new Set()) {
   await visit(source, target)
 }
 
-export async function buildBackend(source, destination, { root = repositoryRoot, target: distributionTarget = 'universal' } = {}) {
+export async function buildBackend(source, destination, { root = repositoryRoot, target: distributionTarget = 'universal', development = false } = {}) {
   normalizeTarget(distributionTarget)
   root = realpathSync(root)
   const manifest = JSON.parse(await readFile(join(source, 'plugin.json'), 'utf8'))
@@ -75,7 +76,9 @@ export async function buildBackend(source, destination, { root = repositoryRoot,
     const { buildBundledExtensions } = await import('./bundled-extensions.mjs')
     define.__ENEST_BUNDLED_EXTENSIONS__ = JSON.stringify(await buildBundledExtensions(spec.bundledExtensions, target, root))
   }
-  await build({ entryPoints: [entry], outfile: join(target, 'index.cjs'), bundle: true, platform: 'node', format: 'cjs', target: 'node24', sourcemap: false,
+  // 开发调试要等依赖与插件附件都齐全才提交入口。中途取消后，下次打开仍会补建。
+  const output = join(target, development ? '.index-building.cjs' : 'index.cjs')
+  const { metafile } = await build({ entryPoints: [entry], outfile: output, bundle: true, platform: 'node', format: 'cjs', target: 'node24', sourcemap: false,
     alias: { '@backend': join(source, 'backend') }, external: spec.dependencies, define, logLevel: 'warning', metafile: true,
     plugins: [{ name: 'forbid-host-imports', setup(builder) { builder.onResolve({ filter: /^(?:electron|@main\/|@preload\/|@renderer\/|@shared\/)/ }, args => ({ errors: [{ text: `Plugin backend cannot import host code: ${args.path}` }] })) } }]
   })
@@ -178,6 +181,26 @@ export async function buildBackend(source, destination, { root = repositoryRoot,
     await copyPackage(join(unpack, 'package'), join(target, location), name, excludedFiles.get(name))
   }
   await writeFile(join(target, 'dependency-inventory.json'), JSON.stringify({ node: '>=24', target: distributionTarget, supportedTargets: platformPlan.supportedTargets, dependencies: [...copied.values()], runtimeExcluded: skipped.map(pkg => ({ name: pkg.name, version: pkg.version, path: pkg.path })), platformPackages: platformPlan.packages.map(pkg => pkg.name), nativePackages: platformInventory }, null, 2) + '\n')
+  if (development) {
+    const hooks = await loadPluginBuildHooks(source)
+    await hooks.afterBuild?.({ source, directory: destination, repositoryRoot: root, target: distributionTarget, runtime: false, release: false })
+    await rename(output, join(target, 'index.cjs'))
+    await saveBackendInputs(source, target, manifest, metafile)
+  }
+}
+
+/** 清单只用于加速开发时的过期判断。保存失败时由宿主按源码目录判断。 */
+async function saveBackendInputs(source, target, manifest, metafile) {
+  try {
+    const inputs = Object.keys(metafile.inputs).map(file => relative(source, resolve(file)).split(sep).join('/'))
+      .filter(file => file.startsWith('src/'))
+    const { mtimeMs } = await stat(join(target, 'index.cjs'))
+    const cache = join(source, '.cache')
+    await mkdir(cache, { recursive: true })
+    await writeFile(join(cache, 'enest-backend-inputs.json'), JSON.stringify({ id: manifest.id, entry: manifest.backend.entry, mtimeMs, inputs }))
+  } catch (error) {
+    console.warn('后端依赖清单未能缓存，将扫描源码目录', error.message)
+  }
 }
 
 /**
@@ -198,7 +221,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const id of ids) {
     const { source } = resolvePluginSource(id, repositoryRoot)
     const destination = distributionDirectory(source, target, repositoryRoot)
-    await buildBackend(source, destination, { root: repositoryRoot, target })
+    const development = ids.length === 1 && id === process.env.ENEST_DEV_BACKEND && target === 'universal'
+    await buildBackend(source, destination, { root: repositoryRoot, target, development })
     console.log(`Built backend ${id}: ${destination}`)
   }
 }

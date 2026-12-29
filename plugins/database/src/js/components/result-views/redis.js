@@ -131,7 +131,7 @@ export class RedisResultView {
       return
     }
     if (!parsed.entries.length) {
-      body.innerHTML = `<div class="rv-empty-state" role="status"><span class="rv-empty-icon">${svgIcon('key', { size: 20 })}</span><strong>没有可展示的键值</strong><span>命令返回了空结果${parsed.command ? `：${escapeHtml(parsed.commandLabel)}` : ''}</span></div>`
+      body.innerHTML = `<div class="pk-empty-state is-compact" role="status"><span class="pk-empty-icon">${svgIcon('key', { size: 20 })}</span><strong>没有可展示的键值</strong><span>命令返回了空结果${parsed.command ? `：${escapeHtml(parsed.commandLabel)}` : ''}</span></div>`
       return
     }
     if (parsed.shape === 'scalar') {
@@ -164,7 +164,7 @@ export class RedisResultView {
         <span class="rv-list-summary">${escapeHtml(valueSummary(entry.value))}</span>
         <span class="rv-tag">${escapeHtml(valueType(entry.value))}</span>
       </button>`
-    }).join('') || `<p class="rv-empty-inline">没有匹配的字段</p>`
+    }).join('') || `<p class="pk-empty-state is-compact"><span>没有匹配的字段</span></p>`
   }
 
   renderDetail() {
@@ -172,7 +172,7 @@ export class RedisResultView {
     const entry = this.selectedEntry()
     if (!detail) return
     if (!entry) {
-      detail.innerHTML = `<div class="rv-empty-state"><strong>没有匹配项</strong></div>`
+      detail.replaceChildren()
       return
     }
     detail.innerHTML = this.detailMarkup(entry)

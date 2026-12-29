@@ -129,16 +129,12 @@ html[data-pk-glass] .tb-notice-banner {
 }
 
 /* 播放器首次加载时覆盖浏览区，避免挤压侧栏。 */
-.tb-app > .pk-empty-state {
+.tb-app > :is(.pk-empty-state, .pk-loading-state) {
   position: fixed;
   inset: 0;
   z-index: 60;
   background: #000;
   color: #fff;
-}
-
-html[data-pk-glass] .tb-live-mount {
-  height: 100%;
 }
 
 html[data-pk-glass] .tb-flag-row--tight {
@@ -151,11 +147,6 @@ html[data-pk-glass] .tb-episodes--roomy {
 
 html[data-pk-glass] .tb-ep-btn--wide {
   max-width: 260px;
-}
-
-html[data-pk-glass] .tb-card-skeleton-fill {
-  position: absolute;
-  inset: 0;
 }
 
 html[data-pk-glass] .tb-types--tight {

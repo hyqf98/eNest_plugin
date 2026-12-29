@@ -19,7 +19,7 @@ export function mountEnumEditor(root, context) {
   function render() {
     if (!current()) selectedId = items()[0]?.id || ''
     const item = current()
-    root.innerHTML = `<div class="sql-section-heading"><h3>字段静态枚举</h3><button class="btn" data-new-enum>新建枚举</button></div><div class="sql-item-layout"><div class="sql-item-list" data-enum-list aria-label="字段静态枚举"></div><div class="sql-item-editor">${item ? editor(item) : '<p class="sql-empty">暂无静态枚举</p>'}</div></div>`
+    root.innerHTML = `<div class="sql-section-heading"><h3>字段静态枚举</h3><button class="btn" data-new-enum>新建枚举</button></div><div class="sql-item-layout"><div class="sql-item-list" data-enum-list aria-label="字段静态枚举"></div><div class="sql-item-editor">${item ? editor(item) : '<p class="pk-empty-state is-compact"><span>暂无静态枚举</span></p>'}</div></div>`
     renderList()
     if (item) renderRows()
   }
@@ -31,7 +31,7 @@ export function mountEnumEditor(root, context) {
   }
   function renderRows() {
     const item = current(), values = rows(item)
-    root.querySelector('[data-enum-values]').innerHTML = values.length ? values.map((row, index) => `<div class="sql-rule-value-row"><label><span class="sql-rule-small-label">类型</span><select data-enum-type="${index}" aria-label="第 ${index + 1} 个值类型">${options(valueTypes, row.type)}</select></label><label><span class="sql-rule-small-label">值 ${index + 1}</span>${row.type === 'boolean' ? `<select data-enum-value="${index}" aria-label="第 ${index + 1} 个值">${options([['true', 'true'], ['false', 'false']], row.text)}</select>` : `<input data-enum-value="${index}" aria-label="第 ${index + 1} 个值" value="${esc(row.type === 'null' ? 'NULL' : row.text)}" ${row.type === 'null' ? 'disabled' : ''} ${row.type === 'number' ? 'inputmode="decimal"' : ''} maxlength="2000" spellcheck="false">`}</label><button class="btn icon" data-remove-enum-value="${index}" title="删除第 ${index + 1} 个值" aria-label="删除">${svgIcon('trash')}</button></div>`).join('') : '<p class="sql-empty">尚无候选值。添加值后可在等号右侧使用。</p>'
+    root.querySelector('[data-enum-values]').innerHTML = values.length ? values.map((row, index) => `<div class="sql-rule-value-row"><label><span class="sql-rule-small-label">类型</span><select data-enum-type="${index}" aria-label="第 ${index + 1} 个值类型">${options(valueTypes, row.type)}</select></label><label><span class="sql-rule-small-label">值 ${index + 1}</span>${row.type === 'boolean' ? `<select data-enum-value="${index}" aria-label="第 ${index + 1} 个值">${options([['true', 'true'], ['false', 'false']], row.text)}</select>` : `<input data-enum-value="${index}" aria-label="第 ${index + 1} 个值" value="${esc(row.type === 'null' ? 'NULL' : row.text)}" ${row.type === 'null' ? 'disabled' : ''} ${row.type === 'number' ? 'inputmode="decimal"' : ''} maxlength="2000" spellcheck="false">`}</label><button class="btn icon" data-remove-enum-value="${index}" title="删除第 ${index + 1} 个值" aria-label="删除">${svgIcon('trash')}</button></div>`).join('') : '<p class="pk-empty-state is-compact"><span>尚无候选值。添加值后可在等号右侧使用。</span></p>'
     root.querySelector('[data-add-enum-value]').disabled = values.length >= 500
     renderStatus()
   }

@@ -108,6 +108,11 @@ html[data-pk-glass] .tb-detail-desc-toggle {
   cursor: pointer;
 }
 
+html[data-pk-glass] .tb-detail-actions > .pk-empty-state {
+  flex: none;
+  flex-direction: row;
+  padding-inline: 0;
+}
 html[data-pk-glass] .tb-detail-actions {
   display: flex;
   align-items: center;

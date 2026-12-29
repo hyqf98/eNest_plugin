@@ -6,13 +6,13 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ArrowRight, CheckCircle, Heart, Info, MagnifyingGlass, X,
+  CheckCircle, Info, MagnifyingGlass, X,
 } from '@phosphor-icons/react'
 import * as api from '../../js/api'
-import type { LibraryFacets, LibraryItem, Page, Section, SourceId } from '../../shared/contracts'
+import type { LibraryFacets, LibraryItem, Page, Section, SourceId, Task } from '../../shared/contracts'
 import { ACTIVE_STATES } from '../../shared/contracts'
 import { useApp } from '../../js/state'
-import { Cover, Empty, ErrorBar, SkeletonGrid, Spinner } from '../../components/base'
+import { Cover, Empty, ErrorBar, Progress, Spinner } from '../../components/base'
 import { Pager } from '../../components/ext'
 import { Glyph } from '../../components/Glyph'
 import { Button, Select } from '../../ui'
@@ -81,10 +81,10 @@ export function LibraryView({ section, title }: { section: Section; title: strin
   const showSort = sorts.length > 1
 
   const taskByItem = useMemo(() => {
-    const map = new Map<string, { percent: number }>()
+    const map = new Map<string, Task>()
     for (const task of app.taskList) {
-      if (!ACTIVE_STATES.includes(task.state) || task.totalBytes <= 0) continue
-      if (!map.has(task.itemId)) map.set(task.itemId, { percent: Math.min(100, (task.completedBytes / task.totalBytes) * 100) })
+      if (!ACTIVE_STATES.includes(task.state)) continue
+      if (!map.has(task.itemId)) map.set(task.itemId, task)
     }
     return map
   }, [app.taskList])
@@ -135,6 +135,7 @@ export function LibraryView({ section, title }: { section: Section; title: strin
     }
   }
 
+  const hasItems = state.page.items.length > 0
   // 当前数据源自己的现状说明（可空），非空时显示在工具行下方
   const sourceHint = sources.find(item => item.id === source)?.hint?.trim() ?? ''
 
@@ -195,22 +196,24 @@ export function LibraryView({ section, title }: { section: Section; title: strin
         </p>
       ) : null}
 
-      {state.loading ? <Spinner label={section === 'trainer' ? '正在加载修改器列表…' : '正在加载分类内容…'} /> : null}
+      {state.loading && (
+        <Spinner compact={hasItems} label={section === 'trainer' ? '正在加载修改器列表…' : '正在加载分类内容…'} />
+      )}
 
       {state.error ? (
         <ErrorBar message={state.error} onRetry={refresh} />
-      ) : state.loading && !state.page.items.length ? (
-        <SkeletonGrid count={12} />
-      ) : !state.loading && !state.page.items.length ? (
+      ) : null}
+      {!hasItems && !state.loading && !state.error && (
         <Empty title={filtered ? '没有匹配的内容' : '暂无内容'} body={keyword ? `没有找到与「${keyword}」相关的内容，换个关键词试试` : '这个分类下暂时没有内容'} />
-      ) : (
+      )}
+      {hasItems && (
         <>
           <div className="gh-grid" data-showcase={!filtered && page === 1 && state.page.items.length >= 5 && Boolean(state.page.items[0].coverToken)}>
             {state.page.items.map(item => (
               <GameCardView
                 key={item.id}
                 item={item}
-                progress={taskByItem.get(item.id)?.percent ?? 0}
+                task={taskByItem.get(item.id)}
                 favoriteBusy={favBusyId === item.id}
                 onOpen={() => app.openDetail(item.id)}
                 onFavorite={() => void onFavorite(item)}
@@ -230,9 +233,9 @@ function errorMessage(error: unknown): string {
 
 /* ---------------- 卡片 ---------------- */
 
-function GameCardView({ item, progress, favoriteBusy, onOpen, onFavorite }: {
+function GameCardView({ item, task, favoriteBusy, onOpen, onFavorite }: {
   item: LibraryItem
-  progress: number
+  task?: Task
   favoriteBusy: boolean
   onOpen: () => void
   onFavorite: () => void
@@ -245,9 +248,7 @@ function GameCardView({ item, progress, favoriteBusy, onOpen, onFavorite }: {
         {item.installed && (
           <span className="gh-lib-installed" title="已安装" aria-label="已安装"><Glyph icon={CheckCircle} size={16} /></span>
         )}
-        {progress > 0 && (
-          <div className="gh-lib-card-progress" aria-hidden="true"><i style={{ width: progress + '%' }} /></div>
-        )}
+        {task && <div className="gh-lib-card-progress"><Progress task={task} /></div>}
       </div>
       <div className="gh-card-body">
         <h2 className="gh-card-title">
@@ -255,18 +256,18 @@ function GameCardView({ item, progress, favoriteBusy, onOpen, onFavorite }: {
             {item.title}
           </button>
         </h2>
-        {meta && <div className="gh-card-meta"><span>{meta}</span></div>}
-        <span className="gh-feature-action" aria-hidden="true">查看详情 <Glyph icon={ArrowRight} size={16} /></span>
+        {meta && <div className="gh-card-meta"><span title={meta}>{meta}</span></div>}
+        <span className="gh-feature-action" aria-hidden="true">查看详情</span>
       </div>
       <button
         type="button"
-        className="gh-card-fav"
+        className="pk-btn pk-btn-sm gh-card-fav"
         aria-label={item.favorite ? '取消收藏' : '收藏'}
         aria-pressed={item.favorite}
         disabled={favoriteBusy}
         onClick={onFavorite}
       >
-        <Heart size={16} weight={item.favorite ? 'fill' : 'regular'} />
+        {item.favorite ? '取消收藏' : '收藏'}
       </button>
     </article>
   )

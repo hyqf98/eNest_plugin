@@ -82,6 +82,6 @@ export function PhotoMap({ items, show }: { items: MediaItem[]; show: (items: Me
       <div className="mb-map-tools"><Button aria-label="放大地图" disabled={zoom >= 18} onClick={() => setZoom(zoom + 1)}>＋</Button>
         <Button aria-label="缩小地图" disabled={zoom <= 1} onClick={() => setZoom(zoom - 1)}>−</Button></div>
       <small>{failed && '底图暂时不可用 · '}© OpenStreetMap contributors</small>
-    </> : <span>当前照片没有可用的拍摄地点</span>}
+    </> : <div className="pk-empty-state"><span>当前照片没有可用的拍摄地点</span></div>}
   </div>
 }

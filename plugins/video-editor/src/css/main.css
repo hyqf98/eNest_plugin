@@ -97,18 +97,11 @@ html, body, #root {
 /* ---------------- 空态 ---------------- */
 
 .ve-empty {
-  display: flex;
   width: 100%;
   height: 100%;
   overflow: auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: safe center;
   gap: 14px;
   min-height: 0;
-  padding: clamp(12px, 4vh, 24px) 16px;
-  overflow-wrap: anywhere;
-  text-align: center;
 }
 .ve-empty > * { flex: none; }
 .ve-empty-icon { width: clamp(36px, 9vh, 66px); height: auto; color: var(--ve-accent); }
@@ -194,6 +187,7 @@ html, body, #root {
   font-size: var(--ve-caption);
   pointer-events: none;
 }
+.ve-screen > .pk-loading-state { background: rgb(0 0 0 / 35%); color: #fff; }
 
 /* 播放条：五个按钮在正中。时间文字脱离排版、贴在右边，不把按钮组往左挤 */
 .ve-transport {
@@ -261,18 +255,6 @@ html, body, #root {
 .ve-export-start svg { width: 16px; height: 16px; }
 
 .ve-export-progress { display: flex; flex-direction: column; gap: 8px; }
-.ve-progress-bar {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--ve-face-2);
-}
-.ve-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--ve-accent);
-  transition: width var(--ve-speed) linear;
-}
 .ve-progress-text {
   display: flex;
   justify-content: space-between;
@@ -334,7 +316,6 @@ html, body, #root {
   position: absolute;
   top: 0;
   bottom: 0;
-  padding-left: 5px;
   border-left: 1px solid var(--ve-line);
   color: var(--ve-ink-3);
   font-size: 11px;
@@ -343,6 +324,7 @@ html, body, #root {
   white-space: nowrap;
   pointer-events: none;
 }
+.ve-tick:not(:empty) { padding-left: 5px; }
 
 /* 轨道：片段绝对定位在它上面。
    分隔线画在轨道顶部的伪元素里，不占布局：片段上下各留 6px，每条轨都一样，不会因为边框差 1px */
@@ -510,5 +492,5 @@ html:is([data-theme='dark'], [data-scheme='dark']) .ve-wave-image { filter: inve
 
 @media (prefers-reduced-motion: reduce) {
   .ve-notice, .ve-export { animation: none; }
-  .ve-clip, .ve-progress-fill, .ve-handle::before { transition: none; }
+  .ve-clip, .ve-handle::before { transition: none; }
 }

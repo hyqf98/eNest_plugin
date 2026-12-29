@@ -34,9 +34,6 @@
 .ide-primary-action:hover { background: var(--wb-row-hover, var(--row-hover)); color: var(--accent); }
 .ide-primary-action[hidden] { display: none; }
 .ide-primary-action .nav-icon { width: 15px; height: 15px; color: var(--accent); }
-.ide-primary-action.running .nav-icon { animation: ide-spin 1s linear infinite; }
-@keyframes ide-spin { to { transform: rotate(360deg); } }
-:root[data-anim=low] .ide-primary-action.running .nav-icon, .app[data-anim=low] .ide-primary-action.running .nav-icon { animation: none; }
 
 /* Tab 条整体：工作 Tab（数据库对象 / SQL 执行）与菜单功能 Tab 分组，两组之间用分隔线区隔 */
 .workspace-tabs { flex: 1; display: flex; align-items: stretch; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; }

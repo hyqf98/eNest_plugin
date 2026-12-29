@@ -8,7 +8,7 @@ import { pageColumnsOf } from '@mw/kinds.js'
 import { RMQ_SEGMENT_EMPTY, RMQ_SEGMENT_UNIT } from '@mw/constants.js'
 import { bindField } from './state.js'
 
-/** 创建表格控制器；host = .mw-grid-host，loading = .loading-bar，count = .count，root = 页面根，rowCtx = 当前分段右键菜单选择器 */
+/** 创建表格控制器；host = .mw-grid-host，loading = .enest-progress，count = .count，root = 页面根，rowCtx = 当前分段右键菜单选择器 */
 export function createTable(s, { root, host, loading, count, rowCtx }) {
   const { api } = s.ctx
 

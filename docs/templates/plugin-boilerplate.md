@@ -1,4 +1,6 @@
-# 标准插件起步模板
+# 官方仓插件起步模板
+
+直接从网页开始可复制 [便笺模板](../../templates/notes/)，在「设置 → 开发者」选中 `notes/` 后点「启动调试」。使用 Vue、React 或自己的工具链时，参考[框架示例](../developer/examples.md)和[开发配置](../developer/debug.md)。
 
 按本模板新建 `plugins/<短名>/` 工程（目录名必须等于 `plugin.json.id` 的末段），同步修改 `plugin.json.id`（建议 `com.github.eNest.<短名>`）、`package.json.name`（等于短名）和构建命令中的插件目录名。完整格式见 [工程结构](../PLUGIN_STRUCTURE.md)。
 

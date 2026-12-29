@@ -19,6 +19,7 @@ import { renderLeft } from './render-tree.js'
 import { renderMetrics } from './render-metrics.js'
 import { restoreWorkspace, setActiveTab, mountActiveTerminal, termFocus, openLocal, setTerminalLayout, canMergeTerminalSplit, hideTerminalPane, disposeTerminalLayout } from './sessions.js'
 import { connectProfile, closeTab } from './connections.js'
+import { serverHistory } from '../services/server-history.js'
 import { commandActions, getCompletion, runCompletion } from './completion.js'
 import { composeApp } from './composition.js'
 import { startMetrics, stopMetrics, syncMetricsInterval, monitorIntervalMs, onMetricsPayload } from './monitor.js'
@@ -158,6 +159,12 @@ function bindUi() {
   on('rail-more', (ev) => showMenuFromEl(ev.currentTarget, sideMoreItems()))
   on('btn-new-connection', () => openProfileForm(null))
   on('btn-new-group', () => void newGroup(''))
+  const address = $('quick-address')
+  address.onsubmit = event => {
+    event.preventDefault()
+    const value = address.querySelector('input').value.trim()
+    if (value) openProfileForm(null, value)
+  }
 
   $('btn-drawer-close').onclick = () => setDrawerOpen(false)
   $('drawer-scrim').onclick = () => setDrawerOpen(false)
@@ -369,7 +376,10 @@ function bindUi() {
   bindDropdownDismiss()
 
   try {
-    api.raw?.onBeforeClose?.(() => store.flushAll())
+    api.raw?.onBeforeClose?.(async () => {
+      await serverHistory.flush()
+      return store.flushAll()
+    })
     api.raw?.onDestroy?.(() => { disposeTerminalLayout(); state.completionController?.dispose(); library.dispose() })
   } catch {
     /* ignore */
@@ -393,7 +403,7 @@ export async function boot() {
   state.hostSshReady = api.hasHostSsh()
 
   try {
-    await store.loadAll()
+    await Promise.all([store.loadAll(), serverHistory.load()])
   } catch (e) {
     toast('加载失败：' + err(e), 'error')
     throw e

@@ -26,11 +26,6 @@ html[data-pk-glass] .task-dot {
   background: var(--text-3);
 }
 
-html[data-pk-glass] .task-dot.on {
-  background: var(--accent);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
-}
-
 html[data-pk-glass] .task-label {
   color: var(--text);
   font-size: var(--glass-text-base);
@@ -249,29 +244,14 @@ html[data-pk-glass] .risk-cautious {
 /* ── 窄容器 ───────────────────────────────────────────────── */
 
 @media (max-width: 860px) {
-  html[data-pk-glass] .overview { grid-template-columns: minmax(0, 1fr) 162px; margin: 8px 8px 0; gap: 8px; padding: 8px 10px; }
-  html[data-pk-glass] .overview-usage { width: auto; padding-left: 8px; }
-  html[data-pk-glass] .overview-name { font-size: 14px; }
-  html[data-pk-glass] .overview-main { gap: 2px; }
-  html[data-pk-glass] .overview-fields { margin-top: 4px; gap: 4px; }
-  html[data-pk-glass] .ov-field { flex-direction: row; gap: 6px; }
-  html[data-pk-glass] .ov-label { flex: none; }
-  html[data-pk-glass] .tabs-row { padding: 6px 8px 0; gap: 4px; }
-  html[data-pk-glass] .panel { padding: 6px 8px 8px; }
+  html[data-pk-glass] .tabs-row { padding: 6px 0 0; gap: 4px; }
+  html[data-pk-glass] .panel { padding: 6px 0 8px; }
   html[data-pk-glass] .pk-segmented-item { white-space: nowrap; padding-inline: 8px; }
   html[data-pk-glass] :is(.table-head, .table-row) { grid-template-columns: minmax(0, 1.4fr) minmax(65px, 1fr) minmax(0, 1fr) 48px; gap: 5px; padding: 4px 8px; }
   html[data-pk-glass] .col-size { display: none; }
 }
 
 @media (max-width: 640px) {
-  html[data-pk-glass] .overview { grid-template-columns: minmax(0, 1fr); max-height: 36%; }
-  html[data-pk-glass] .overview-main { flex: none; }
-  html[data-pk-glass] .overview-usage {
-    width: auto;
-    padding: var(--glass-space-3) 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--glass-line);
-  }
   html[data-pk-glass] .app > header { flex-wrap: nowrap; gap: 8px; padding: 0 4px 6px; }
   html[data-pk-glass] .dev-searchbox { max-width: none; }
   html[data-pk-glass] .tabs-row { flex-wrap: nowrap; overflow-x: auto; }
@@ -280,8 +260,6 @@ html[data-pk-glass] .risk-cautious {
   html[data-pk-glass] :is(.table-head, .table-row) { min-width: 280px; }
 }
 
-html[data-pk-glass] .overview:not(:has(.overview-usage)) { grid-template-columns: minmax(0, 1fr); }
-html[data-pk-glass] .overview:only-child { max-height: calc(100% - 24px); }
 html[data-pk-glass] #root .dev-searchbox #search { width: 100%; padding-left: 30px; }
 
 /* ── 降级 ─────────────────────────────────────────────────── */
@@ -303,3 +281,13 @@ html[data-anim="low"] #app * {
 @media (forced-colors: active) {
   html[data-pk-glass] .env-row:focus-visible { outline: 1px solid Highlight; }
 }
+
+/* 固定宽度留给任务切换，输出行可截断，完整日志在展开层中按任务独立滚动。 */
+#root .task-picker { width: min(35vw, 320px); min-width: 0; }
+#root .taskbar-actions { align-items: center; }
+#root .task-label { min-width: 0; max-width: 35vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html[data-pk-glass] .dev-dialog.pk-dialog-content { background: linear-gradient(var(--pk-glass-popover), var(--pk-glass-popover)), Canvas; }
+.dev-dialog .pk-dialog-title { display: flex; align-items: center; gap: 10px; }
+.dev-path-note { grid-column: 2; color: var(--text-2); font-size: 12px; }
+.dev-path-note[data-error="true"], .dev-error { color: var(--danger); }
+@media (max-width: 600px) { #root .taskbar-main { flex-wrap: wrap; } }

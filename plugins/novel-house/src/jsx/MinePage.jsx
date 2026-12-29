@@ -1,13 +1,20 @@
 import { useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { loadFavorites, removeFavorite, removeHistoryEntry, clearHistory } from '../js/api.js'
+import { removeFavorite, removeHistoryEntry, clearHistory } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
-import { CoverImage } from './widgets.jsx'
+import { CoverImage, RefreshButton } from './widgets.jsx'
 
 /** 我的页：书架（收藏）+ 阅读历史（时间线），点击续读 */
-export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorites, onRefreshHistory }) {
+export function MinePage({ searchBox, favorites, history, sources, onOpen, onRefreshFavorites, onRefreshHistory }) {
   const [tab, setTab] = useState('favorites')
   const [busy, setBusy] = useState(false)
+
+  const refresh = async () => {
+    setBusy(true)
+    try {
+      await (tab === 'favorites' ? onRefreshFavorites() : onRefreshHistory())
+    } finally { setBusy(false) }
+  }
 
   const removeFav = async (sourceKey, bookId) => {
     setBusy(true)
@@ -38,20 +45,20 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
 
   return (
     <div className="nh-mine">
-      <div className="nh-browse-tabs">
-        <div className="nh-seg-group" role="tablist" aria-label="我的内容">
-          <button role="tab" aria-selected={tab === 'favorites'} className={tab === 'favorites' ? 'nh-seg pk-active' : 'nh-seg'} onClick={() => setTab('favorites')}>
-            书架{favorites.length ? ` · ${favorites.length}` : ''}
-          </button>
-          <button role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'nh-seg pk-active' : 'nh-seg'} onClick={() => setTab('history')}>
-            历史{history.length ? ` · ${history.length}` : ''}
-          </button>
+      <div className="nh-mine-head">
+        <div className="nh-filter-picker">
+          <select aria-label="我的内容" value={tab} onChange={event => setTab(event.target.value)}>
+            <option value="favorites">我的收藏 · {favorites.length}</option>
+            <option value="history">阅读历史 · {history.length}</option>
+          </select>
         </div>
+        <RefreshButton label={tab === 'favorites' ? '刷新收藏' : '刷新阅读历史'} disabled={busy} onClick={refresh} />
         {tab === 'history' && history.length > 0 && (
-          <button className="pk-iconbtn pk-iconbtn--sm nh-mine-clear" data-tone="danger" aria-label="清空" title="清空"
+          <button className="pk-iconbtn pk-iconbtn--sm nh-mine-clear" disabled={busy} data-tone="danger" aria-label="清空阅读历史" title="清空阅读历史"
             onClick={() => { if (confirm('清空全部阅读历史？')) void doClearHistory() }}
             dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
         )}
+        {searchBox}
       </div>
 
       {tab === 'favorites' ? (
@@ -61,25 +68,23 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
               <div className="nh-mine-cell" key={`${f.sourceKey}:${f.bookId}`}>
                 <button className="nh-card" onClick={() => onOpen({ sourceKey: f.sourceKey, id: f.bookId, title: f.title })} title={f.title}>
                   <div className="nh-card-cover">
-                    {f.cover
-                      ? <img src={f.cover} alt="" loading="lazy" />
-                      : <CoverImage book={{ sourceKey: f.sourceKey, cover: f.cover || '', title: f.title, bookId: f.bookId }} />}
+                    <CoverImage book={f} />
                   </div>
                   <div className="nh-card-info">
                     <div className="nh-card-title">{f.title}</div>
                     <div className="nh-card-sub">{f.author || f.sourceName || sourceNameOf(f.sourceKey)}</div>
                   </div>
                 </button>
-                <button className="nh-mine-remove" disabled={busy} onClick={() => void removeFav(f.sourceKey, f.bookId)} title="移出书架" aria-label={`移出书架 ${f.title}`}
+                <button className="nh-mine-remove" disabled={busy} onClick={() => void removeFav(f.sourceKey, f.bookId)} title="取消收藏" aria-label={`取消收藏 ${f.title}`}
                   dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
               </div>
             ))}
           </div>
         ) : (
           <div className="pk-empty-state">
-            <span className="nh-empty-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('folder') }} />
-            <strong className="pk-empty-title">书架暂无收藏</strong>
-            <p className="pk-empty-hint">在「发现」里点封面右下角的星标，就能收进书架。</p>
+            <span className="nh-empty-glyph pk-empty-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('folder') }} />
+            <strong className="pk-empty-title">暂无收藏</strong>
+            <p className="pk-empty-hint">在书架上点封面的星标即可收藏。</p>
           </div>
         )
       ) : (
@@ -87,7 +92,7 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
           <HistoryTimeline history={history} sourceNameOf={sourceNameOf} onOpen={onOpen} onRemove={removeHist} busy={busy} />
         ) : (
           <div className="pk-empty-state">
-            <span className="nh-empty-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('clock') }} />
+            <span className="nh-empty-glyph pk-empty-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('clock') }} />
             <strong className="pk-empty-title">暂无阅读历史</strong>
             <p className="pk-empty-hint">阅读小说后会自动保存进度。</p>
           </div>
@@ -114,9 +119,7 @@ function HistoryTimeline({ history, sourceNameOf, onOpen, onRemove, busy }) {
                   title={`${h.title} · 继续阅读`}
                 >
                   <div className="nh-card-cover">
-                    {h.cover
-                      ? <img src={h.cover} alt="" loading="lazy" />
-                      : <CoverImage book={{ sourceKey: h.sourceKey, cover: h.cover || '', title: h.title, bookId: h.bookId }} />}
+                    <CoverImage book={h} />
                   </div>
                   <div className="nh-card-info">
                     <div className="nh-card-title">{h.title}</div>

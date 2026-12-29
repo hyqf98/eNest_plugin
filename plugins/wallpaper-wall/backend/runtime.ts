@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 export interface BackendContext {
   protocolVersion: number
   appDataPath: string
+  pluginDataPath?: string
   packagePath: string
   appExecPath: string
   pageOrigin: string | null
@@ -77,6 +78,7 @@ export function initializeRuntime(message: InitMessage): void {
   contextRef = {
     protocolVersion: 1,
     appDataPath: record.appDataPath as string,
+    pluginDataPath: typeof record.pluginDataPath === 'string' ? record.pluginDataPath : undefined,
     packagePath: record.packagePath as string,
     appExecPath: record.appExecPath as string,
     pageOrigin: typeof record.pageOrigin === 'string' ? record.pageOrigin : null,
@@ -185,6 +187,37 @@ export async function storageSet(key: string, value: unknown): Promise<void> {
   }
   if (safe === undefined) throw new Error('storage value is undefined')
   await requestHost('storage.set', { key, value: safe })
+}
+
+export type StorageChange = { op: 'set'; key: string; value: unknown } | { op: 'remove'; key: string }
+let legacyStorage = false
+
+export async function storageKeys(prefix: string): Promise<string[] | null> {
+  if (legacyStorage) return null
+  try {
+    return await requestHost<string[]>('storage.keys', { prefix })
+  } catch (error) {
+    if (!String(error).includes('Unsupported backend host control')) throw error
+    legacyStorage = true
+    return null
+  }
+}
+
+// 旧宿主仅提供逐键写入。调用方把可见索引放在分块之后，旧分块留给支持删除的版本回收。
+export async function storageCommit(operations: StorageChange[]): Promise<void> {
+  if (!operations.length) return
+  if (!legacyStorage) {
+    try {
+      await requestHost('storage.commit', { operations: JSON.parse(JSON.stringify(operations)) })
+      return
+    } catch (error) {
+      if (!String(error).includes('Unsupported backend host control')) throw error
+      legacyStorage = true
+    }
+  }
+  for (const operation of operations) {
+    if (operation.op === 'set') await storageSet(operation.key, operation.value)
+  }
 }
 
 export async function resolveSecret(ref: string): Promise<string | null> {

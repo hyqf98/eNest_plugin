@@ -1,47 +1,60 @@
-/* 网络调试台的面板布局和窄窗切换。 */
+/* 地址栏贯穿工作区，请求与响应复用一层工作底面。 */
 #root { padding: var(--glass-frame-inset); }
-
-/* 中窗并排阅读，窄窗通过底部切换，保留表单及响应正文的滚动位置。 */
+#app[data-address] { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#app .nk-top { padding-inline: 0; }
+#app .nk-top .nk-collections-toggle { display: inline-flex; }
+#app .nk-top .pk-btn, #app .nk-top .pk-select-trigger, #app .nk-address :is(.nk-select,.nk-input,.pk-btn) { min-height: 32px; }
+#app .nk-top .pk-btn { flex: none; white-space: nowrap; }
+.nk-session-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.nk-address-strip { display: grid; gap: 4px; padding: 8px 12px; border: 1px solid var(--pk-glass-edge); border-radius: 12px; background: var(--pk-glass-panel); }
+#app .nk-address { flex-wrap: nowrap; gap: 8px; }
+#app .nk-address > .nk-input { min-width: 0; width: 0; flex: 1 1 0; }
+#app .nk-address > :is(select,button) { flex: none; white-space: nowrap; }
+.nk-address-preview { margin: 0; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
 .nk-compact-selector { display: none; }
-#app .nk-top .nk-collections-toggle[aria-expanded="true"] { color: var(--glass-accent-ink); background: var(--glass-row-selected); }
-/* 请求与响应并排，已保存的集合只在用户需要时占用第三列。 */
-@container net-workbench (width > 820px) {
-  #app .nk-top .nk-collections-toggle { display: inline-flex; }
-  #app .nk-split:not([data-collections-open]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  #app .nk-split:not([data-collections-open]) .nk-col-tree { display: none; }
-  #app .nk-split:not([data-collections-open]) .nk-session { grid-column: 1 / -1; }
+#app .nk-top .nk-collections-toggle[aria-expanded='true'] { color: var(--glass-accent-ink); background: var(--glass-row-selected); }
+#app .nk-split { position: relative; display: grid; gap: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 0; margin-block: 8px; height: auto; overflow: hidden; border: 1px solid var(--pk-glass-edge); border-radius: 12px; background: var(--pk-glass-panel); }
+#app .nk-split:not([data-collections-open]) > .nk-col-tree { display: none; }
+#app .nk-split > .nk-session { grid-column: 1 / -1; }
+#app .nk-split > .nk-col > .nk-card, #app .nk-session .nk-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; gap: 0; }
+#app .nk-split .nk-card-head { min-height: 42px; padding-inline: 12px; }
+#app .nk-split > .nk-builder { border-inline-end: 1px solid var(--pk-glass-edge); }
+#app .nk-seg button.active { background: var(--glass-row-selected); color: var(--glass-accent-ink); box-shadow: none; }
+#app .nk-card-body > .pk-empty-state:only-child { padding: 12px; }
+#app fieldset.nk-pairs, .nk-env-dialog fieldset.nk-pairs { min-width: 0; padding: 0; margin: 0; border: 0; }
+#app .nk-kv .del, #app .nk-assert .del, .nk-env-dialog .nk-kv .del {
+  border: 1px solid var(--pk-glass-edge); background: var(--pk-action-bg); border-radius: 8px; padding: 0 8px; min-height: 28px; white-space: nowrap;
 }
-#app .nk-split > .nk-col > .nk-card { gap: 0; }
-#app .nk-split > .nk-col > .nk-card > .nk-card-head { min-height: 44px; }
-#app :is(.nk-modes, .nk-seg) button.active { background: var(--glass-row-selected); color: var(--glass-accent-ink); box-shadow: none; }
-#app .nk-card-body > .pk-empty-state:only-child { padding: var(--glass-space-3); }
-@container net-workbench (600px < width <= 820px) {
-  #app .nk-split:has(.nk-request):not([data-collections-open]), #app .nk-quick-http {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
+.nk-env-row-error { grid-column: 2 / -1; color: var(--danger, #b34b49); font-size: 12px; }
+.nk-env-dialog [aria-invalid='true'] { border-color: var(--danger, #b34b49); }
+.nk-env-dialog { display: flex; flex-direction: column; gap: 12px; }
+.nk-env-dialog > .nk-pairs { overflow: auto; }
+.nk-env-dialog > .nk-row { justify-content: flex-end; }
+@container net-workbench (width > 920px) {
+  #app .nk-split[data-collections-open] { grid-template-columns: minmax(0, min(208px, 22%)) minmax(0, 1fr) minmax(0, 1fr); }
+  #app .nk-col-tree { border-inline-end: 1px solid var(--pk-glass-edge); }
+  #app .nk-split[data-collections-open] > .nk-session { grid-column: 2 / -1; }
+}
+@container net-workbench (width <= 920px) {
+  #app .nk-col-tree {
+    position: absolute; inset: 0 auto 0 0; width: min(312px, 90%); z-index: 3;
+    border-inline-end: 1px solid var(--pk-glass-edge); background: var(--pk-glass-popover); box-shadow: var(--pk-glass-shadow);
   }
 }
-@container net-workbench (max-width: 600px) {
+@container net-workbench (width <= 780px) {
   #app .nk-compact-selector { display: flex; margin-left: auto; flex: none; }
   #app .nk-foot:has(.nk-compact-selector) .nk-foot-hint { display: none; }
-  #app .nk-split:has(.nk-request):not([data-collections-open]), #app .nk-quick-http { grid-template-rows: minmax(0, 1fr); }
-  #app .nk-split:has(.nk-request)[data-collections-open] { grid-template-rows: minmax(124px, 1fr) minmax(190px, 1.5fr); }
+  #app .nk-split { grid-template-columns: minmax(0, 1fr); }
   #app[data-response] .nk-builder, #app:not([data-response]) .nk-response { display: none; }
+  #app .nk-split > .nk-builder { border: 0; }
+  #app .nk-session-name { display: none; }
 }
 @media (max-height: 460px) {
-  #root { padding: 6px; }
-  #app .nk-body { padding: 6px 0; gap: 6px; }
-  #app .nk-card-head, #app .nk-split > .nk-col > .nk-card > .nk-card-head { padding: 3px 8px; min-height: 36px; }
-  #app .nk-request { padding: 6px 8px; }
+  #root { padding: 8px; }
+  #app .nk-split .nk-card-head { padding-block: 4px; min-height: 36px; }
+  #app .nk-request { padding: 8px; }
   #app .nk-request > .nk-seg { margin-block: 4px; }
-  #app .nk-request .nk-empty { padding: 4px 0; }
-  #app .nk-foot { padding-block: 2px; }
+  #app .nk-request :is(.nk-pairs, .nk-asserts):has(> .nk-empty) { flex-direction: row; justify-content: center; gap: 8px; }
+  #app .nk-request .nk-empty { flex: 0 1 auto; flex-direction: row; padding: 4px 0; }
+  #app .nk-foot { padding-block: 4px; }
 }
-@media (max-height: 360px) {
-  /* 矮窗把构建菜单移到地址栏旁，给请求参数多留一整行。 */
-  #app .nk-builder > .nk-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }
-  #app .nk-builder > .nk-card > .nk-card-head { grid-area: 1 / 2; align-self: start; border: 0; padding: 5px 4px 0 0; }
-  #app .nk-builder .nk-card-head > span { display: none; }
-  #app .nk-builder .nk-request { grid-area: 1 / 1; padding-right: 4px; }
-}
-

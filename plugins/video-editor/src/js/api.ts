@@ -5,7 +5,7 @@
 
 import { METHODS } from '../shared/contracts'
 import type {
-  ExportCancelled, ExportJob, ExportResult, MediaInfo, OpenedMedia, SourceFile, SystemStatus, ThumbSource,
+  ExportCancelled, ExportJob, ExportProgress, ExportResult, MediaInfo, OpenedMedia, SourceFile, SystemStatus, ThumbSource,
 } from '../shared/contracts'
 import type { EnestPluginApi, LocalFileHandle } from '@enest/plugin-sdk'
 
@@ -40,12 +40,12 @@ export function onBackendExit(listener: () => void): () => void {
 }
 
 /** 订阅导出进度；返回取消订阅函数 */
-export function onExportProgress(listener: (ratio: number) => void): () => void {
+export function onExportProgress(listener: (ratio: number, stage?: ExportProgress['stage']) => void): () => void {
   const api = hostApi()
   if (typeof api?.on !== 'function') return () => undefined
   const handler = (payload: unknown) => {
-    const event = payload as { event?: string; data?: { ratio?: number } } | null
-    if (event?.event === 'export.progress' && typeof event.data?.ratio === 'number') listener(event.data.ratio)
+    const event = payload as { event?: string; data?: Partial<ExportProgress> } | null
+    if (event?.event === 'export.progress' && typeof event.data?.ratio === 'number') listener(event.data.ratio, event.data.stage)
   }
   api.on('backend.event', handler)
   return () => api.off('backend.event', handler)
@@ -112,11 +112,12 @@ export const host = {
       // 提示失败不影响业务
     }
   },
+  beforeClose: (save: () => Promise<void>) => requireHost().onBeforeClose(save),
   storage: {
     get: async <T>(key: string): Promise<T | null> => {
       const value = await requireHost().storage.get(key)
       return (value ?? null) as T | null
     },
-    set: (key: string, value: unknown) => requireHost().storage.set(key, value),
+    commit: (key: string, value: unknown) => requireHost().storage.commit([{ op: 'set', key, value }]),
   },
 }

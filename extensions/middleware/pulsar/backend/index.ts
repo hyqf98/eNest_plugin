@@ -117,7 +117,14 @@ function shortTopic(name: string): string {
   return match ? match[2] : name
 }
 
-interface PulsarTopicStats { subscriptions?: Record<string, unknown>; backlogSize?: number; msgInCounter?: number; msgOutCounter?: number }
+interface PulsarTopicStats {
+  subscriptions?: Record<string, unknown>
+  backlogSize?: number
+  msgInCounter?: number
+  msgOutCounter?: number
+  msgRateIn?: number
+  msgRateOut?: number
+}
 
 function toMwMessage(topic: string, payload: string, properties?: Record<string, string>, messageId?: string, publishTime?: number): MwMessage {
   return {
@@ -153,7 +160,8 @@ export const pulsarDriver: MwDriver = {
     if (!/^https?:\/\//.test(base)) throw new Error('服务地址必须以 http(s):// 开头')
     await checkHealth(base, config, password, ctx.signal)
     ctx.signal.throwIfAborted()
-    const runtime: PulsarRuntime = { base, token: password, tenantPrefix: String(config.options?.tenant ?? ''), signal: ctx.signal, sockets: new Set() }
+    const tenant = 'tenant' in config ? config.tenant : config.options?.tenant
+    const runtime: PulsarRuntime = { base, token: password, tenantPrefix: String(tenant ?? ''), signal: ctx.signal, sockets: new Set() }
     return {
       kind: 'pulsar', raw: null, config, readOnly: false, password,
       capabilities: { ...descriptor.capabilities }, messageQueryModes: [],
@@ -168,32 +176,48 @@ export const pulsarDriver: MwDriver = {
   },
 
   async overview(h) {
-    const [version, brokers, tenants] = await Promise.all([
-      mwHttpJson<{ version?: string }>(adminUrl(h, 'brokers/internal-configuration'), auth(h)).catch(() => ({}) as { version?: string }),
-      mwHttpJson<Array<Record<string, string>>>(adminUrl(h, 'brokers'), auth(h)).catch(() => [] as Array<Record<string, string>>),
-      mwHttpJson<string[]>(adminUrl(h, 'tenants'), auth(h)).catch(() => [] as string[])
+    const prefix = rt(h).tenantPrefix || 'public/default'
+    const namespace = prefix.split('/').map(encodeURIComponent).join('/')
+    const options = { ...auth(h), timeoutMs: 8000, signal: rt(h).signal }
+    const [version, brokers, tenants, namespaces, topics] = await Promise.allSettled([
+      mwHttpJson<Record<string, unknown>>(adminUrl(h, 'brokers/internal-configuration'), options),
+      mwHttpJson<Array<Record<string, string>>>(adminUrl(h, 'brokers'), options),
+      mwHttpJson<string[]>(adminUrl(h, 'tenants'), options),
+      mwHttpJson<string[]>(adminUrl(h, 'namespaces/' + encodeURIComponent(prefix.split('/')[0])), options),
+      mwHttpJson<string[]>(adminUrl(h, `persistent/${namespace}`), options)
     ])
-    let namespaces = 0, topics = 0
-    for (const tenant of tenants.slice(0, 10)) {
-      const ns = await mwHttpJson<string[]>(adminUrl(h, `namespaces/${tenant}`), { ...auth(h), timeoutMs: 8000 }).catch(() => [] as string[])
-      namespaces += ns.length
-      for (const namespace of ns.slice(0, 20)) {
-        const parts = await mwHttpJson<{ partitions?: number }>(adminUrl(h, `namespaces/${tenant}/${namespace.replace(`${tenant}/`, '')}/partitions`), { ...auth(h), timeoutMs: 8000 }).catch(() => ({}) as { partitions?: number })
-        topics += Number(parts?.partitions ?? 0)
+    if (brokers.status === 'rejected' && topics.status === 'rejected' && tenants.status === 'rejected') throw topics.reason
+    const nodes = brokers.status === 'fulfilled' ? brokers.value : []
+    const config = version.status === 'fulfilled' ? version.value : {}
+    // 与主题列表使用同一命名空间，统计真实持久化主题数量。避免轮询全部租户下的分区接口。
+    const metrics: MwOverview['metrics'] = { version: String(config.version ?? '—') }
+    if (brokers.status === 'fulfilled') metrics.brokers = nodes.length
+    if (tenants.status === 'fulfilled') metrics.tenants = tenants.value.length
+    if (namespaces.status === 'fulfilled') metrics.namespaces = namespaces.value.length
+    if (topics.status === 'fulfilled') {
+      metrics.topics = topics.value.length
+      const sampled = topics.value.slice().sort().slice(0, 3)
+      const results = await Promise.allSettled(sampled.map(name =>
+        mwHttpJson<PulsarTopicStats>(adminUrl(h, topicRest(fullTopic(h, name)) + '/stats'), options)))
+      const rows = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
+      // 只在本轮范围完整时汇总，分母与主题数同源。积压按订阅分别计数。
+      if (rows.length && rows.length === sampled.length) {
+        metrics.sampledTopics = rows.length
+        if (rows.every(row => row.msgRateIn != null)) metrics.publishRate = rows.reduce((sum, row) => sum + Number(row.msgRateIn), 0)
+        if (rows.every(row => row.msgRateOut != null)) metrics.deliverRate = rows.reduce((sum, row) => sum + Number(row.msgRateOut), 0)
+        if (rows.every(row => row.subscriptions)) {
+          const subscriptions = rows.flatMap(row => Object.values(row.subscriptions || {})) as Array<{ msgBacklog?: number }>
+          metrics.subscriptions = subscriptions.length
+          if (subscriptions.every(row => row.msgBacklog != null)) metrics.backlog = subscriptions.reduce((sum, row) => sum + Number(row.msgBacklog), 0)
+        }
       }
     }
     return {
       kind: 'pulsar',
-      clusterName: String((version as Record<string, unknown>)?.zookeeperServers ?? '').slice(0, 40) || undefined,
-      brokers: (brokers ?? []).map(b => ({ id: String(b['brokerId'] ?? ''), host: String(b['brokerUrl'] ?? b['serviceUrl'] ?? ''), roles: 'broker', alive: true })),
-      metrics: {
-        version: String((version as Record<string, unknown>)?.version ?? '—'),
-        brokers: (brokers ?? []).length,
-        tenants: tenants.length,
-        namespaces,
-        topics
-      },
-      notes: ['Topic 计数经 tenants→namespaces 聚合采样；吞吐/积压趋势需 Prometheus 指标面']
+      clusterName: String(config.zookeeperServers ?? '').slice(0, 40) || undefined,
+      brokers: nodes.map(b => ({ id: String(b.brokerId ?? ''), host: String(b.brokerUrl ?? b.serviceUrl ?? ''), roles: 'broker', alive: true })),
+      metrics,
+      notes: [`命名空间数按当前租户统计，主题数为 ${prefix} 内的持久化主题，消息速率和积压最多采样 3 个主题`]
     } as MwOverview
   },
 

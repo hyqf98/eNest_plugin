@@ -135,6 +135,10 @@ html[data-pk-glass] .controls {
   gap: var(--glass-space-2);
 }
 html[data-pk-glass] .controls:has(#stop) {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  max-width: 100%;
+  justify-items: center;
   padding: 0;
   border: 0;
   background: none;
@@ -160,46 +164,35 @@ html[data-pk-glass] #toggle:disabled {
   box-shadow: none;
   filter: none;
 }
-html[data-pk-glass] .controls .pk-iconbtn {
-  width: var(--glass-control-md);
-  height: var(--glass-control-md);
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
+html[data-pk-glass] .controls :is(#stop, #skip) {
+  min-height: var(--glass-control-md);
+  padding-inline: 8px;
+  white-space: nowrap;
 }
-html[data-pk-glass] .controls .pk-iconbtn:hover:not(:disabled) {
-  background: var(--pk-action-hover);
+@media (max-width: 430px) {
+  html[data-pk-glass] .controls #toggle { min-width: 76px; padding-inline: 10px; }
 }
 
 /* ── 时长入口与快捷键 ─────────────────────────────────────── */
 
 html[data-pk-glass] .duration-plan {
-  min-height: var(--glass-control-sm);
-  margin-top: var(--glass-space-3);
-  padding: 0 var(--glass-space-3);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-pill);
-  background: transparent;
-  color: var(--text-2);
+  min-height: var(--glass-control-md);
+  margin-block: 6px;
+  padding-inline: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-surface-2);
+  color: var(--glass-accent-ink);
   font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-regular);
+  font-weight: var(--glass-weight-medium);
 }
 html[data-pk-glass] .duration-plan:hover:not(:disabled) {
   background: var(--glass-row-hover);
   border-color: var(--glass-line);
 }
-html[data-pk-glass] .duration-plan > span {
-  display: inline-block;
-  margin-left: 2px;
-  color: var(--text-3);
-  transition: transform 140ms ease;
+@media (max-width: 360px) {
+  html[data-pk-glass] .controls #skip { white-space: normal; }
 }
-html[data-pk-glass] .duration-plan-chevron > svg {
-  width: 12px;
-  height: 12px;
-  display: block;
-}
-html[data-pk-glass] .duration-plan:hover > span { transform: translateX(2px); }
 html[data-pk-glass] .keys {
   margin-top: var(--glass-space-4);
   gap: var(--glass-space-3);

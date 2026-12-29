@@ -1,28 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { call } from '../js/api.js'
+import { call, removeSource } from '../js/api.js'
 import { notifyError, notifyOk } from '../js/notify.js'
-import { ErrorBox } from './widgets.jsx'
+import { ErrorBox, Loading, RefreshButton } from './widgets.jsx'
 
 /** 书源页：源仓库（内置+在线合并单列表，tag 区分，已装置顶）+ 手动导入 */
-export function SourcesPage({ sources, onChanged }) {
+export function SourcesPage({ sources, onChanged, onRefresh }) {
+  const [adding, setAdding] = useState(false)
+
   return (
     <div className="nh-sources">
-      <RepoSection sources={sources} onChanged={onChanged} />
-      <ImportSection onChanged={onChanged} />
+      <div hidden={adding}><RepoSection onAdd={() => setAdding(true)} sources={sources} onChanged={onChanged} onRefresh={onRefresh} /></div>
+      <ImportSection open={adding} onClose={() => setAdding(false)} onChanged={onChanged} />
     </div>
   )
 }
 
 /* ---------------- 源仓库（合并列表） ---------------- */
-function RepoSection({ sources, onChanged }) {
+function RepoSection({ onAdd, sources, onChanged, onRefresh }) {
   const [builtin, setBuiltin] = useState([])
   const [remote, setRemote] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busyName, setBusyName] = useState('')
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (includeInstalled = false) => {
     setLoading(true); setError('')
     try {
       const [bl, rm] = await Promise.all([
@@ -33,6 +35,8 @@ function RepoSection({ sources, onChanged }) {
           ))
           return results.flatMap(r => r.status === 'fulfilled' ? r.value : [])
         }),
+        // 首屏由应用读取已装书源，手动刷新时等待仓库和本地列表都完成。
+        includeInstalled && onRefresh(),
       ])
       setBuiltin(bl)
       setRemote(rm)
@@ -42,7 +46,7 @@ function RepoSection({ sources, onChanged }) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [onRefresh])
 
   useEffect(() => {
     void reload()
@@ -75,7 +79,7 @@ function RepoSection({ sources, onChanged }) {
   const uninstall = async (key) => {
     setBusyName(key); setError('')
     try {
-      await call('sources.remove', [key])
+      await removeSource(key)
       await onChanged()
     } catch (e) {
       notifyError(e)
@@ -85,13 +89,16 @@ function RepoSection({ sources, onChanged }) {
   const install = async (entry) => {
     setBusyName(entry.name); setError('')
     try {
-      if (entry.builtinKey) await call('sources.installBuiltinOne', [entry.builtinKey])
+      if (entry.builtinKey) {
+        await call('sources.installBuiltinOne', [entry.builtinKey])
+        notifyOk('已安装 ' + entry.name)
+      }
       else {
         // 在线仓库条目：整仓批量导入（按 bookSourceUrl 去重幂等）
-        await call('sources.installFromUrl', [entry.url])
+        const result = await call('sources.installFromUrl', [entry.url])
+        reportImport(result)
       }
       await onChanged()
-      notifyOk(`书源「${entry.name}」已就绪`)
     } catch (e) {
       notifyError(e)
     } finally { setBusyName('') }
@@ -101,9 +108,12 @@ function RepoSection({ sources, onChanged }) {
 
   return (
     <section className="nh-src-card">
-      <h3>书源仓库{installedCount ? <span className="pk-muted nh-src-count">已装 {installedCount}</span> : null}</h3>
+      <h3 className="nh-repo-title">书源仓库{installedCount ? <span className="pk-muted nh-src-count">已装 {installedCount}</span> : null}
+        <button type="button" className="pk-btn pk-btn-sm" onClick={onAdd} disabled={!!busyName}>手动导入</button>
+        <RefreshButton label="刷新书源仓库" disabled={loading || !!busyName} onClick={() => void reload(true)} />
+      </h3>
       <p className="pk-muted nh-note">兼容 Legado（阅读3.0）书源格式：仓库导入为整仓批量，自动按源地址去重。</p>
-      {loading && <div className="nh-empty">加载书源列表…</div>}
+      {loading && <Loading compact label="正在加载书源…" />}
       {error && <ErrorBox message={error} onRetry={() => void reload()} />}
       {!loading && !error && (
         <ul className="nh-repo-list">
@@ -123,7 +133,7 @@ function RepoSection({ sources, onChanged }) {
                 <div className="nh-src-actions">
                   {!installed && (
                     <button className="pk-btn pk-btn-sm" disabled={!!busyName} onClick={() => void install(e)}>
-                      {busyName === e.name ? '处理中…' : '安装'}
+                      {busyName === e.name ? <><span className="enest-runner" aria-hidden="true" />处理中…</> : e.builtinKey ? '安装' : '导入整仓'}
                     </button>
                   )}
                   {installed && (
@@ -132,9 +142,9 @@ function RepoSection({ sources, onChanged }) {
                       title="更多操作" aria-haspopup="menu"
                       disabled={!!busyName}
                       onClick={event => window.PluginKit.openMenu(event.currentTarget, [
-                        { key: 'update', label: e.builtinKey ? '重装' : '更新', onSelect: () => void install(e) },
+                        { key: 'update', label: e.builtinKey ? '重装' : '导入整仓', onSelect: () => void install(e) },
                         { key: 'uninstall', label: '卸载', danger: true, onSelect: () => {
-                          if (confirm(`卸载书源「${installed.name}」？`)) void uninstall(installed.key)
+                          if (confirm(`卸载书源「${installed.name}」？\n\n将同时清除该书源的书架记录、阅读历史、进度和离线缓存。`)) void uninstall(installed.key)
                         } },
                       ], null, { align: 'end', ariaLabel: `${installed.name}的更多操作` })}
                       dangerouslySetInnerHTML={{ __html: pkIcon('more') }}
@@ -144,30 +154,41 @@ function RepoSection({ sources, onChanged }) {
               </li>
             )
           })}
-          {!entries.length && <div className="nh-empty">仓库为空</div>}
+          {!entries.length && <li className="pk-empty-state is-compact"><span>仓库为空</span></li>}
         </ul>
       )}
     </section>
   )
 }
 
+// 服务端以源地址去重，成功数包含已存在的条目。
+function reportImport(result) {
+  const message = '成功处理 ' + result.installed + ' 个书源，失败 ' + result.failed + ' 个'
+  if (result.failed) notifyError(new Error(message))
+  else notifyOk(message)
+}
+
 /* ---------------- 手动导入 ---------------- */
-function ImportSection({ onChanged }) {
+function ImportSection({ open, onChanged, onClose }) {
   const [mode, setMode] = useState('url')  // url | text
   const [url, setUrl] = useState('')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [okMsg, setOkMsg] = useState('')
+  if (!open) return null
 
   const submit = async () => {
-    setBusy(true); setError(''); setOkMsg('')
+    setBusy(true); setError('')
     try {
       const r = mode === 'url'
         ? await call('sources.installFromUrl', [url.trim()])
         : await call('sources.installFromText', [text])
-      notifyOk(`已导入 ${r.installed} 个书源${r.failed ? `（${r.failed} 个跳过）` : ''}`)
-      setUrl(''); setText('')
+      reportImport(r)
+      if (!r.failed) {
+        if (mode === 'url') setUrl('')
+        else setText('')
+        onClose()
+      }
       await onChanged()
     } catch (e) {
       notifyError(e)
@@ -184,14 +205,16 @@ function ImportSection({ onChanged }) {
             className="pk-input"
             type="url"
             placeholder="书源 JSON 地址（对象或数组）"
+            autoFocus disabled={busy}
             value={url}
             onChange={e => setUrl(e.target.value)}
             aria-label="书源地址"
           />
           <button className="pk-btn pk-btn-primary" type="submit" disabled={busy || !url.trim()}>
-            {busy ? '导入中…' : '导入'}
+            {busy ? <><span className="enest-runner" aria-hidden="true" />导入中…</> : '导入'}
           </button>
-          <button type="button" className="pk-btn" onClick={() => setMode('text')}>粘贴 JSON</button>
+          <button type="button" className="pk-btn" disabled={busy} onClick={onClose}>取消</button>
+          <button type="button" className="pk-btn" disabled={busy} onClick={() => setMode('text')}>粘贴 JSON</button>
         </form>
       ) : (
         <form className="nh-import-form" onSubmit={e => { e.preventDefault(); void submit() }}>
@@ -199,14 +222,16 @@ function ImportSection({ onChanged }) {
             className="pk-input"
             rows={4}
             placeholder="粘贴 Legado 书源 JSON（单个对象或数组，可批量）"
+            autoFocus disabled={busy}
             value={text}
             onChange={e => setText(e.target.value)}
             aria-label="书源 JSON"
           />
           <button className="pk-btn pk-btn-primary" type="submit" disabled={busy || !text.trim()}>
-            {busy ? '导入中…' : '导入'}
+            {busy ? <><span className="enest-runner" aria-hidden="true" />导入中…</> : '导入'}
           </button>
-          <button type="button" className="pk-btn" onClick={() => setMode('url')}>改用地址</button>
+          <button type="button" className="pk-btn" disabled={busy} onClick={onClose}>取消</button>
+          <button type="button" className="pk-btn" disabled={busy} onClick={() => setMode('url')}>改用地址</button>
         </form>
       )}
       {error && <ErrorBox message={error} />}

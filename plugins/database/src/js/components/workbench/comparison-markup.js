@@ -49,6 +49,6 @@ export function comparisonSideMarkup({ side, columnPairs = [], kind, rows, selec
         }).join('')
     return `<tr data-diff-row="${index}" data-diff-key="${esc(row.key)}" data-status="${row.status}" aria-selected="${selected ? 'true' : 'false'}" tabindex="${selected ? '0' : '-1'}" class="${selected ? 'diff-current' : ''}"><td class="wb-diff-status" data-status="${row.status}"><span class="wb-diff-status-symbol" aria-hidden="true">${{ equal: '=', different: '≠', 'left-only': '←', 'right-only': '→', ambiguous: '!' }[row.status]}</span>${COMPARE_STATUS_LABEL[row.status]}</td>${cells}</tr>`
   }).join('')
-  const empty = rows.length ? '' : `<tr><td colspan="${kind === 'data' ? columnPairs.length + 1 : 2}" class="wb-diff-empty">没有可比较的行</td></tr>`
+  const empty = rows.length ? '' : `<tr><td colspan="${kind === 'data' ? columnPairs.length + 1 : 2}"><div class="pk-empty-state is-compact"><span>没有可比较的行</span></div></td></tr>`
   return `<section class="wb-diff-pane" data-pane="${side}" aria-label="${label}"><div class="wb-diff-scroll"><table class="wb-table" role="grid" aria-label="${label}"><thead><tr><th scope="col">差异</th>${columnMarkup}</tr></thead><tbody>${body || empty}</tbody></table></div></section>`
 }

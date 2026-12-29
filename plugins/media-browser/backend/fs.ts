@@ -157,7 +157,7 @@ export async function refreshTrashed(ids: string[]) {
     const path = relativePathOf(id)
     if (path && !await exists(resolveInRoot(root, path))) {
       await verifyRoot(root)
-      relocate(root, path)
+      await relocate(root, path)
     }
   }
 }
@@ -247,7 +247,7 @@ export async function moveItems(sourceIds: string[], targetFolderId: string, pai
     }
     for (const source of completed) {
       moved++
-      relocate(rootId, source.relativePath, join(target, source.name))
+      await relocate(rootId, source.relativePath, join(target, source.name))
     }
   }
   return { moved, failed: failures }
@@ -288,7 +288,7 @@ export async function deleteItems(entryIds: string[]): Promise<DeleteResult> {
       await destroy(path, info.isDirectory())
       pageSnapshot = undefined
       deleted++
-      relocate(rootId, relativePath)
+      await relocate(rootId, relativePath)
     } catch (error) {
       failures.push({ name: await safeNameOf(entryId), reason: messageOf(error) })
     }

@@ -1,25 +1,27 @@
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { Select } from '../ui/index.jsx'
 import { SOURCES, getSource } from '../js/sources/index.mjs'
 import { useMasonry } from '../js/useMasonry.js'
 import { MemeCard } from './MemeCard.jsx'
 import { Lightbox } from './Lightbox.jsx'
-import { SkeletonMasonry, LoadingMore, ErrorState, EmptyState, FilterChips } from './widgets.jsx'
+import { ErrorState, EmptyState, FilterDialog } from './widgets.jsx'
 
 
 /**
  * HomePage — 浏览/搜索主页面。
- * 源 Segmented 切换 → 按源渲染筛选条件（BQB:分类+动图；发表情:热门词）；
- * 搜索回车触发；触底无限加载；点击卡片复制、hover 快捷收藏/放大。
+ * 数据源选择 → 按源渲染筛选条件（BQB:分类+动图；发表情:热门词）；
+ * 搜索回车触发；触底无限加载；点图选中，操作按钮负责复制、收藏和预览。
  */
 export function HomePage({ showToast, isFavorite, onFavoriteChange, navigation, tileWidth }) {
+  const [selected, setSelected] = useState(null)
   const [sourceId, setSourceId] = useState(SOURCES[0].id)
   const [filters, setFilters] = useState([]) // FilterGroup[]
   const [filterValues, setFilterValues] = useState({}) // { [key]: value }
   const [keyword, setKeyword] = useState('')
   const [searchWord, setSearchWord] = useState('')
   const [items, setItems] = useState([])
-  const [phase, setPhase] = useState('init') // init | loading | ready | error
+  const [phase, setPhase] = useState('loading') // loading | ready | error
   const [error, setError] = useState('')
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -57,8 +59,8 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, navigation, 
 
   const loadPage = useCallback(async (page, replace) => {
     const seq = ++reqRef.current
+    setLoadingMore(!replace)
     if (replace) { setPhase('loading'); setItems([]) }
-    else setLoadingMore(true)
     try {
       const result = await source.list({ ...query, page, pageSize: 60 })
       if (seq !== reqRef.current) return
@@ -100,6 +102,7 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, navigation, 
 
   function handleSearchSubmit(e) {
     e.preventDefault()
+    if (filterValues.hotword) setFilterValues(prev => ({ ...prev, hotword: '' }))
     setSearchWord(keyword.trim())
   }
 
@@ -107,18 +110,14 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, navigation, 
 
   return createElement('div', { className: 'mm-page' },
     createElement('div', { className: 'mm-top' },
-      createElement('div', { className: 'mm-source-tabs' },
-        SOURCES.map(src => createElement('button', {
-          key: src.id,
-          type: 'button',
-          className: `mm-tab${sourceId === src.id ? ' is-active' : ''}`,
-          'aria-pressed': sourceId === src.id, title: src.description,
-          onClick: () => setSourceId(src.id),
-        }, src.name)),
-      ),
+      <div className="mm-source" title={source.description}>
+        <img src="./assets/market/icon.svg" width="32" height="32" alt="" />
+        <Select value={sourceId} ariaLabel="表情包来源" onChange={setSourceId}
+          options={SOURCES.map(src => ({ value: src.id, label: src.name }))} />
+      </div>,
       createElement('form', { className: 'mm-search', onSubmit: handleSearchSubmit },
         createElement('input', {
-          className: 'mm-search-input', type: 'search', value: keyword, placeholder: '搜索表情包，回车确认', 'aria-label': '搜索表情包',
+          className: 'mm-search-input', type: 'search', value: keyword, placeholder: '搜索表情包', 'aria-label': '搜索表情包',
           onChange: e => setKeyword(e.target.value),
         }),
         keyword && createElement('button', {
@@ -131,23 +130,12 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, navigation, 
           dangerouslySetInnerHTML: { __html: pkIcon('search', 15) },
         }),
       ),
-      createElement('button', {
-        type: 'button', className: 'mm-icon-btn', title: '刷新数据源', onClick: handleRefresh, disabled: refreshing,
-      }, refreshing ? createElement('span', { className: 'mm-spinner' }) : createElement('span', {
-        dangerouslySetInnerHTML: { __html: pkIcon('refresh', 15) },
-      })),
-      navigation,
-    ),
-
-    filters.length > 0 && createElement('div', { className: 'mm-filters' },
-      filters.map(group => createElement(FilterChips, {
-        key: group.key, group, value: filterValues[group.key] ?? '',
-        onChange: value => setFilterValues(prev => ({ ...prev, [group.key]: value })),
-      })),
+      filters.length > 0 && <FilterDialog groups={filters} values={filterValues} onChange={setFilterValues} />,
+      navigation(handleRefresh, refreshing),
     ),
 
     createElement('div', { className: 'mm-body', ref: scrollRef },
-      phase === 'loading' && createElement(SkeletonMasonry, null),
+      phase === 'loading' && <div className="pk-loading-state" role="status">正在加载表情包…</div>,
       phase === 'error' && createElement(ErrorState, { message: error, onRetry: () => loadPage(1, true) }),
       phase === 'ready' && items.length === 0 && createElement(EmptyState, {
         text: effectiveKeyword ? `没有找到「${effectiveKeyword}」相关表情包` : '这个筛选条件下没有表情包',
@@ -160,18 +148,19 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, navigation, 
           key: `col-${columnIndex}`, className: 'mm-column', style: { gap: `${masonry.gap}px` },
         },
           column.map(item => createElement(MemeCard, {
-            key: item.id, item, isFavorite: isFavorite(item.id), onFavoriteChange, showToast,
+            key: item.id, item, selected: selected === item.id, onSelect: () => setSelected(item.id),
+            isFavorite: isFavorite(item.id), onFavoriteChange, showToast,
             onZoom: () => setZoom({ item, index: items.indexOf(item) }),
           })),
         )),
       ),
-      loadingMore && createElement(LoadingMore, null),
+      loadingMore && <div className="pk-loading-state is-compact" role="status">正在加载更多…</div>,
       phase === 'ready' && !hasMore && items.length > 0 && createElement('div', { className: 'mm-end' },
         `已到底 · 共 ${items.length} 张${effectiveKeyword ? `「${effectiveKeyword}」` : ''}`),
     ),
 
     zoom && createElement(Lightbox, {
-      item: zoom.item, isFavorite: isFavorite(zoom.item.id), onFavoriteChange, showToast,
+      key: zoom.item.id, item: zoom.item, isFavorite: isFavorite(zoom.item.id), onFavoriteChange, showToast,
       onClose: () => setZoom(null),
       onNav: dir => setZoom(prev => {
         if (!prev) return prev

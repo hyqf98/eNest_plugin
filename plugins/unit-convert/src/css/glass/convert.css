@@ -1,64 +1,47 @@
-/*
- * glass/convert.css — 类别分段控件、换算面板与单位行。
- * 换算界面是核心交互：类别收成一条胶囊分段，单位行用大号输入框。
- */
-
-/* ── 类别选择 ───────────────────── */
-
-html[data-pk-glass] .tabs {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  max-width: 100%;
-  height: 34px;
-  padding: 2px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+/* 单位标尺的类别方格与换算面板。 */
+html[data-pk-glass] .uc .tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(52px, 1fr);
+  gap: clamp(4px, 1vh, 10px);
+  padding: 4px;
+  max-height: 560px;
 }
-html[data-pk-glass] .tabs::-webkit-scrollbar { display: none; }
-html[data-pk-glass] #root .chip,
-html[data-pk-glass] .chip {
-  display: inline-flex;
+html[data-pk-glass] #root .uc .chip {
+  display: flex;
+  position: relative;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex: 1 0 auto;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 var(--glass-space-3);
-  border: 1px solid transparent;
-  border-radius: var(--glass-control-radius-sm);
-  background: transparent;
+  gap: 3px;
+  height: auto;
+  padding: 0;
   color: var(--text-2);
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-regular);
-  white-space: nowrap;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, box-shadow 160ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  border-radius: var(--glass-radius-md);
+  font-size: 12px;
 }
-html[data-pk-glass] #root .chip:hover { color: var(--text); background: var(--pk-action-hover); }
-html[data-pk-glass] .chip:active:not(:disabled) { transform: scale(0.96); }
-html[data-pk-glass] #root .chip.active,
-html[data-pk-glass] .chip.active {
+html[data-pk-glass] .uc .uc-symbol {
+  font: 560 clamp(16px, 2.75vh, 22px)/1.15 var(--font-mono, monospace);
+  letter-spacing: -.04em;
+  color: var(--text);
+}
+html[data-pk-glass] #root .uc .chip:hover { background: var(--pk-action-hover); }
+html[data-pk-glass] #root .uc .chip.active {
   color: var(--glass-accent-ink);
   background: var(--glass-row-selected);
   font-weight: var(--glass-weight-semibold);
 }
-/* 「有收藏」用一颗小圆点标在类别名右侧，不用字符星号。 */
-html[data-pk-glass] .chip.has-fav::after {
-  content: "";
-  display: inline-block;
-  width: 4px;
-  height: 4px;
-  margin-left: 5px;
+html[data-pk-glass] .uc .chip.active .uc-symbol { color: inherit; }
+html[data-pk-glass] .uc .chip.has-fav::after {
+  content: '';
+  position: absolute;
+  inset: 9px 9px auto auto;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--accent);
-  opacity: 0.75;
 }
-html[data-pk-glass] .chip.active.has-fav::after { opacity: 1; }
 
 /* ── 显示控制条 ─────────────────────────────── */
 
@@ -102,7 +85,7 @@ html[data-pk-glass] .formula {
 
 html[data-pk-glass] .uc-convert {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: stretch;
   gap: var(--glass-space-2);
   padding: var(--glass-space-4);
@@ -156,33 +139,7 @@ html[data-pk-glass] .uc-value:focus-visible {
 }
 html[data-pk-glass] .uc-value::placeholder { color: var(--text-3); }
 
-/* 交换钮：居中在两块字段之间，竖向箭头对。 */
-html[data-pk-glass] #root .uc-swap,
-html[data-pk-glass] .uc-swap {
-  display: grid;
-  place-items: center;
-  font-size: 0;
-  align-self: center;
-  justify-self: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 50%;
-  color: var(--text-2);
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-html[data-pk-glass] #root .uc-swap:hover { color: var(--glass-accent-ink); background: var(--pk-action-hover); }
-html[data-pk-glass] .uc-swap:active:not(:disabled) { transform: scale(0.9); }
-html[data-pk-glass] .uc-swap svg {
-  display: block;
-  width: 18px;
-  height: 18px;
-  flex: none;
-  transition: transform 200ms cubic-bezier(.2, .8, .2, 1);
-}
-html[data-pk-glass] .uc-swap:hover svg { transform: translateX(1px); }
-html[data-pk-glass] .uc-swap:active svg { transform: translateX(1px) scale(0.92); }
+html[data-pk-glass] .uc-swap { align-self: center; justify-self: center; }
 
 /* 单位选择：字段标签里的小胶囊下拉，和标签同高。 */
 html[data-pk-glass] .uc-unit-select {
@@ -278,34 +235,6 @@ html[data-pk-glass] .pane:has(.radix-row) .rows {
   gap: var(--glass-space-1) var(--glass-space-4);
   padding: 0;
 }
-
-/* ── 收藏钮 ───────────────────────────────────────────────── */
-
-html[data-pk-glass] #root .fav-btn,
-html[data-pk-glass] .fav-btn {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: var(--glass-control-sm);
-  min-height: var(--glass-control-sm);
-  box-sizing: border-box;
-  font-size: 0;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-2xs);
-  background: transparent;
-  color: var(--text-3);
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-html[data-pk-glass] .fav-btn svg { display: block; width: 14px; height: 14px; }
-html[data-pk-glass] .fav-btn:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-}
-html[data-pk-glass] .fav-btn.on { color: var(--accent); }
-html[data-pk-glass] .fav-btn.on:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-html[data-pk-glass] .fav-btn:active:not(:disabled) { transform: scale(0.88); }
 
 /* ── 常用换算 ─────────────────────────────────────────────── */
 

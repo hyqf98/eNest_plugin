@@ -103,7 +103,26 @@ export async function buildExtension({ source, manifest }, { root = repositoryRo
       if (await existing(join(source, name))) await writeFile(join(stage, 'backend', name), await readBoundedFile(localFile(source, name), 512 * 1024))
     }
     await writeFile(join(stage, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`)
-    for (const [path, bytes] of await packageFiles(source, manifest, { viewsOnly: true })) {
+    const viewFiles = await packageFiles(source, manifest, { viewsOnly: true })
+    // 源码预览直接引用共享样式。独立视图只允许访问入口目录内经过登记的文件，
+    // 所以仅在产物中改写这条引用，样式与图片一起进入后续文件校验及摘要清单。
+    for (const { entry } of manifest.views ?? []) {
+      const directory = dirname(entry).split(sep).join('/')
+      const relativeStyle = relative(join(source, directory), join(root, 'packages/plugin-kit/loading.css')).split(sep).join('/')
+      const reference = `href="${relativeStyle}"`
+      const html = viewFiles.get(entry)
+      if (!html.includes(reference)) continue
+      for (const name of ['loading.css', 'runner.svg', 'sprout.svg']) {
+        const path = `${directory}/enest/${name}`
+        if ([...viewFiles.keys()].some(file => file.toLowerCase() === path.toLowerCase())) {
+          throw new Error(`Extension view asset conflicts with shared loading assets: ${path}`)
+        }
+        const asset = localFile(root, `packages/plugin-kit/${name}`)
+        viewFiles.set(path, await readBoundedFile(asset, MAX_FILE_BYTES))
+      }
+      viewFiles.set(entry, Buffer.from(html.toString('utf8').replaceAll(reference, 'href="./enest/loading.css"')))
+    }
+    for (const [path, bytes] of viewFiles) {
       await mkdir(dirname(join(stage, path)), { recursive: true })
       await writeFile(join(stage, path), bytes)
     }

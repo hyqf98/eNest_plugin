@@ -29,6 +29,6 @@ const WRITE_TIMEOUT = { timeoutMs: 300_000 }
 export const backend = {
   snapshot: () => call('snapshot'),
   readSystem: () => call('readSystem'),
-  saveSystem: content => call('saveSystem', [content], WRITE_TIMEOUT),
-  apply: content => call('apply', [content], WRITE_TIMEOUT),
+  saveSystem: (content, expected) => call('saveSystem', [content, expected], WRITE_TIMEOUT),
+  apply: (content, expected) => call('apply', [content, expected], WRITE_TIMEOUT),
 }

@@ -30,7 +30,7 @@ input:not([type="checkbox"], [type="range"]), select, textarea {
   border-radius: calc(var(--radius) - 2px);
   background: var(--pk-glass-field);
 }
-button {
+button:where(:not(.pk-switch)) {
   cursor: pointer;
   min-height: var(--pk-control-size);
   padding: 3px 12px;
@@ -66,27 +66,8 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 :focus-visible { outline: 2px solid transparent; outline-offset: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 [hidden] { display: none !important; }
 
-/* —— 顶栏：分段切换（familiarity：位置恒定，样式即状态）—— */
-.pkgen { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-.app-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 7px 12px;
-}
-h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; margin-right: 8px; }
-.segmented {
-  display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 2px;
-  border-radius: var(--radius);
-  background: var(--pk-action-bg);
-}
-.segmented button {
-  border: 0; background: transparent; border-radius: calc(var(--radius) - 3px);
-  padding: 5px 12px; color: var(--muted);
-}
-.segmented button:hover { color: var(--text); }
-.segmented button[aria-selected="true"] {
-  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-weight: 600;
-}
-
+/* 工具模式与参数共用一列。 */
+.app-bar { display: flex; align-items: center; gap: 8px; }
 /* —— 主布局：参数 + 展示 双栏 —— */
 .layout {
   display: grid; grid-template-columns: clamp(220px, 40%, 400px) minmax(0, 1fr);
@@ -176,7 +157,6 @@ fieldset label, .check { display: flex; align-items: center; gap: 7px; font-size
 .recent summary #clear-history { margin-left: auto; }
 .recent .secret-row { padding: 8px 18px; }
 .recent .secret { font-size: 12.5px; }
-.empty { padding: 20px 12px; color: var(--muted); line-height: 1.7; text-align: center; font-size: 12px; }
 
 /* —— 强度检查报告 —— */
 .report { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
@@ -210,8 +190,6 @@ footer {
 }
 
 /* —— quick 小窗（紧凑形态）—— */
-html[data-mode="quick"] .app-bar { padding: 8px 10px; }
-html[data-mode="quick"] .segmented { flex-wrap: wrap; }
 html[data-mode="quick"] .layout { grid-template-columns: minmax(212px, 42%) minmax(0, 1fr); }
 html[data-mode="quick"] .params { gap: 7px; padding: 8px 10px; }
 html[data-mode="quick"] .params > .quantity,
@@ -235,7 +213,6 @@ html[data-mode="quick"] .report { padding: 12px 14px; gap: 10px; }
 @media (max-width: 565px) {
   html .pkgen .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(170px, 1fr); overflow: auto; }
   .params, html[data-mode="quick"] .params { padding: 9px 12px; overflow: visible; }
-  .app-bar { flex-wrap: wrap; }
   .secret-row { padding: 11px 14px; }
   .secret-row .secret { font-size: 14px; }
   footer span:last-child { display: none; }

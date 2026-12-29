@@ -42,18 +42,18 @@ export function FileLocksPage() {
   return (
     <div
       className="tm-page"
-      style={{ gridTemplateRows: 'auto minmax(0, 1fr)' }}
+      style={{ gridTemplateRows: path || error ? 'auto minmax(0, 1fr)' : undefined }}
       onDragOver={event => { event.preventDefault(); setDragging(true) }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
     >
-      <div className="tm-toolbar">
-        <span className="tm-card-meta">{path ? `已选：${path}` : '把文件或文件夹拖进窗口'}</span>
-        {error ? <span className="tm-card-meta" style={{ color: 'var(--danger, #c54f46)' }}>{error}</span> : null}
-      </div>
+      {(path || error) && <div className="tm-toolbar">
+        {path && <span className="tm-card-meta">已选：{path}</span>}
+        {error && <span className="tm-card-meta" role="alert" style={{ color: 'var(--danger, #c54f46)' }}>{error}</span>}
+      </div>}
       <div className="tm-card" style={{ minHeight: 0 }}>
         <div className="tm-card-body tm-scroll">
-          {loading ? <div className="tm-empty"><span className="tm-empty-title">正在查询占用…</span></div> : null}
+          {loading ? <div className="pk-loading-state" role="status">正在查询占用…</div> : null}
           {!loading && locks.length ? (
             <table className="tm-table">
               <colgroup><col style={{ width: '70%' }} /><col style={{ width: '30%' }} /></colgroup>
@@ -64,10 +64,9 @@ export function FileLocksPage() {
             </table>
           ) : null}
           {!loading && !locks.length ? (
-            <div className="tm-empty">
+            <div className="pk-empty-state" role="status">
               <FolderIcon size={28} />
-              <span className="tm-empty-title">{path ? '没有进程占用这个文件' : '拖入文件查看占用'}</span>
-              <span className="tm-empty-hint">把文件或文件夹从访达拖到窗口里，会列出正在使用它的进程</span>
+              <span className="tm-empty-title">{path && !error ? '没有进程占用这个项目' : '拖入文件或文件夹，查看哪些进程正在使用它'}</span>
             </div>
           ) : null}
         </div>

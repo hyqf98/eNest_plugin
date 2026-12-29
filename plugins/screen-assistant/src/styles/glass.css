@@ -3,21 +3,25 @@
 
 .sa-main { border-radius: var(--glass-radius); }
 
-/* 桌面直接选择拍摄方式，快捷小窗保留合并按钮。 */
+/* 桌面直接选择拍摄方式，快捷小窗并列展示常用命令。 */
 .sa-app .sa-chrome { padding-block: 4px 8px; padding-inline: 4px; }
 .sa-stage-controls .sa-dock { flex-wrap: wrap; }
 .sa-stage-controls .sa-dock-btn[data-action=image] { background: var(--sa-accent); color: var(--accent-contrast, white); }
-.sa-stage-controls .sa-dock-btn[data-action^=record] .sa-icon { color: var(--sa-danger); }
+.sa-stage-controls .sa-dock-btn { justify-content: center; }
 .sa-library .sa-search { flex: 1 1 140px; max-width: 360px; min-width: 0; }
 .sa-library .sa-search:focus-within { border-color: var(--sa-accent); }
 @media (max-width: 610px) {
   .sa-stage-controls .sa-dock { width: 100%; justify-content: space-evenly; gap: 1px; }
   .sa-stage-controls .sa-dock-btn { flex-direction: column; gap: 4px; padding: 6px; font-size: 11px; }
+  .sa-capture:has(.sa-stage) .sa-recent-card { width: max(102px, (100% - 20px) / 3); }
+  .sa-capture:has(.sa-stage) .sa-recent-thumb { width: 100%; }
 }
 @media (max-height: 440px) {
   #root:has(.sa-app) { padding: 6px; }
   .sa-app .sa-capture { padding: 8px; gap: 8px; }
-  .sa-app .sa-stage { min-height: 180px; }
+  .sa-app .sa-stage { min-height: 154px; }
+  .sa-capture:has(.sa-stage) .sa-side-head { margin-bottom: 5px; }
+  .sa-capture:has(.sa-stage) .sa-recent-card { gap: 4px; }
   .sa-app .sa-main { border-radius: 14px; }
   .sa-app .sa-stage-controls { padding: 0 6px 6px; }
   .sa-app .sa-recent-thumb { height: 68px; }
@@ -37,7 +41,23 @@
   .sa-app .sa-stage-controls { padding: 18px clamp(22px, 6vw, 88px) 18px 0; max-width: 360px; }
   .sa-app .sa-dock { display: grid; gap: 7px; padding: 8px; border-radius: 18px; }
   .sa-app .sa-dock-btn { width: clamp(176px, 19vw, 230px); min-height: 46px; padding-inline: 18px; font-size: 14px; font-weight: 550; gap: 14px; }
-  .sa-app .sa-dock-btn[data-action=record] { margin-top: 4px; }
+  .sa-app .sa-dock-btn[data-action=record] { margin-top: 14px; position: relative; }
+  .sa-app .sa-dock-btn[data-action=record]::before {
+    content: '';
+    position: absolute;
+    inset: -11px 0 auto;
+    border-top: 1px solid var(--sa-line);
+  }
   .sa-app .sa-recent-card { flex: 0 0 clamp(144px, 19vw, 240px); }
   .sa-app .sa-recent-thumb { width: 100%; }
 }
+
+:root[data-mode="quick"] .sa-side-head button {
+  min-height: 34px;
+  border-radius: var(--pk-control-radius);
+  padding: 0 12px;
+  background: var(--sa-soft);
+  color: var(--text);
+  font-size: 13px;
+}
+:root[data-mode="quick"] .sa-side-head button:hover { background: var(--sa-accent-soft); }

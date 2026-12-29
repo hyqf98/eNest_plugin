@@ -41,14 +41,14 @@ export function NodePicker({ anchor, groups, title = '添加节点', onPick, onC
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
   }
 
-  const style = { '--ac-anchor-x': `${anchor.x}px`, '--ac-anchor-y': `${anchor.y}px` }
+  const style = anchor ? { '--ac-anchor-x': anchor.x + 'px', '--ac-anchor-y': anchor.y + 'px' } : undefined
   let renderedIndex = -1
   return (
-    <div ref={rootRef} className="ac-picker" style={style} onKeyDown={onKeyDown} role="dialog" aria-label={title}>
+    <div ref={rootRef} className="ac-picker" data-centered={!anchor} style={style} onKeyDown={onKeyDown} role="dialog" aria-label={title}>
       <input ref={searchRef} className="ac-picker-search" aria-label="搜索节点" placeholder="搜索节点…" value={query}
         onChange={e => setQuery(e.target.value)} />
       <div className="ac-picker-list">
-        {flat.length === 0 && <div className="ac-picker-empty">没有匹配的节点</div>}
+        {flat.length === 0 && <div className="pk-empty-state is-compact"><span>没有匹配的节点</span></div>}
         {groups.map(group => {
           const items = flat.filter(item => item.group === group.category)
           if (!items.length) return null

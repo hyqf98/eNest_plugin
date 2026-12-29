@@ -16,6 +16,7 @@ export function createDocumentSession({ host, textRef, settingsRef, dirtyRef, re
   let timer = 0
   let tail = Promise.resolve()
   let disposed = false
+  let monitor = null
 
   function enqueue(operation) {
     const pending = tail.then(operation)
@@ -40,6 +41,68 @@ export function createDocumentSession({ host, textRef, settingsRef, dirtyRef, re
     void host.localFiles?.release?.([file.id]).catch(() => {})
   }
 
+  function stopWatching() {
+    const current = monitor
+    monitor = null
+    current?.off?.()
+    if (current?.watchId) void host.localFiles.unwatch(current.watchId).catch(() => {})
+  }
+
+  // 写入与重读走同一队列，编辑器自身的保存事件只校验版本，不重新传输全文。
+  function refresh(current) {
+    if (!current || current !== monitor || current.pending) return
+    current.pending = true
+    void enqueue(() => {
+      current.pending = false
+      if (!disposed && current === monitor) return reload()
+    }).catch(() => {})
+  }
+
+  async function startWatching(file) {
+    const current = { handleId: file.id, watchId: null, off: null, pending: false }
+    monitor = current
+    const files = host.localFiles
+    if (files?.watch && files.onWatch && files.unwatch) {
+      try {
+        const { watchId } = await files.watch({ handleId: file.id })
+        // 启动监听期间可能另存、换稿或关窗。迟到的监听必须马上释放。
+        if (current !== monitor) {
+          await files.unwatch(watchId).catch(() => {})
+          return
+        }
+        current.watchId = watchId
+        current.off = files.onWatch(event => {
+          if (current !== monitor || event.watchId !== watchId) return
+          if (event.kind === 'closed') {
+            current.watchId = null
+            current.off?.()
+            current.off = null
+            toast('文稿监听已结束，请重新打开文件', 'error')
+          }
+          refresh(current)
+        })
+        // 补上首次读取到监听生效之间的变更。
+        refresh(current)
+        return
+      } catch (error) {
+        if (current !== monitor) return
+        if (current.watchId) void files.unwatch(current.watchId).catch(() => {})
+        current.watchId = null
+        // 只有旧版宿主把文件当成目录拒绝时才启用旧监听，不绕过宿主的授权和配额。
+        if (!/not a directory|ENOTDIR/i.test(String(error?.message ?? error))) {
+          toast('文稿监听未启动，请检查文件权限后重新打开', 'error')
+          return
+        }
+      }
+    }
+    try {
+      await call('doc.watchLegacy', file.id)
+      refresh(current)
+    } catch {
+      if (current === monitor) toast('文稿监听未启动，请重新打开文件', 'error')
+    }
+  }
+
   function adopt(file, diskVersion, editable, suggestedName = '未命名') {
     const previous = handle
     clearTimeout(timer)
@@ -49,6 +112,10 @@ export function createDocumentSession({ host, textRef, settingsRef, dirtyRef, re
     writable = editable
     name = file?.name || suggestedName
     setFile(file?.displayPath || '', name, editable)
+    if (file?.id !== previous?.id) {
+      stopWatching()
+      if (file) void startWatching(file)
+    }
     release(previous)
   }
 
@@ -93,6 +160,7 @@ export function createDocumentSession({ host, textRef, settingsRef, dirtyRef, re
     let result
     try {
       result = await call(copy ? 'doc.saveAs' : 'doc.save', target.id, text, expected)
+      if (disposed) return false
       if (result.conflict) {
         if (target.displayPath !== handle?.displayPath) throw new Error('目标文件已变更')
         await conflict(result.version)
@@ -215,13 +283,17 @@ export function createDocumentSession({ host, textRef, settingsRef, dirtyRef, re
   }
 
   async function reload(discard = false) {
+    if (disposed || !handle) return
     const original = textRef.current
     let result
     try {
-      result = await call('doc.read', handle.id)
+      result = await call('doc.read', handle.id, discard ? null : version)
+      if (disposed || (!discard && result.version === version)) return
       if (typeof result.text !== 'string' || !result.version) throw new Error('文稿读取不完整')
-    } catch { await conflict(null); return }
-    if (!discard && result.version === version) return
+    } catch {
+      if (!disposed) await conflict(null)
+      return
+    }
     if (textRef.current !== original || (!discard && dirtyRef.current)) { await conflict(result.version); return }
     clearTimeout(timer)
     revisionRef.current++
@@ -260,19 +332,23 @@ export function createDocumentSession({ host, textRef, settingsRef, dirtyRef, re
 
   function listen() {
     const off = onBackendEvent(({ event, data }) => {
-      if (event !== 'doc.changed' || !handle || data?.handleId !== handle.id) return
-      void enqueue(() => {
-        if (!disposed && data.handleId === handle?.id) return reload()
-      }).catch(() => {})
+      if (event === 'doc.changed' && data?.handleId === monitor?.handleId) refresh(monitor)
     })
-    return () => {
+    function dispose() {
+      if (disposed) return
       disposed = true
       clearTimeout(timer)
       confirmSwitch?.(false)
+      stopWatching()
       off()
       const previous = handle
       handle = null
       release(previous)
+    }
+    const offDestroy = host.onDestroy?.(dispose)
+    return () => {
+      offDestroy?.()
+      dispose()
     }
   }
 

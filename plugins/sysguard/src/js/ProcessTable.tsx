@@ -34,7 +34,8 @@ export const ProcessTable = memo(function ProcessTable(props: ProcessTableProps)
   const colors = metricColors()
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const scrollRef = useRef<HTMLDivElement>(null)
-  const [viewport, setViewport] = useState({ top: 0, height: 600 })
+  const [viewport, setViewport] = useState({ top: 0, height: 600, compact: false })
+  const columnCount = viewport.compact ? 5 : 8
 
   const groups = useMemo(
     () => groupProcesses(processes, { aggregate, sortKey, sortDir, search, hideSystem }),
@@ -46,7 +47,7 @@ export const ProcessTable = memo(function ProcessTable(props: ProcessTableProps)
   useEffect(() => {
     const element = scrollRef.current
     if (!element) return
-    const update = () => setViewport({ top: element.scrollTop, height: element.clientHeight })
+    const update = () => setViewport({ top: element.scrollTop, height: element.clientHeight, compact: element.clientWidth < 590 })
     update()
     element.addEventListener('scroll', update, { passive: true })
     const observer = new ResizeObserver(update)
@@ -82,6 +83,12 @@ export const ProcessTable = memo(function ProcessTable(props: ProcessTableProps)
     return { rows, topSpacer, bottomSpacer: Math.max(0, totalHeight - topSpacer - rendered) }
   }, [flat, viewport])
 
+  // 窄窗让名称和结束按钮同时可见，点选进程后在表头看它的磁盘与网络速率。
+  const selected = viewport.compact && props.selected !== null
+    ? flat.find(item => item.type === 'process' && item.row.lead.pid === props.selected)
+    : null
+  const rates = selected?.type === 'process' ? processRates(selected.row) : ''
+
   const toggleGroup = (kind: string) => {
     setCollapsed(prev => {
       const next = new Set(prev)
@@ -96,14 +103,15 @@ export const ProcessTable = memo(function ProcessTable(props: ProcessTableProps)
       <div className="tm-card-head">
         <span className="tm-card-title">进程</span>
         <span className="tm-card-meta">{totals.count} 个进程</span>
+        {rates && <span className="tm-card-meta tm-process-rates" title={rates}>{rates}</span>}
       </div>
       <div className="tm-card-body tm-scroll" ref={scrollRef} style={{ position: 'relative' }}>
-        <table className="tm-table tm-process-table">
+        <table className="tm-table tm-process-table" data-compact={viewport.compact}>
           <colgroup>
             <col />
             <col className="tm-col-pid" />
             <col className="tm-col-cpu" />
-            <col className="tm-col-amount" span={4} />
+            <col className="tm-col-amount" span={viewport.compact ? 1 : 4} />
             <col className="tm-col-action" />
           </colgroup>
           <thead>
@@ -112,18 +120,21 @@ export const ProcessTable = memo(function ProcessTable(props: ProcessTableProps)
               <SortHeader label="PID" sortKey="pid" current={sortKey} dir={sortDir} onSort={props.onSort} numeric />
               <SortHeader label="CPU" sortKey="cpu" current={sortKey} dir={sortDir} onSort={props.onSort} numeric />
               <SortHeader label="内存" sortKey="memory" current={sortKey} dir={sortDir} onSort={props.onSort} numeric />
-              <SortHeader label="磁盘读" sortKey="diskRead" current={sortKey} dir={sortDir} onSort={props.onSort} numeric />
-              <SortHeader label="磁盘写" sortKey="diskWrite" current={sortKey} dir={sortDir} onSort={props.onSort} numeric />
-              <SortHeader label="网络" sortKey="network" current={sortKey} dir={sortDir} onSort={props.onSort} numeric />
+              {!viewport.compact && <>
+                <SortHeader label="磁盘读" sortKey="diskRead" current={sortKey} dir={sortDir} onSort={props.onSort} numeric />
+                <SortHeader label="磁盘写" sortKey="diskWrite" current={sortKey} dir={sortDir} onSort={props.onSort} numeric />
+                <SortHeader label="网络" sortKey="network" current={sortKey} dir={sortDir} onSort={props.onSort} numeric />
+              </>}
               <th aria-label="操作" />
             </tr>
           </thead>
           <tbody>
-            {visible.topSpacer > 0 ? <tr aria-hidden="true" style={{ height: visible.topSpacer }}><td colSpan={8} style={{ padding: 0, border: 0 }} /></tr> : null}
+            {visible.topSpacer > 0 ? <tr aria-hidden="true" style={{ height: visible.topSpacer }}><td colSpan={columnCount} style={{ padding: 0, border: 0 }} /></tr> : null}
             {visible.rows.map(item => item.type === 'group' ? (
               <GroupRow
                 key={`g-${item.group.kind}`}
                 group={item.group}
+                columnCount={columnCount}
                 collapsed={collapsed.has(item.group.kind)}
                 onToggle={() => toggleGroup(item.group.kind)}
                 color={item.group.kind === 'app' ? colors.app : item.group.kind === 'background' ? colors.background : colors.windows}
@@ -132,18 +143,19 @@ export const ProcessTable = memo(function ProcessTable(props: ProcessTableProps)
               <ProcessRowView
                 key={aggregate ? item.row.key : item.row.lead.pid}
                 row={item.row}
+                compact={viewport.compact}
                 selected={props.selected === item.row.lead.pid}
                 onSelect={() => props.onSelect(item.row.lead.pid)}
                 onKill={() => props.onKill(item.row.lead)}
                 onContextMenu={event => props.onContextMenu(event, item.row.lead)}
               />
             ))}
-            {visible.bottomSpacer > 0 ? <tr aria-hidden="true" style={{ height: visible.bottomSpacer }}><td colSpan={8} style={{ padding: 0, border: 0 }} /></tr> : null}
+            {visible.bottomSpacer > 0 ? <tr aria-hidden="true" style={{ height: visible.bottomSpacer }}><td colSpan={columnCount} style={{ padding: 0, border: 0 }} /></tr> : null}
           </tbody>
         </table>
         {!flat.length ? (
-          <div className="tm-empty">
-            <span className="tm-empty-title">{processes.length ? '没有匹配的进程' : '正在读取进程…'}</span>
+          <div className="pk-empty-state" role="status">
+            <span className="tm-empty-title">{processes.length ? '没有匹配的进程' : '暂无进程数据'}</span>
             {search ? <span className="tm-empty-hint">试试换一个关键词，或清空搜索框</span> : null}
           </div>
         ) : null}
@@ -176,15 +188,16 @@ function SortHeader({ label, sortKey, current, dir, onSort, numeric }: SortHeade
 
 interface GroupRowProps {
   group: ProcessGroup
+  columnCount: number
   collapsed: boolean
   onToggle: () => void
   color: string
 }
 
-function GroupRow({ group, collapsed, onToggle, color }: GroupRowProps) {
+function GroupRow({ group, columnCount, collapsed, onToggle, color }: GroupRowProps) {
   return (
     <tr className="tm-group-row" onClick={onToggle}>
-      <td colSpan={8}>
+      <td colSpan={columnCount}>
         <span className="tm-group-name">
           <span className={`tm-group-chevron${collapsed ? ' collapsed' : ''}`}><ChevronIcon size={14} /></span>
           <span className="tm-group-dot" style={{ background: color }} />
@@ -197,6 +210,7 @@ function GroupRow({ group, collapsed, onToggle, color }: GroupRowProps) {
 }
 
 interface ProcessRowViewProps {
+  compact: boolean
   row: ReturnType<typeof groupProcesses>[number]['rows'][number]
   selected: boolean
   onSelect: () => void
@@ -204,10 +218,15 @@ interface ProcessRowViewProps {
   onContextMenu: (event: React.MouseEvent) => void
 }
 
-function ProcessRowView({ row, selected, onSelect, onKill, onContextMenu }: ProcessRowViewProps) {
+function processRates(row: ProcessRowViewProps['row']) {
+  return `读 ${formatRate(row.diskRead)} · 写 ${formatRate(row.diskWrite)} · 网络 ${formatRate(row.network)}`
+}
+
+function ProcessRowView({ row, selected, compact, onSelect, onKill, onContextMenu }: ProcessRowViewProps) {
   return (
     <tr
       className={selected ? 'selected' : undefined}
+      title={compact ? processRates(row) : undefined}
       onClick={onSelect}
       onContextMenu={onContextMenu}
     >
@@ -222,9 +241,11 @@ function ProcessRowView({ row, selected, onSelect, onKill, onContextMenu }: Proc
       <td className="num mono">{row.lead.pid}</td>
       <td className="num"><span className="tm-heat" style={{ background: heatColor(row.cpuPercent, 'percent') }}>{row.cpuPercent ? `${row.cpuPercent.toFixed(1)}%` : '0%'}</span></td>
       <td className="num"><span className="tm-heat" style={{ background: heatColor(row.memoryBytes, 'memory') }}>{formatBytes(row.memoryBytes)}</span></td>
-      <td className="num"><span className="tm-heat" style={{ background: heatColor(row.diskRead, 'rate') }}>{shortRate(row.diskRead)}</span></td>
-      <td className="num"><span className="tm-heat" style={{ background: heatColor(row.diskWrite, 'rate') }}>{shortRate(row.diskWrite)}</span></td>
-      <td className="num"><span className="tm-heat" style={{ background: heatColor(row.network, 'rate') }}>{shortRate(row.network)}</span></td>
+      {!compact && <>
+        <td className="num"><span className="tm-heat" style={{ background: heatColor(row.diskRead, 'rate') }}>{shortRate(row.diskRead)}</span></td>
+        <td className="num"><span className="tm-heat" style={{ background: heatColor(row.diskWrite, 'rate') }}>{shortRate(row.diskWrite)}</span></td>
+        <td className="num"><span className="tm-heat" style={{ background: heatColor(row.network, 'rate') }}>{shortRate(row.network)}</span></td>
+      </>}
       <td>
         <span className="tm-row-actions">
           <button type="button" className="tm-btn danger" onClick={event => { event.stopPropagation(); onKill() }}>结束</button>

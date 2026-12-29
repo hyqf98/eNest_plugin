@@ -51,7 +51,7 @@ export function SettingsDialog({ open, isMac, isLinux, settings, onApply, onClos
           <section className="pk-set-group" aria-label="变量列表">
             <div className="pk-set-row">
               <span className="pk-set-label">长变量值自动换行</span>
-              <Switch aria-label="长变量值自动换行" checked={wrapValues} onCheckedChange={setWrapValues} disabled={saving} />
+              <div className="pk-set-control"><Switch aria-label="长变量值自动换行" checked={wrapValues} onCheckedChange={setWrapValues} disabled={saving} /></div>
             </div>
           </section>
           {isMac ? (

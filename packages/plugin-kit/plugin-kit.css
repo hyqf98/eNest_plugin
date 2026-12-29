@@ -1,4 +1,5 @@
 @import './materials.css';
+@import './loading.css';
 
 /* Derived from the host's src/shared/theme/scrollbar.css for standalone SDK/plugin-kit pages.
    Read the semantic tokens on each scroller; never force overflow or reveal hidden tabs. */
@@ -133,6 +134,25 @@ button:active:not(:disabled) { filter: brightness(.96); }
   line-height: 1.55;
 }
 .pk-empty-state:only-child { min-block-size: 100%; grid-column: 1 / -1; }
+/* 直接放在内容背景上。业务图标和等待指示器优先，操作按钮内部的图标不计入。 */
+.pk-empty-state:where(:not([data-icon="none"], [aria-busy="true"], :has(> :is(svg, img, .pk-empty-icon, [class*="spinner" i], [role="progressbar"]))))::before,
+.pk-table-wrap.pk-empty::before,
+.pk-palette-list.pk-empty::before {
+  content: "";
+  display: block;
+  flex: none;
+  inline-size: var(--pk-empty-icon-size, clamp(26px, 6vh, 36px));
+  aspect-ratio: 1;
+  background: currentColor;
+  mask: url(./empty-inbox.svg) center / contain no-repeat;
+  opacity: .72;
+  pointer-events: none;
+}
+.pk-empty-state.is-compact {
+  --pk-empty-icon-size: 20px;
+  gap: var(--pk-space-1);
+  padding: var(--pk-space-2);
+}
 .pk-empty-state > :is(p, h2, h3) { margin: 0; }
 .pk-empty-title { color: var(--text, #292c2e); font-size: 1.15em; font-weight: 600; }
 .pk-empty-hint { max-inline-size: min(100%, 40ch); text-wrap: balance; }
@@ -174,16 +194,23 @@ dialog {
 .pk-table th.pk-sorted-asc::after { content: " ↑"; color: var(--accent, #3579dd); }
 .pk-table th.pk-sorted-desc::after { content: " ↓"; color: var(--accent, #3579dd); }
 .pk-table tbody tr:hover td { background: var(--bg, #f6f7f9); }
-.pk-table-wrap.pk-empty { display: flex; flex-direction: column; background: transparent; border-color: transparent; }
-.pk-table-wrap.pk-empty::after {
-  content: attr(data-empty);
-  display: grid;
-  flex: 1 0 auto;
-  place-items: center;
-  padding: var(--pk-space-4);
+.pk-table-wrap.pk-empty, .pk-palette-list.pk-empty {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   text-align: center;
   color: var(--text-2, #747c88);
 }
+.pk-table-wrap.pk-empty .pk-table { order: -1; text-align: start; }
+.pk-table-wrap.pk-empty::before, .pk-palette-list.pk-empty::before {
+  margin: auto auto var(--pk-space-2);
+  padding-block-start: var(--pk-space-3);
+  box-sizing: content-box;
+  mask-origin: content-box;
+}
+.pk-table-wrap.pk-empty::after { content: attr(data-empty); margin-block-end: auto; padding-block-end: var(--pk-space-3); }
 .pk-table-wrap.pk-empty:not([data-empty])::after { content: "暂无数据"; }
 /* hex dump */
 .pk-hexdump { margin: 0; padding: 10px 12px; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, monospace); font-size: 12px; line-height: 1.55; overflow: auto; background: var(--pk-glass-panel); color: var(--text, #252a32); border: 1px solid var(--pk-glass-edge); border-radius: var(--pk-radius); }
@@ -218,7 +245,8 @@ dialog {
 .pk-palette-item.pk-active { background: var(--bg, #f6f7f9); }
 .pk-palette-item.pk-active .pk-palette-label { color: var(--accent, #3579dd); }
 .pk-palette-hint { color: var(--text-2, #747c88); font-size: 12px; }
-.pk-palette-list.pk-empty::after { content: "无匹配命令"; display: block; padding: 14px; text-align: center; color: var(--text-2, #747c88); }
+.pk-palette-list.pk-empty { --pk-empty-icon-size: 20px; }
+.pk-palette-list.pk-empty::after { content: "无匹配命令"; padding-block-end: var(--pk-space-2); }
 /* 插件内设置面板（自绘设置弹窗/页面共用行布局：label 左控件右，行间 1px 分隔） */
 .pk-set { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pk-set-group { display: flex; flex-direction: column; gap: 2px; }

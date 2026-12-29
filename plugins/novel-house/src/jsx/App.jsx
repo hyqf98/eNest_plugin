@@ -1,8 +1,9 @@
-import { Component, useCallback, useEffect, useState } from 'react'
+import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { loadHistory, loadFavorites } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
-import { BrowsePage } from './BrowsePage.jsx'
+import { ErrorBox, Loading } from './widgets.jsx'
+import { BrowsePage, SearchBox } from './BrowsePage.jsx'
 import { SourcesPage } from './SourcesPage.jsx'
 import { SettingsPage } from './SettingsPage.jsx'
 import { MinePage } from './MinePage.jsx'
@@ -47,18 +48,25 @@ export function App() {
 
 function AppInner() {
   const [sources, setSources] = useState([])
+  const [sourcesReady, setSourcesReady] = useState(false)
+  const [sourcesError, setSourcesError] = useState(false)
   const [view, setView] = useState({ name: 'browse' })        // {name, ...params}
   const [history, setHistory] = useState([])
   const [favorites, setFavorites] = useState([])
-  const [reloadSeq, setReloadSeq] = useState(0)               // 手动刷新：递增强制当前页重挂载重拉
+  const [searching, setSearching] = useState(null)
+  const searchRef = useRef(null)
 
   const refreshSources = useCallback(async () => {
+    setSourcesError(false)
     try {
       const list = await callSafe('sources.list')
       if (!Array.isArray(list)) throw new Error('书源列表无法读取，请刷新书源')
       setSources(list)
     } catch (error) {
       notifyError(error)
+      setSourcesError(true)
+    } finally {
+      setSourcesReady(true)
     }
   }, [])
 
@@ -91,73 +99,70 @@ function AppInner() {
     void refreshHistory()
   }, [refreshHistory])
 
-  // 其他页面也可以直接跳到发现页搜索，等待搜索框挂载后再聚焦。
-  const focusSearch = useCallback(() => {
-    if (!sources.some(source => source.enabled)) {
-      setView({ name: 'sources' })
-      return
-    }
-    setView({ name: 'browse' })
-    requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('nh:focus-search')))
-  }, [sources])
+  // 搜索框跟随当前页，只有从其他页面提交搜索时才跳回书架。
   useEffect(() => {
     if (view.name === 'reader') return
     const onKey = event => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.defaultPrevented) return
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.defaultPrevented || event.isComposing) return
       event.preventDefault()
-      focusSearch()
+      if (searchRef.current) searchRef.current.focus()
+      else if (sourcesReady) setView({ name: 'sources' })
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [focusSearch, view.name])
+  }, [sourcesReady, view.name])
 
   if (view.name === 'reader') {
     return <ReaderPage params={view} onExit={exitReader} />
   }
 
-  const NAV_ITEMS = [
-    { key: 'browse', label: '书架', icon: 'star' },
-    { key: 'mine', label: '我的', icon: 'folder' },
-    { key: 'sources', label: '书源', icon: 'list' },
-    { key: 'settings', label: '设置', icon: 'settings' },
+  const browsing = ['browse', 'categories'].includes(view.name)
+  const searchBox = sources.some(source => source.enabled) && (
+    <SearchBox keyword={browsing ? searching : null} inputRef={searchRef} onSearching={keyword => {
+      setSearching(keyword)
+      if (keyword && !browsing) setView({ name: 'browse' })
+    }} />
+  )
+  const destinations = [
+    ['browse', '书架', 'library'],
+    ['categories', '分类', 'grid'],
+    ['mine', '我的', 'star'],
+    ['sources', '书源', 'link'],
+    ['settings', '设置', 'settings'],
   ]
+
+  function navigate(name) {
+    setSearching(null)
+    setView({ name })
+    if (name === 'mine') {
+      void refreshFavorites()
+      void refreshHistory()
+    }
+  }
 
   return (
     <div className="nh-app">
       <nav className="nh-rail nh-nav" aria-label="小说屋页面">
-        <div className="nh-rail-inner">
-          {view.name !== 'browse' && <button type="button" className="nh-rail-search" onClick={focusSearch}>
-            <span className="nh-rail-search-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
-            <span>搜索书名</span>
-            <kbd>{/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd>
-          </button>}
-          <div className="nh-rail-group">
-            {NAV_ITEMS.map(item => (
-              <button
-                key={item.key}
-                title={item.label}
-                aria-label={item.label}
-                type="button"
-                className={railClass(view, item.key)}
-                aria-current={railActive(view, item.key) ? 'page' : undefined}
-                onClick={() => { setView({ name: item.key }); if (item.key === 'mine') void refreshFavorites() }}
-              >
-                <span className="nh-rail-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon(item.icon) }} />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
-          <div className="nh-rail-foot">
-            <button type="button" className="nh-rail-btn" aria-label="刷新" title="刷新" onClick={() => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() }}>
-              <span className="nh-rail-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
-              <span>刷新</span>
-            </button>
-          </div>
-        </div>
+        {destinations.map(([name, label, icon]) => (
+          <button key={name} type="button" className={railClass(view, name)} data-view={name}
+            aria-current={railActive(view, name) ? 'page' : undefined} aria-label={label} title={label} onClick={() => navigate(name)}>
+            <span className="nh-rail-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(icon) }} />
+            <span className="nh-rail-label">{label}</span>
+          </button>
+        ))}
       </nav>
-      <main className="nh-main nh-body" key={reloadSeq}>
-        {view.name === 'browse' && (
-          <BrowsePage
+      <main className="nh-main nh-body">
+        {!browsing && view.name !== 'mine' && searchBox && <div className="nh-global-search">{searchBox}</div>}
+        {browsing && !sourcesReady ? (
+          <Loading label="正在读取书源…" />
+        ) : browsing && sourcesError && !sources.length ? (
+          <ErrorBox message="未能读取书源列表，请重试。" onRetry={() => {
+            setSourcesReady(false)
+            void refreshSources()
+          }} />
+        ) : browsing && (
+          <BrowsePage key={view.name} mode={view.name}
+            searchBox={searchBox} searching={searching} onSearching={setSearching}
             sources={sources}
             onOpenSources={() => setView({ name: 'sources' })}
             latest={history.find(item => item.bookId && item.title && sources.some(source => source.enabled && source.key === item.sourceKey))}
@@ -165,10 +170,10 @@ function AppInner() {
           />
         )}
         {view.name === 'sources' && (
-          <SourcesPage sources={sources} onChanged={refreshSources} />
+          <SourcesPage sources={sources} onRefresh={refreshSources} onChanged={() => Promise.all([refreshSources(), refreshHistory(), refreshFavorites()])} />
         )}
         {view.name === 'mine' && (
-          <MinePage favorites={favorites} history={history} sources={sources} onOpen={openBook} onRefreshFavorites={refreshFavorites} onRefreshHistory={refreshHistory} />
+          <MinePage searchBox={searchBox} favorites={favorites} history={history} sources={sources} onOpen={openBook} onRefreshFavorites={refreshFavorites} onRefreshHistory={refreshHistory} />
         )}
         {view.name === 'settings' && <SettingsPage />}
         {view.name === 'detail' && (

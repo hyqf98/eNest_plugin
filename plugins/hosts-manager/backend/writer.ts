@@ -10,7 +10,7 @@
  * 写完即删，足以挡住同名文件被抢先放置。
  */
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { elevatedWriter } from './elevate/index.ts'
@@ -23,12 +23,9 @@ export interface WriteResult {
   cancelled?: boolean
   /** 读回核对时发现系统文件内容与要写的不一致 */
   mismatch?: boolean
+  /** 写入已完成，只有重新读取后才能确认结果。 */
+  unverified?: boolean
   message?: string
-}
-
-/** 暂存文件的根目录：固定在系统临时目录，原因见文件头。 */
-export function stagingRoot(): string {
-  return join(tmpdir(), `enest-hosts-manager-${process.pid}`)
 }
 
 /** osascript 的报错带「字符偏移: execution error:」前缀，对使用者没有意义。 */
@@ -37,17 +34,20 @@ function cleanMessage(text: string): string {
 }
 
 export async function writeToHosts(content: string): Promise<WriteResult> {
-  const staging = stagingRoot()
-  const staged = join(staging, `${randomUUID()}.hosts`)
-  await mkdir(staging, { recursive: true, mode: 0o700 })
-  await writeFile(staged, content, { encoding: 'utf8', mode: 0o600 })
+  const staging = await mkdtemp(join(tmpdir(), 'enest-hosts-manager-'))
+  const staged = join(staging, randomUUID() + '.hosts')
   try {
+    await writeFile(staged, content, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
     // 先解析成真实路径：macOS 的 /etc 是指向 /private/etc 的符号链接
     const target = await realpath(hostsPath()).catch(() => hostsPath())
     if (isElevated()) await copyFile(staged, target)
     else await (await elevatedWriter()).writeElevated({ from: staged, to: target })
-    if (await readHosts(target) !== content) {
-      return { ok: false, mismatch: true, message: '写入后核对不一致，系统 hosts 文件内容与预期不符' }
+    try {
+      if (await readHosts(target) !== content) {
+        return { ok: false, mismatch: true, message: '写入后核对不一致，请先核对系统内容。' }
+      }
+    } catch {
+      return { ok: false, unverified: true, message: '系统文件已写入，回读失败。请先核对系统内容。' }
     }
     return { ok: true }
   } catch (error) {
@@ -55,6 +55,6 @@ export async function writeToHosts(content: string): Promise<WriteResult> {
     if (text === CANCELLED || isCancelText(text)) return { ok: false, cancelled: true, message: '已取消授权' }
     return { ok: false, message: text }
   } finally {
-    await rm(staged, { force: true }).catch(() => {})
+    await rm(staging, { recursive: true, force: true, maxRetries: 2 })
   }
 }

@@ -7,7 +7,7 @@
  */
 
 import { useState } from 'react'
-import { ArrowSquareOut, SpinnerGap } from '@phosphor-icons/react'
+import { ArrowSquareOut } from '@phosphor-icons/react'
 import { Button } from '../../ui'
 import { Glyph } from '../../components/Glyph'
 import { useApp } from '../../js/state'
@@ -43,7 +43,7 @@ export function WebLogin({ onLoggedIn }: { onLoggedIn?: () => void }) {
     <div className="gh-set-weblogin">
       {error ? <p className="gh-set-error" role="alert">{error}</p> : null}
       <Button variant="primary" onClick={() => void login()} disabled={busy}>
-        {busy ? <Glyph icon={SpinnerGap} size={14} className="gh-spin" /> : <Glyph icon={ArrowSquareOut} size={14} />}
+        {busy ? <span className="enest-runner" aria-hidden="true" /> : <Glyph icon={ArrowSquareOut} size={14} />}
         <span>{busy ? '请在弹出的窗口里完成登录…' : '打开登录窗口'}</span>
       </Button>
     </div>

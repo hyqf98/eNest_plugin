@@ -14,7 +14,7 @@ html[data-pk-glass] .drawer-panel {
 
 html[data-pk-glass] .drawer-head {
   flex: none;
-  gap: var(--glass-space-3);
+  gap: 2px var(--glass-space-2);
   padding: var(--glass-space-3) var(--glass-space-4);
   border-bottom: 1px solid var(--glass-line);
 }
@@ -158,19 +158,6 @@ html[data-pk-glass] .modal-foot {
   border-top: 1px solid var(--glass-line);
 }
 
-/* ── 骨架屏 ──────────────────────────────────────────────────── */
-
-html[data-pk-glass] .skeleton {
-  border-radius: var(--glass-radius-md);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--surface, #fff) 40%, transparent) 25%,
-    color-mix(in srgb, var(--surface, #fff) 62%, transparent) 50%,
-    color-mix(in srgb, var(--surface, #fff) 40%, transparent) 75%
-  );
-  background-size: 200% 100%;
-}
-
 /* ── 预设库 ──────────────────────────────────────────────────── */
 
 html[data-pk-glass] .preset-card {
@@ -261,4 +248,18 @@ html[data-mode="quick"][data-pk-glass] .pk-appearance .toolbar {
 
 html[data-mode="quick"][data-pk-glass] .pk-appearance .content {
   padding-inline: var(--glass-space-3);
+}
+
+/* 多应用差异和回执保留在确认层。 */
+#root .cc-diff-group { border-top: 1px solid var(--pk-glass-edge); padding-block: 8px; }
+#root .cc-diff-group summary, #root .cc-fetch-details summary { cursor: pointer; font-weight: 600; }
+#root .cc-diff-group .diff-table { margin-top: 8px; }
+#root .cc-diff-group .diff-row :is(.before,.after), #root .cc-switch-result { white-space: normal; overflow-wrap: anywhere; }
+.cc-switch-result span { display: block; padding-block: 4px; }
+#root .cc-fetch-details .fetch-basics { background: transparent; border: 0; border-radius: 0; padding: 8px 0 0; box-shadow: none; }
+@media (max-width: 680px) {
+  #root .cc-diff-group .diff-head { display: none; }
+  #root .cc-diff-group .diff-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #root .cc-diff-group .before::before { content: '当前 · '; }
+  #root .cc-diff-group .after::before { content: '切换后 · '; }
 }

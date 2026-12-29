@@ -12,6 +12,17 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './jsx/App.jsx'
 
-createRoot(document.getElementById('root')).render(createElement(App))
 import './ui/pk-ui.css'
+
+const root = createRoot(document.getElementById('root'))
+root.render(createElement(App))
+
+// 退出时同步清理探测、搜索和预览的回调。
+function dispose() {
+  window.removeEventListener('pagehide', dispose)
+  offDestroy?.()
+  root.unmount()
+}
+const offDestroy = (window.enest || window.zapi)?.onDestroy?.(dispose)
+window.addEventListener('pagehide', dispose, { once: true })
 import './ui/pk-ui.css'

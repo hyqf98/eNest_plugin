@@ -3,6 +3,11 @@ export async function runMarketScenario(page, id) {
   const fill = (selector, value) => page.locator(selector).fill(value)
   const click = selector => page.locator(selector).click()
   const wait = predicate => page.waitForFunction(predicate, undefined, { timeout: 4000 })
+  // 部分菜单在触发器外层展开，统一从页面中按可见选项名称选择。
+  const choose = async (trigger, name) => {
+    await click(trigger)
+    await page.getByRole('option', { name, exact: true }).click()
+  }
   const checkMenuAction = async (menuName, actionName) => {
     await page.getByRole('button', { name: menuName, exact: true }).click()
     const action = page.getByRole('menuitem', { name: actionName, exact: true })
@@ -23,6 +28,8 @@ export async function runMarketScenario(page, id) {
       await wait(() => document.querySelector('.react-flow__node textarea')?.value.includes('旅行手记'))
       return '搜索并添加文本输入节点，填写内容草稿'
     case 'com.github.eNest.ccswitch':
+      await page.locator('.cc-navigation').getByRole('button', { name: 'Codex CLI', exact: true }).click()
+      await wait(() => document.querySelector('#providers-body .provider-card'))
       await click('#btn-new-provider')
       await fill('#pf-name', '本机开发环境')
       await fill('#pf-baseurl', 'https://preview.invalid/v1')
@@ -90,8 +97,8 @@ export async function runMarketScenario(page, id) {
       return '输入英文，解析隔离服务返回的中文译文'
     case 'com.github.eNest.tvbox':
       await click('.tb-rail-btn[aria-label="我的"]')
-      await page.getByRole('button', { name: '观看历史', exact: true }).click()
-      await wait(() => document.querySelector('.tb-library-tabs button[aria-pressed=true]')?.textContent === '观看历史' && document.querySelectorAll('.tb-grid .tb-card-name').length === 6)
+      await choose('.tb-library-page .pk-select-trigger', '观看历史')
+      await wait(() => document.querySelectorAll('.tb-library-page[data-library="history"] .tb-card-name').length === 6)
       return '进入我的影视，切换到示例观看历史'
     case 'com.github.eNest.unit-convert':
       await click('[data-tab="temp"]')
@@ -161,20 +168,20 @@ export async function runMarketScenario(page, id) {
       await wait(() => document.querySelector('#composer-input')?.value.includes('按优先级'))
       return '筛选工作区异常日志，返回快速对话核对输入草稿'
     case 'com.github.eNest.wallpaper-wall':
-      await wait(() => Array.from(document.querySelectorAll('.wh-card img, .wh-feature-image')).some(img => img.naturalWidth > 0))
-      await click('.wh-feature-dock button:last-child')
+      await wait(() => document.querySelector('.wh-feature-image')?.naturalWidth > 0)
+      await click('.wh-feature-dock [aria-label="下一张"]')
       await wait(() => document.querySelector('.wh-feature-title span')?.textContent.startsWith('2 /'))
-      await click('.wh-feature-dock button:first-child')
-      await click('.wh-feature-head button:first-of-type')
-      await wait(() => document.querySelector('.wh-view .pk-empty-state button'))
+      await click('.wh-feature-dock [aria-label="上一张"]')
+      await wait(() => document.querySelector('.wh-feature-title span')?.textContent.startsWith('1 /'))
+      await click('.wh-feature-head [aria-label="本地库"]')
+      await page.getByRole('button', { name: '选择目录', exact: true }).waitFor({ state: 'visible' })
       await click('.wh-rail-home')
       await click('.wh-feature-search')
-      if (await page.locator('.wh-source-chip').count() > 1) {
-        await page.locator('.wh-source-chip').nth(1).click()
-        await wait(() => document.querySelector('.wh-source-chip:nth-child(2)')?.getAttribute('aria-selected') === 'true')
-        await page.locator('.wh-source-chip').first().click()
-        await wait(() => Array.from(document.querySelectorAll('.wh-card img')).filter(img => img.naturalWidth > 0).length >= 3)
-      }
+      await choose('.wh-source-picker', 'Bing 每日壁纸')
+      await wait(() => document.querySelector('.wh-card-meta')?.textContent.includes('Bing 每日壁纸'))
+      await choose('.wh-source-picker', 'Wallhaven')
+      await wait(() => document.querySelector('.wh-card-meta')?.textContent.includes('Wallhaven') &&
+        Array.from(document.querySelectorAll('.wh-card img')).filter(img => img.naturalWidth > 0).length >= 3)
       await click('.wh-rail-home')
       await wait(() => document.querySelector('.wh-pages')?.scrollTop === 0 && document.querySelector('.wh-feature-image')?.naturalWidth > 0)
       return '翻看热门壁纸，检查本地库的目录入口，切换来源后回到推荐页'
@@ -186,12 +193,19 @@ export async function runMarketScenario(page, id) {
       await wait(() => document.querySelectorAll('.gh-lib-card').length === 12)
       return '按名称搜索示例游戏，重置筛选并展示封面'
     case 'com.github.eNest.novel-house':
+      await wait(() => document.querySelectorAll('.nh-card-hot').length === 12)
+      await click('.nh-rail [aria-label="分类"]')
+      await wait(() => document.querySelector('.nh-part-title')?.textContent.includes('山海书房') && document.querySelectorAll('.nh-grid .nh-card-title').length === 12)
+      await click('.nh-rail [aria-label="书架"]')
+      await choose('.nh-filter-picker .pk-select-trigger', '山海书房')
+      await wait(() => document.querySelectorAll('.nh-card-hot').length === 12)
+      return '浏览小说分类，回到书架后选择山海书房的推荐作品'
     case 'com.github.eNest.comic-house':
-      await wait(() => document.querySelectorAll('.ch-card-hot, .nh-card-hot').length === 12)
-      await page.locator('.ch-filter-terms button, .nh-filter-terms button').first().click()
-      await wait(() => document.querySelector('.ch-part-title, .nh-part-title')?.textContent.includes('本周热门'))
-      await page.locator('.ch-filter-sources button, .nh-filter-sources button').first().click()
-      await wait(() => document.querySelectorAll('.ch-card-hot, .nh-card-hot').length === 12)
+      await wait(() => document.querySelectorAll('.ch-card-hot').length === 12)
+      await choose('.ch-filter-picker .pk-select-trigger', '排行 · 本周热门')
+      await wait(() => document.querySelector('.ch-part-title')?.textContent.includes('本周热门'))
+      await choose('.ch-filter-picker .pk-select-trigger', '画册精选')
+      await wait(() => document.querySelectorAll('.ch-card-hot').length === 12)
       return '浏览隔离书架中的示例封面，切换热门分类后回到推荐页'
     case 'com.github.eNest.memes':
       await wait(() => Array.from(document.querySelectorAll('.mm-card-media img')).some(img => img.naturalWidth > 0))
@@ -225,9 +239,9 @@ export async function runMarketScenario(page, id) {
       await click('.gt-status-filter[data-status=done]')
       return '按完成状态筛选示例计划，再展示全部任务'
     case 'com.github.eNest.clipboard':
-      await click('#types [data-type=text]')
+      await choose('.clip-query .pk-select-trigger', '文本')
       await click('.history-latest')
-      await wait(() => document.querySelector('#types [data-type=all]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('#list .entry:first-child.active'))
+      await wait(() => document.querySelector('.clip-query .pk-select-value')?.textContent === '全部' && document.querySelector('#list .entry:first-child.active'))
       return '切换文本分类后回到最新记录'
     case 'com.github.eNest.chinese-calendar':
       await click('.cal .day[data-today]')
@@ -332,7 +346,7 @@ export async function runMarketScenario(page, id) {
       await wait(() => !document.querySelector('.cp-pet-preview'))
       await fill('#g-q', '像素')
       await page.locator('#g-search button[type=submit]').click()
-      await wait(() => document.querySelector('#g-count').textContent.includes('1'))
+      await wait(() => document.querySelector('#foot-status')?.textContent === '1 只宠物' && document.querySelectorAll('#g-grid .cp-card').length === 1)
       await fill('#g-q', '')
       await page.locator('#g-search button[type=submit]').click()
       await wait(() => document.querySelectorAll('.cp-card').length >= 3)
@@ -354,7 +368,7 @@ export async function runMarketScenario(page, id) {
       await page.locator('.table-body .row').first().click()
       return '搜索过滤环境变量并展开一条详情'
     case 'com.github.eNest.dev-env':
-      await wait(() => document.querySelectorAll('.env-list .env-row, .env-row').length >= 5)
+      await wait(() => document.querySelectorAll('.env-row').length >= 5)
       await page.locator('.env-row').nth(2).click()
       return '探测到多个开发环境，选中一个展示详情页签'
     case 'com.github.eNest.password-book':
@@ -365,9 +379,9 @@ export async function runMarketScenario(page, id) {
     case 'com.github.eNest.color-cards':
       await wait(() => document.querySelectorAll('.cc-card').length >= 4)
       await page.locator('.cc-nav-item', { hasText: '经典配色' }).click()
-      await wait(() => /No\./.test(document.querySelector('.cc-detail')?.textContent || ''))
       await page.locator('.cc-card').first().click()
-      await wait(() => document.querySelectorAll('.cc-swatch').length >= 4)
+      await wait(() => /No\./.test(document.querySelector('.cc-detail.is-open')?.textContent || '') &&
+        document.querySelectorAll('.cc-detail.is-open .cc-swatch').length >= 4)
       return '切到经典配色，选中一张卡，右栏显示四个色值、和谐色与对比度'
     case 'com.github.eNest.hosts-manager':
       await page.getByRole('option', { name: '测试环境' }).click()

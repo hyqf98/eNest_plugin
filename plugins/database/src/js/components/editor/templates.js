@@ -50,7 +50,7 @@ function highlightLabel(it) {
 
 
 export function completionEmptyMarkup(message) {
-  return `<div class="comp-empty">${escape(message)}</div>`
+  return `<div class="pk-empty-state is-compact"><span>${escape(message)}</span></div>`
 }
 
 export function completionItemsMarkup(items, index) {

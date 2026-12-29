@@ -19,7 +19,7 @@ export function mountTemplateEditor(root, context) {
   function render() {
     if (!current()) selectedId = templates()[0]?.id || ''
     const item = current()
-    root.innerHTML = `<div class="sql-section-heading"><h3>查询模板</h3><button class="btn" data-new-template>新建模板</button></div><div class="sql-item-layout"><div class="sql-item-list" data-template-list aria-label="查询模板"></div><div class="sql-item-editor">${item ? editor(item) : '<p class="sql-empty">暂无查询模板</p>'}</div></div>`
+    root.innerHTML = `<div class="sql-section-heading"><h3>查询模板</h3><button class="btn" data-new-template>新建模板</button></div><div class="sql-item-layout"><div class="sql-item-list" data-template-list aria-label="查询模板"></div><div class="sql-item-editor">${item ? editor(item) : '<p class="pk-empty-state is-compact"><span>暂无查询模板</span></p>'}</div></div>`
     renderList()
   }
   function renderList() {

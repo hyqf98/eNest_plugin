@@ -38,11 +38,12 @@
   function call(action, input) {
     const jobId = createJobId()
     return new Promise((resolve, reject) => {
-      // Downloads are bounded by the backend's ten-minute deadline, not the shell RPC timer.
+      // 安装还包含快照、下载后的版本检查与清理。前端需等后端的 15 分钟下载期限结束。
+      const minutes = action === 'runtime.download' || action === 'upgrade.oneClick' ? 20 : 15
       const timer = setTimeout(() => {
         pending.delete(jobId)
         reject(new Error('DSH operation timed out; check runtime status before retrying'))
-      }, 15 * 60 * 1000)
+      }, minutes * 60 * 1000)
       pending.set(jobId, { resolve, reject, timer })
       Promise.resolve().then(() => api.backend.call('workbench', [{ action, input: input ?? {} }, jobId])).then((ack) => {
         if (ack?.jobId !== jobId) throw new Error('Invalid DSH job acknowledgement')

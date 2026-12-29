@@ -141,6 +141,7 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
     /* ---------------- 素材 ---------------- */
 
     case METHODS.mediaOpen: {
+      if (isExporting()) throw new Error('导出完成后再更换视频')
       await closeMedia()
       const source = await resolveFileHandle(text(args[0], '文件句柄'))
       const cacheDir = join(tmpdir(), `enest-video-editor-cache-${process.pid}-${Date.now().toString(36)}`)

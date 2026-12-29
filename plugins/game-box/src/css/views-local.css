@@ -103,7 +103,7 @@
   width: 100%;
 }
 
-.gh-dl-progress-row .gh-progress { flex: 1 1 auto; }
+.gh-dl-progress-row .enest-progress { flex: 1 1 auto; }
 
 .gh-dl-percent {
   flex: 0 0 auto;
@@ -331,7 +331,7 @@
   width: 100%;
 }
 
-.gh-my-progress .gh-progress { flex: 1 1 auto; height: 5px; }
+.gh-my-progress .enest-progress { flex: 1 1 auto; }
 
 .gh-my-percent {
   flex: 0 0 auto;

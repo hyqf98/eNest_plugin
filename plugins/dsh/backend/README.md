@@ -7,8 +7,20 @@ business permissions or runtime dependency. It only supplies the standard
 
 ## Compatibility and lifecycle
 
-- `appDataPath/dsh-home`, `appDataPath/dsh-runtime` and
-  `appDataPath/backups/dsh` are retained verbatim. No automatic data move occurs.
+- The host supplies `pluginDataPath`. DSH stores profiles and sessions in
+  `dsh-home`, local installations in `dsh-runtime` and snapshots in
+  `backups/dsh` beneath this private directory. Earlier hosts use the same
+  backend directory next to the verified private `extensionRoot`. Hosts
+  without either path continue using their original `appDataPath` layout.
+- When the host permits legacy import, the backup page lists recognized homes
+  under `appDataPath/dsh-home` and snapshots under `appDataPath/backups/dsh`.
+  Choosing an entry copies it to a new, independent backup. Restoring the copy
+  requires a second action. The original files stay in place. Install a fresh
+  kernel from the version page to replace a legacy installation.
+- Removing a managed kernel stops its processes and removes its installation
+  and matching active marker. Profile deletion removes the profile directory
+  and that profile's automatic snapshots. Manual and full backups stay available
+  until removed separately or cleared with all plugin data.
 - `packagePath/runtime` is the only bundled runtime location. The host resolves
   the development `dist` directory before passing `packagePath`.
 - `appExecPath`, not the utility process executable, runs JavaScript runtimes.

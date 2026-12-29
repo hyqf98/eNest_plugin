@@ -8,7 +8,7 @@ const ITEMS = [
 
 export function Rail({ view, onChange, onSettings, libraryCount = 0 }) {
   return (
-    <nav className="sa-rail pk-float-tools" aria-label="主要导航">
+    <nav className="sa-rail" aria-label="主要导航">
       {ITEMS.map(item => (
         <button
           key={item.id}

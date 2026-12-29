@@ -1,5 +1,5 @@
 /** RocketMQ 消息轨迹：按 Key / MsgId 查询链路，produced → stored → consume-attempt*n 时间线 */
-import { el, emptyState, fmt, gate, escapeHtml, helpDisclosure } from '@mw/components.js'
+import { el, loadingBar, emptyState, fmt, gate, escapeHtml, helpDisclosure } from '@mw/components.js'
 import { PHASE_LABEL, STATUS_LABEL } from '@mw/constants.js'
 
 function statusChip(status) {
@@ -32,7 +32,8 @@ export default {
     })
     const seg = el('span', { class: 'fld' }, 'MsgId')
     const queryBtn = el('button', { class: 'btn primary', onclick: doQuery }, '查询')
-    const loading = el('div', { class: 'loading-bar', hidden: true })
+    const loading = loadingBar('查询消息轨迹')
+    loading.hidden = true
 
     const search = el('div', { class: 'trace-search' }, [seg, input, queryBtn, helpDisclosure('查询范围', '此页按 MsgId 查询轨迹。按业务 Key 查找请前往「消息」。')])
     const wrap = el('div', { class: 'trace-wrap' })

@@ -3,7 +3,7 @@
  * 账号与搜索服务是使用前提，放在上面；下载参数是细节，放在下面。所有修改即时保存。
  */
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Input } from '../../ui'
 import { useApp } from '../../js/state'
 import { AccountPanel } from './AccountPanel'
@@ -27,22 +27,19 @@ export function SettingsView() {
 function PanSouPanel() {
   const app = useApp()
   const settings = app.settings
-  const [url, setUrl] = useState(settings?.pansouBaseUrl ?? '')
+  // 空字符串表示用户清空了地址，失焦后由服务恢复默认值。
+  const [draft, setDraft] = useState<string | null>(null)
+  const url = draft ?? settings?.pansouBaseUrl ?? ''
 
-  useEffect(() => {
-    if (settings && !url) setUrl(settings.pansouBaseUrl)
-  }, [settings, url])
-
-  // 地址改变即时保存（失焦或回车后仍保留草稿，避免每敲一个字符都写库）。
-  // 不提供"测试连接"：服务是否可用由网盘搜索页在搜索时提示，这里只负责地址本身。
   async function commit(): Promise<void> {
+    if (!settings || draft === null) return
     const value = url.trim()
-    if (!settings || value === settings.pansouBaseUrl) return
     try {
-      await app.updateSettings({ pansouBaseUrl: value })
+      if (value !== settings.pansouBaseUrl) await app.updateSettings({ pansouBaseUrl: value })
     } catch (error) {
-      setUrl(settings.pansouBaseUrl)
       void app.notify(`保存失败：${error instanceof Error ? error.message : String(error)}`, 'error')
+    } finally {
+      setDraft(current => current === draft ? null : current)
     }
   }
 
@@ -57,9 +54,10 @@ function PanSouPanel() {
         <Input
           value={url}
           placeholder="https://…"
-          onChange={event => setUrl(event.target.value)}
+          disabled={!settings}
+          onChange={event => setDraft(event.target.value)}
           onBlur={() => void commit()}
-          onKeyDown={event => { if (event.key === 'Enter') void commit() }}
+          onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur() }}
           aria-label="网盘搜索服务地址"
         />
       </div>

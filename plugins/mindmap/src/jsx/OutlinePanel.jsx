@@ -80,6 +80,7 @@ export function OutlinePanel({ root, selectedId, colorOf, onSelect, onToggleFold
                 tabIndex={-1}
                 disabled={!hasChildren}
                 aria-label={node.collapsed ? '展开' : '折叠'}
+                onMouseDown={event => event.stopPropagation()}
                 onClick={event => { event.stopPropagation(); onToggleFold?.(node.id) }}
               >
                 {/* 展开时朝下、折叠时朝右：靠样式旋转 */}

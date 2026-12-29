@@ -50,6 +50,7 @@
   outline-offset: -3px;
   container-type: inline-size;
 }
+.sk-modal-body:has(> .sk-detail > .pk-loading-state) { padding-block: 0; scrollbar-gutter: auto; }
 .sk-detail > .sk-notice { margin-top: 14px; }
 .sk-detail-hero {
   display: grid;
@@ -106,6 +107,8 @@
 .sk-readme pre { font: .9rem/1.6 var(--font-mono); white-space: pre-wrap; padding: 12px; background: var(--surface-2); border-radius: var(--appearance-control-radius); }
 .sk-readme code { font: inherit; }
 .sk-panel .sk-empty { padding-block: 16px; }
+.sk-panel:has(> .pk-loading-state) { display: flex; flex-direction: column; align-items: flex-start; }
+.sk-panel > .pk-loading-state { width: 100%; }
 @container (max-width: 47rem) {
   .sk-detail-hero { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding-block: 18px; }
   .sk-detail-hero .sk-avatar { --avatar-size: 46px; }

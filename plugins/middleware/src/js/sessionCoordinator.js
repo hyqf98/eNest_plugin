@@ -3,9 +3,10 @@
  * and reopening waits until the old open/close pair settles before touching the same key.
  */
 export class SessionCoordinator {
-  constructor({ open, close }) {
+  constructor({ open, close, observe }) {
     this.open = open
     this.close = close
+    this.observe = observe
     this.lanes = new Map()
   }
   lane(key) {
@@ -21,6 +22,7 @@ export class SessionCoordinator {
     lane.fingerprint = fingerprint
     const generation = lane.generation
     const pending = { generation, promise: null }
+    this.observe?.(key, 'connecting', configuration)
     const operation = lane.sequence.then(async () => {
       if (generation !== lane.generation) throw new Error('连接请求已失效，请重新连接')
       const result = await this.open(key, configuration)
@@ -30,7 +32,11 @@ export class SessionCoordinator {
         throw new Error('连接配置已变化，已关闭旧会话')
       }
       lane.ready = result
+      this.observe?.(key, 'connected', configuration, result)
       return result
+    }).catch(error => {
+      if (generation === lane.generation) this.observe?.(key, 'failed', configuration, error)
+      throw error
     })
     pending.promise = operation.finally(() => { if (lane.pending === pending) lane.pending = null })
     lane.pending = pending
@@ -42,6 +48,7 @@ export class SessionCoordinator {
     lane.generation++
     lane.ready = null
     lane.fingerprint = null
+    this.observe?.(key, 'closed')
     const closing = lane.sequence.then(() => this.close(key)).catch(() => {})
     lane.sequence = closing
     return closing

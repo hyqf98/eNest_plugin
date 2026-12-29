@@ -195,7 +195,15 @@ function demoCall(method, args) {
     case 'pm.install': case 'pm.uninstall': case 'pm.upgrade': case 'pm.updateSource': case 'pm.cleanRun':
       return { ok: true, note: '演示环境：操作已模拟' }
     case 'pm.outdated': return { items: demoPmList.brew.filter(item => item.outdated) }
-    case 'pm.detail': return { instance: { id: 'pm:brew', family: 'pm', label: 'Homebrew' }, diskUsage: [{ label: 'Cellar（已安装包）', path: '/opt/homebrew/Cellar', bytes: DEMO_DISKS.brewCellar }, { label: '下载缓存', path: '/Users/demo/Library/Caches/Homebrew', bytes: DEMO_DISKS.brewCache }, { label: 'prefix', path: '/opt/homebrew', bytes: 410_000_000 }], extra: ['brew: /opt/homebrew/bin/brew'] }
+    case 'pm.detail': return {
+      instance: { id: 'pm:brew', family: 'pm', label: 'Homebrew', binPath: '/opt/homebrew/bin/brew' },
+      diskUsage: [
+        { label: '安装目录（含 Cellar）', path: '/opt/homebrew', bytes: DEMO_DISKS.brewCellar + 410_000_000 },
+        { label: 'Cellar（已安装包）', path: '/opt/homebrew/Cellar', bytes: DEMO_DISKS.brewCellar },
+        { label: '下载缓存', path: '/Users/demo/Library/Caches/Homebrew', bytes: DEMO_DISKS.brewCache }
+      ],
+      extra: ['brew: /opt/homebrew/bin/brew']
+    }
     case 'task.run': return { taskId: `demo-${Math.random().toString(36).slice(2, 8)}` }
     case 'task.cancel': return { ok: true }
     case 'task.status': return []
@@ -222,7 +230,10 @@ export const backend = {
   async configRead(pathName) { return isPreviewFixture() ? demoCall('configRead', [pathName]) : call('configRead', [pathName]) },
   async migratePlan(family, id, target) { return isPreviewFixture() ? demoCall('migratePlan', [{ family, id, target }]) : call('migratePlan', [{ family, id, target }]) },
   async migrateRun(family, id, target, moveData) { return isPreviewFixture() ? demoCall('migrateRun', [{ family, id, target, moveData }]) : call('migrateRun', [{ family, id, target, moveData }]) },
-  async pmList(pm) { return isPreviewFixture() ? demoCall('pm.list', [{ pm }]) : call('pm.list', [{ pm }]) },
+  async pmList(pm, deferOutdated = false) {
+    const args = [{ pm, deferOutdated }]
+    return isPreviewFixture() ? demoCall('pm.list', args) : call('pm.list', args)
+  },
   async pmSearch(pm, q) { return isPreviewFixture() ? demoCall('pm.search', [{ pm, q }]) : call('pm.search', [{ pm, q }]) },
   async pmInstall(pm, name, opts) { return isPreviewFixture() ? demoCall('pm.install', [{ pm, name, opts }]) : call('pm.install', [{ pm, name, opts }]) },
   async pmUninstall(pm, name, opts) { return isPreviewFixture() ? demoCall('pm.uninstall', [{ pm, name, opts }]) : call('pm.uninstall', [{ pm, name, opts }]) },

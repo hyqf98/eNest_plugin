@@ -1,0 +1,114 @@
+/* 两页共用卡片和控件对齐线。宽窗把通用、本地库与轮换并排，窄窗按阅读顺序排列。 */
+.wh-settings-view, .wh-engines-view {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 24px;
+}
+.wh-settings-columns, .wh-settings-basics {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.wh-settings-columns { max-width: 1140px; margin-inline: auto; }
+.wh-settings-section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background: var(--glass-surface-1);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur);
+  overflow-wrap: anywhere;
+}
+.wh-section-bar, .wh-section-bar h2, .wh-engine-status, .wh-engine-status-actions, .wh-folder-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wh-section-bar { min-height: 28px; justify-content: space-between; margin-bottom: 8px; }
+.wh-section-bar h2, .wh-engine-heading h2 {
+  margin: 0;
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.4;
+}
+.wh-section-bar h2 svg { color: var(--glass-accent-ink); }
+.wh-setting-row, .wh-source-setting header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding-block: 7px;
+  font-size: var(--glass-text-base);
+}
+.wh-setting-row + .wh-setting-row { border-top: 1px solid var(--glass-line); }
+.wh-setting-label { flex-shrink: 0; max-width: 55%; }
+.wh-setting-control { display: flex; min-width: 0; justify-content: flex-end; color: var(--text-2); text-align: end; }
+#root .wh-setting-row .pk-select-trigger { width: 140px; min-width: 0; min-height: 30px; font-size: calc(12px * var(--appearance-font-scale, 1)); }
+.wh-setting-error, .wh-inline-status { display: inline-flex; align-items: center; gap: 7px; font-size: var(--glass-text-sm); }
+.wh-inline-status { color: var(--text-2); }
+.wh-setting-error { color: var(--danger); margin-top: 8px; }
+.wh-settings-section .wh-path { display: block; padding: 8px 10px; font-size: var(--glass-text-sm); background: var(--glass-surface-2); }
+.wh-folder-actions { margin-top: 10px; }
+.wh-settings-section .pk-empty-state { flex: none; min-height: 0; padding: 16px; color: var(--text-3); }
+.wh-settings-section .pk-empty-title { font-size: var(--glass-text-sm); font-weight: normal; color: inherit; }
+.wh-script-url { flex-wrap: wrap; }
+.wh-script-url .pk-input { flex-basis: 120px; }
+
+/* 来源的密钥行可以随窗口宽度折行，保存状态与来源名称相邻。 */
+.wh-sources-section, .wh-engine-summary { grid-column: 1 / -1; }
+.wh-source-settings { display: grid; column-gap: 32px; }
+.wh-source-setting { min-width: 0; border-top: 1px solid var(--glass-line); }
+.wh-source-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.wh-source-title strong { font-weight: var(--glass-weight-medium); }
+.wh-source-title > span { font-size: var(--glass-text-sm); color: var(--text-3); }
+.wh-source-setting .wh-key-row { padding-bottom: 12px; }
+.wh-key-row .pk-input { min-width: min(150px, 100%); }
+.wh-key-state.saved { color: var(--ok); }
+
+/* 引擎名称和实际状态同卡呈现，操作始终跟随状态。 */
+.wh-engine-summary { padding-block: 20px 15px; }
+.wh-engine-status { gap: 13px; }
+.wh-engine-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--glass-radius-md);
+  color: var(--glass-accent-ink);
+  background: var(--glass-row-selected);
+}
+.wh-engine-heading { display: grid; gap: 5px; flex: 1 0 min(160px, 100%); }
+.wh-engine-heading h2 { font-size: calc(17px * var(--appearance-font-scale, 1)); }
+.wh-engine-summary .wh-hint { margin-top: 12px; }
+.wh-engine-caps {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  border-top: 1px solid var(--glass-line);
+  padding-top: 13px;
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+.wh-engine-caps span:not(:first-child) { background: var(--pk-action-bg); border-radius: var(--glass-radius-xs); padding: 4px 9px; }
+.wh-status-paused, .wh-status-starting { background: var(--warn, #d8902c); }
+
+@container (min-width: 704px) {
+  .wh-settings-columns, .wh-source-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wh-settings-basics:not(:has(+ .wh-rotation-section)) { display: contents; }
+  .wh-source-setting[data-requires-key="true"] { grid-column: 1 / -1; }
+}
+@container (max-width: 430px) {
+  .wh-settings-section { padding: 12px; }
+  .wh-setting-row { gap: 8px; }
+  #root .wh-setting-row .pk-select-trigger { width: 108px; }
+}
+
+.wh-rotation-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px; font-size: var(--glass-text-sm); color: var(--text-2); }
+#root .wh-settings-view .pk-btn { min-height: 32px; }

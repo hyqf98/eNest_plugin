@@ -43,15 +43,15 @@ const commonSuffix = (a, b) => {
 }
 
 const RULE_LABEL = {
-  replace: '查找替换', number: '序号', date: '日期', case: '大小写',
+  replace: '查找替换', number: '连续编号', date: '添加日期', case: '大小写',
   insert: '插入', remove: '删除', ext: '扩展名',
 }
 // 模板只追加一条可编辑的规则。卡片示例和用户的预览共用同一套规则引擎。
 const TEMPLATES = [
-  { label: '连续编号', mark: '01', options: { type: 'number' } },
-  { label: '添加日期', mark: '日', options: { type: 'date', source: 'now', position: 'prefix' } },
-  { label: '空格转下划线', mark: 'a_b', options: { type: 'replace', find: ' ', replaceWith: '_' } },
-  { label: '转为小写', mark: 'Aa', options: { type: 'case', mode: 'lower' } },
+  { label: '连续编号', options: { type: 'number' } },
+  { label: '添加日期', options: { type: 'date', source: 'now', position: 'prefix' } },
+  { label: '空格转下划线', options: { type: 'replace', find: ' ', replaceWith: '_' } },
+  { label: '转为小写', options: { type: 'case', mode: 'lower' } },
 ]
 const sampleName = 'My File.pdf'
 
@@ -99,20 +99,21 @@ function PvName({ name, diff = false, against = '' }) {
 /** 文件较多时，输入参数只更新编辑器。预览真正换代时再重绘这份列表。 */
 const PreviewRows = React.memo(function PreviewRows({ rows, files, locked, onRemove }) {
   return <div id="preview-table" className="preview-table" role="list">
-    {rows.map((row, index) => <div key={row.id} className={`pv-row${row.error ? ' blocked' : ''}`} role="listitem">
+    {rows.map((row, index) => <div key={row.id} className={`pv-row${row.error ? ' blocked' : ''}`} role="listitem" tabIndex={row.error ? -1 : undefined}>
       <PvName name={row.oldName} />
       <span className="pv-arrow" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(row.changed ? 'forward' : 'minus', 14) }} />
       <PvName name={row.newName} diff={row.changed && !row.error} against={row.oldName} />
       <span className="preview-size">{fmtBytes(files[index].size)}</span>
       <span className="pv-note">{row.error || (row.changed ? '将改名' : '不变')}</span>
-      <button className="pk-iconbtn pk-iconbtn--sm" type="button" disabled={locked} onClick={() => onRemove(index)}
-        aria-label={`移除 ${row.oldName}`} title="从队列中移除" dangerouslySetInnerHTML={{ __html: pkIcon('close', 14) }} />
+      <UI.Button size="sm" variant="ghost" disabled={locked} onClick={() => onRemove(index)}
+        aria-label={`移除 ${row.oldName}`} title="从队列中移除">移除</UI.Button>
     </div>)}
   </div>
 })
 
 export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [rulesOpen, setRulesOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   const [picking, setPicking] = useState(false)
@@ -282,9 +283,8 @@ export function App() {
         (skipped > 0 ? `，${skipped} 个保持不变` : '') +
         '（仅同目录，不移动）',
     )
-    setConfirmList(items.slice(0, 60).map((item) => item.newName).concat(items.length > 60 ? [`… 共 ${items.length} 项`] : []))
+    setConfirmList(rowsRef.current.filter(row => row.changed).map(row => row.oldName + ' → ' + row.newName))
     busyRef.current = true
-    setBusy(true)
     try {
       // 原生 dialog 会记住上次确认值，按 Esc 退出本轮必须按取消处理。
       dlg.returnValue = 'cancel'
@@ -293,6 +293,7 @@ export function App() {
         dlg.showModal()
       })
       if (choice !== 'ok') return
+      setBusy(true)
       setRunDisabled(true)
       const result = await renameFiles(items, '批量重命名')
       // 撤销映射：成功项记录 to → from（句柄在宿主侧已跟随新名）
@@ -399,7 +400,7 @@ export function App() {
             {field('起始', num(rule.start, 'start', 0))}
             {field('步进', num(rule.step, 'step', 1))}
             {field('位数', num(rule.width, 'width', 1, 10))}
-            {select(rule.position, 'position', [['prefix', '前缀'], ['suffix', '后缀']])}
+            {field('位置', select(rule.position, 'position', [['prefix', '前缀'], ['suffix', '后缀']]))}
             {field('分隔', t(rule.separator, 'separator', '_'))}
             {check(rule.keepBase !== false, 'keepBase', '保留原名')}
           </>
@@ -409,7 +410,7 @@ export function App() {
           <>
             {select(rule.source, 'source', [['mtime', '修改时间（缺失时用当前时间）'], ['now', '当前时间']])}
             {field('格式', t(rule.pattern, 'pattern', 'YYYYMMDD'))}
-            {select(rule.position, 'position', [['prefix', '前缀'], ['suffix', '后缀']])}
+            {field('位置', select(rule.position, 'position', [['prefix', '前缀'], ['suffix', '后缀']]))}
             {field('分隔', t(rule.separator, 'separator', '_'))}
           </>
         )
@@ -545,19 +546,29 @@ export function App() {
   const currentRule = expandedRule === null ? null : rules[expandedRule]
   const locked = picking || busy
   const showFileActions = hasFiles || hasRules || !undoHidden
-  const settingsButton = <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-  const pickButton = <UI.Button id="pick-btn" variant="primary" disabled={locked} onClick={() => void addFiles()}>
-    <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 16) }} />
+  const settingsButton = <UI.Button className="rn-settings" onClick={() => setSettingsOpen(true)}>设置</UI.Button>
+  const sample = files[0] ?? { name: sampleName }
+  const locateError = () => {
+    setRulesOpen(false)
+    requestAnimationFrame(() => {
+      const first = appRef.current?.querySelector('.pv-row.blocked')
+      first?.focus({ preventScroll: true })
+      first?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+  const pickButton = <UI.Button id="pick-btn" variant={hasFiles ? 'default' : 'primary'} disabled={locked} onClick={() => void addFiles()}>
+    {picking && <span className="enest-runner" aria-hidden="true" />}
     {picking ? '正在添加…' : '添加文件'}
   </UI.Button>
 
   return (
     <main className="rn-app" ref={appRef} data-wrap-preview={previewPrefs.value.wrapNames || undefined}
-      data-stage={hasFiles ? 'preview' : hasRules ? 'editing' : 'start'}>
+      data-rules-open={rulesOpen || undefined} data-stage={hasFiles ? 'preview' : hasRules ? 'editing' : 'start'}>
       {showFileActions && (
         <header className="rn-header">
           {hasFiles && <span id="queue-count">{files.length} 个文件</span>}
           {(hasFiles || hasRules) && pickButton}
+          {hasFiles && <UI.Button className="rn-rules-toggle" aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>{rulesOpen ? '收起规则' : '规则'}</UI.Button>}
           {hasFiles && <UI.Button id="clear-queue" onClick={() => removeFiles()} disabled={locked}>清空队列</UI.Button>}
           {!undoHidden && <UI.Button id="undo-btn" className="rn-undo" disabled={locked} onClick={() => void undo()}>
             <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('undo', 15) }} />撤销
@@ -580,16 +591,15 @@ export function App() {
           <div className="rn-rule-head">
             <h2>{hasRules ? '规则顺序' : '常用规则'}</h2>
             {!hasRules && !hasFiles && <span className="rn-example-label">示例文件 · {sampleName}</span>}
-            <UI.MoreMenu label="＋ 添加规则" ariaLabel="添加规则" disabled={busy} triggerProps={{ id: 'rule-add' }}
+            <UI.MoreMenu label="添加规则" ariaLabel="添加规则" disabled={busy} triggerProps={{ id: 'rule-add' }}
               items={Object.entries(RULE_LABEL).map(([type, label]) => ({ key: type, label, onSelect: () => appendRule({ type }) }))} />
             {!showFileActions && settingsButton}
           </div>
           <div className="rn-templates">
             {TEMPLATES.map(template => {
-              const example = applyRules([{ name: sampleName }], [{ ...ruleTemplate(template.options.type), ...template.options }])[0].newName
+              const example = applyRules([sample], [{ ...ruleTemplate(template.options.type), ...template.options }])[0].newName
               return <button key={template.label} className="rn-template" type="button" disabled={busy}
-                title={`追加${template.label} · ${sampleName} → ${example}`} onClick={() => appendRule(template.options)}>
-                <span className="rn-template-mark" aria-hidden="true">{template.mark}</span>
+                title={`追加${template.label} · ${sample.name} → ${example}`} onClick={() => appendRule(template.options)}>
                 <span className="rn-template-label">{template.label}</span>
                 {!hasRules && !hasFiles && <span className="rn-template-example">{example}</span>}
               </button>
@@ -614,7 +624,7 @@ export function App() {
                 <span className="r-switch-track" aria-hidden="true"><span className="r-switch-thumb" /></span>
                 <span className="visually-hidden">启用第 {index + 1} 条规则</span>
               </label>
-              <UI.MoreMenu ariaLabel={`第 ${index + 1} 条规则操作`} disabled={busy} items={[
+              <UI.MoreMenu label="更多" ariaLabel={`第 ${index + 1} 条规则操作`} disabled={busy} items={[
                 { key: 'edit', label: '编辑规则', onSelect: () => setExpandedRule(index) },
                 { key: 'before', label: '向前移', disabled: index === 0, onSelect: () => moveRule(index, index - 1) },
                 { key: 'after', label: '向后移', disabled: index === rules.length - 1, onSelect: () => moveRule(index, index + 1) },
@@ -624,7 +634,7 @@ export function App() {
           </ol>}
           {currentRule && <fieldset className="rn-rule-editor" disabled={busy} key={`${expandedRule}-${currentRule.type}`}>
             <legend className="visually-hidden">编辑{RULE_LABEL[currentRule.type]}规则</legend>
-            <div className="r-params">{renderRuleControls(currentRule, expandedRule)}</div>
+            <div className="r-params" data-rule={currentRule.type}>{renderRuleControls(currentRule, expandedRule)}</div>
             <UI.Button size="sm" onClick={() => setExpandedRule(null)}>收起</UI.Button>
           </fieldset>}
           {ruleError && <p id="rule-error" className="rule-error" role="alert">{ruleError}</p>}
@@ -637,9 +647,10 @@ export function App() {
           <PreviewRows rows={rows} files={files} locked={locked} onRemove={removeFiles} />
         </section>}
       </div>
-      {(hasFiles || status) && <footer className="rn-actionbar">
-        <p id="status" role="status" title={status}>{status}</p>
+      {(hasFiles || status || busy) && <footer className="rn-actionbar">
+        <p id="status" role="status" title={busy ? undefined : status}>{busy ? <><span className="enest-runner" aria-hidden="true" />正在处理文件…</> : status}</p>
         {hasFiles && <>
+          {rows.some(row => row.error) && <UI.Button onClick={locateError}>定位错误</UI.Button>}
           <span id="preview-meta" aria-live="polite">{previewMeta}</span>
           <UI.Button id="run-btn" className="rn-run" variant="primary" disabled={locked || runDisabled} onClick={() => void run()}>开始重命名</UI.Button>
         </>}

@@ -37,6 +37,8 @@ export function App() {
                   <circle cx="6.7" cy="6.7" r="4.7" /><path d="m10.5 10.5 3.5 3.5" />
                 </ToolbarAction>
                 <ToolbarAction label="新建查询" data-wb="newQuery"><path d="M8 3v10M3 8h10" /></ToolbarAction>
+                <span className="query-target" id="query-target" hidden></span>
+                <button type="button" className="btn" id="quick-show-results" hidden>展开结果</button>
                 <button type="button" className="btn ide-primary-action" id="ide-primary-action" data-tip="执行" hidden></button>
                 <ToolbarAction label="所有标签" data-wb="tabs" aria-haspopup="dialog"><path d="m3.5 5.75 4.5 4.5 4.5-4.5" /></ToolbarAction>
                 <ToolbarAction label="展开性能面板" id="ide-rail-right" data-rt="resources" aria-controls="right-panel">

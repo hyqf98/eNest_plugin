@@ -350,7 +350,7 @@ export const kafkaDriver: MwDriver = {
       const described = await rt.admin.describeGroups(filtered.map(g => g.groupId)).catch(() => ({ groups: [] as Array<{ groupId: string; state: string; members?: unknown[] }> }))
       for (const g of filtered) {
         const d = described.groups.find(x => x.groupId === g.groupId)
-        out.push({ groupId: g.groupId, state: d?.state, members: d?.members?.length ?? 0, extras: { protocolType: g.protocolType } })
+        out.push({ groupId: g.groupId, state: d?.state, members: d?.members?.length, extras: { protocolType: g.protocolType } })
       }
     }
     return out
@@ -369,7 +369,7 @@ export const kafkaDriver: MwDriver = {
       offsets: []
     }
     // fetchOffsets 返回 [{topic, partitions: [{partition, offset, metadata}]}]，offset 为 -1/-2 表示未提交
-    const committed = await rt.admin.fetchOffsets({ groupId, topics: [] }).catch(() => [])
+    const committed = await rt.admin.fetchOffsets({ groupId, topics: [] })
     for (const topicEntry of committed) {
       const key = topicEntry.topic
       let ends = endCache.get(key)

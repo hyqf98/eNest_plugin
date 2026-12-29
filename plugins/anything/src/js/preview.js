@@ -20,9 +20,21 @@ export function createPreview(root) {
     return element
   }
 
+  function previewMessage(text) {
+    const message = node('div', 'pk-empty-state')
+    message.append(node('span', 'pk-empty-hint', text))
+    return message
+  }
+
+  function previewLoading(text) {
+    const message = node('div', 'pk-loading-state', text)
+    message.setAttribute('role', 'status')
+    return message
+  }
+
   function placeholder(text) {
     seq++
-    root.replaceChildren(node('div', 'pk-empty-state', text))
+    root.replaceChildren(previewMessage(text))
   }
 
   function renderHeader(file, metaText) {
@@ -36,13 +48,13 @@ export function createPreview(root) {
     const metaBits = [formatSize(file.size, file.isDirectory), formatWhen(file.mtimeMs)].filter(Boolean).join(' · ')
     if (file.isDirectory) {
       const head = renderHeader(file, metaBits)
-      const body = node('div', 'pk-empty-state', '双击或按 Enter 在文件管理器中打开目录')
+      const body = previewMessage('双击或按 Enter 在文件管理器中打开目录')
       root.replaceChildren(head, body)
       return
     }
     const kind = fileKind(file)
     if (kind === 'image') {
-      root.replaceChildren(renderHeader(file, metaBits), node('div', 'pk-empty-state', '读取图片…'))
+      root.replaceChildren(renderHeader(file, metaBits), previewLoading('正在读取图片…'))
       try {
         const { dataUrl } = await backend.readImage(file.path)
         if (token !== seq) return
@@ -52,12 +64,12 @@ export function createPreview(root) {
         root.replaceChildren(renderHeader(file, metaBits), image)
       } catch (error) {
         if (token !== seq) return
-        root.replaceChildren(renderHeader(file, metaBits), node('div', 'pk-empty-state', error.message))
+        root.replaceChildren(renderHeader(file, metaBits), previewMessage(error.message))
       }
       return
     }
     if (textReadable(file.ext)) {
-      root.replaceChildren(renderHeader(file, metaBits), node('div', 'pk-empty-state', '读取内容…'))
+      root.replaceChildren(renderHeader(file, metaBits), previewLoading('正在读取内容…'))
       try {
         const { content, encoding, truncated, size } = await backend.readText(file.path)
         if (token !== seq) return
@@ -67,11 +79,11 @@ export function createPreview(root) {
         root.replaceChildren(renderHeader(file, metaBits), pre, foot)
       } catch (error) {
         if (token !== seq) return
-        root.replaceChildren(renderHeader(file, metaBits), node('div', 'pk-empty-state', error.message))
+        root.replaceChildren(renderHeader(file, metaBits), previewMessage(error.message))
       }
       return
     }
-    root.replaceChildren(renderHeader(file, metaBits), node('div', 'pk-empty-state', '该文件类型不支持预览。按 Enter 使用系统应用打开。'))
+    root.replaceChildren(renderHeader(file, metaBits), previewMessage('该文件类型不支持预览。按 Enter 使用系统应用打开。'))
   }
 
   placeholder('选择左侧文件查看预览')

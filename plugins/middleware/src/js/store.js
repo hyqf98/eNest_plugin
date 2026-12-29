@@ -47,6 +47,7 @@ const timers = new Map()
 const dirty = new Set()
 let saveErrorShown = false
 let uiWrites = Promise.resolve()
+let connectionWrites = Promise.resolve()
 
 // Serialize settings and layout writes. A pending layout save must not overwrite
 // newly saved preferences, and a failed explicit save must leave live settings intact.
@@ -60,14 +61,30 @@ function writeUi(productivity) {
   return write
 }
 
-function schedule(key, value, delay = 800) {
+// 表单和防抖写入共用一个队列。表单待提交的副本只在宿主确认后才替换当前连接。
+function writeConnections(conn) {
+  const write = connectionWrites.catch(() => {}).then(async () => {
+    if (!conn) return api.storage.set(KEYS.connections, state.connections)
+    const rows = [...state.connections]
+    const next = putConnection(rows, conn)
+    await api.storage.commit(KEYS.connections, rows)
+    const index = state.connections.findIndex(row => row.id === next.id)
+    if (index < 0) state.connections.push(next)
+    else state.connections[index] = next
+    return next
+  })
+  connectionWrites = write
+  return write
+}
+
+function schedule(key, delay = 800) {
   dirty.add(key)
   clearTimeout(timers.get(key))
   timers.set(
     key,
     setTimeout(() => {
       timers.delete(key)
-      const write = key === KEYS.ui ? writeUi() : api.storage.set(key, value)
+      const write = key === KEYS.ui ? writeUi() : writeConnections()
       write.catch((e) => {
         if (!saveErrorShown) {
           saveErrorShown = true // 持久化失败只提示一次，避免后台保存刷屏
@@ -87,11 +104,12 @@ function snapshotUi() {
 }
 
 function persistConnections() {
-  schedule(KEYS.connections, state.connections)
+  schedule(KEYS.connections)
 }
 
 function persistUi(delay = 800) {
-  schedule(KEYS.ui, snapshotUi(), delay)
+  snapshotUi()
+  schedule(KEYS.ui, delay)
 }
 
 /** 修改 state 后调用；fn 可选（先执行 patch(state) 再排队全部落盘） */
@@ -108,14 +126,13 @@ function save() {
 
 /** 立即落盘未决变更（onBeforeClose / pagehide 调用） */
 async function flush() {
-  const writes = []
+  const writes = [connectionWrites.catch(() => {})]
   for (const key of [KEYS.connections, KEYS.ui]) {
     if (!dirty.has(key)) continue
     clearTimeout(timers.get(key))
     timers.delete(key)
-    const value = key === KEYS.connections ? state.connections : snapshotUi()
     dirty.delete(key)
-    writes.push((key === KEYS.ui ? writeUi() : api.storage.set(key, value)).catch(() => {}))
+    writes.push((key === KEYS.ui ? writeUi() : writeConnections()).catch(() => {}))
   }
   await Promise.all(writes)
 }
@@ -127,18 +144,25 @@ function getConnection(id) {
 }
 
 /** 新建或更新连接（对象替换进 state.connections）；连接上限守卫 */
-function upsertConnection(conn) {
-  const idx = state.connections.findIndex((c) => c.id === conn.id)
-  if (idx < 0 && state.connections.length >= LIMITS.connections) {
+function putConnection(rows, conn) {
+  const idx = rows.findIndex((c) => c.id === conn.id)
+  if (idx < 0 && rows.length >= LIMITS.connections) {
     throw new Error(`连接数量已达上限 ${LIMITS.connections}`)
   }
   const next = idx >= 0
-    ? { ...state.connections[idx], ...conn, updatedAt: Date.now() }
+    ? { ...rows[idx], ...conn, updatedAt: Date.now() }
     : { ...conn, createdAt: Date.now(), updatedAt: Date.now() }
-  if (idx >= 0) state.connections[idx] = next
-  else state.connections.push(next)
+  // 可选字段（例如匿名连接的凭据引用）不用 undefined 占位，宿主只接收完整的 JSON 值。
+  for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key]
+  if (idx >= 0) rows[idx] = next
+  else rows.push(next)
+  return next
+}
+
+function upsertConnection(conn) {
+  const next = putConnection(state.connections, conn)
   persistConnections()
-  return idx >= 0 ? state.connections[idx] : state.connections[state.connections.length - 1]
+  return next
 }
 
 function removeConnection(id) {
@@ -184,11 +208,17 @@ function setActiveTab(connId) {
 }
 
 /** One task per full connection/page identity; drafts and result data remain in memory only. */
-function openTask(connectionId, pageId = 'overview') {
+function openTask(connectionId, pageId = 'overview', { activate = true } = {}) {
   if (pageId === 'settings') { rememberConnectionTask(); connectionId = null }
   else if (!getConnection(connectionId)) return null
   const id = taskId(connectionId, pageId)
   if (!state.tasks.some(task => task.id === id)) state.tasks.push({ id, connectionId, pageId })
+  // 首页只注册连接的工作标签，保留当前页面及上一次实际访问的工作页。
+  if (connectionId && !activate) {
+    if (!state.tabs.includes(connectionId)) state.tabs.push(connectionId)
+    persistUi()
+    return id
+  }
   state.activeTask = id
   if (connectionId) { openTab(connectionId); state.ui.lastPage[connectionId] = pageId }
   else state.activeTab = null
@@ -217,6 +247,7 @@ function activateTask(id) {
   if (task?.pageId === 'settings') rememberConnectionTask()
   state.activeTask = id
   state.activeTab = task?.connectionId ?? null
+  if (task?.connectionId) state.ui.lastPage[task.connectionId] = task.pageId
   persistUi(0)
   return true
 }
@@ -250,13 +281,16 @@ function pushHistory(connId, entry) {
 
 export async function load() {
   const [connections, ui] = await Promise.all([
-    api.storage.get(KEYS.connections, []),
-    api.storage.get(KEYS.ui, {})
+    api.storage.get(KEYS.connections, [], { strict: true }),
+    api.storage.get(KEYS.ui, {}, { strict: true })
   ])
+  // 读取失败时不得把空数组当作删除信号交给首页的历史清理。
+  if (!Array.isArray(connections)) throw new Error('本机连接数据格式异常，请检查存储后重新打开中间件。')
   const savedUi = ui && typeof ui === 'object' && !Array.isArray(ui) ? ui : {}
-  state.connections = (Array.isArray(connections) ? connections : [])
+  state.connections = connections
     .filter(c => c && c.id && typeof c.kind === 'string')
     .slice(0, LIMITS.connections)
+  if (connections.length && !state.connections.length) throw new Error('无法识别本机连接，请检查存储后重新打开中间件。')
   state.ui = {
     treeWidth: 220,
     paper: 'glass',
@@ -301,6 +335,7 @@ const store = {
   saveProductivity,
   getConnection,
   upsertConnection,
+  saveConnection: writeConnections,
   removeConnection,
   openTab,
   closeTab,

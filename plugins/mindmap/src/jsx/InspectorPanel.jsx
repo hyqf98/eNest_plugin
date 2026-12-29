@@ -71,7 +71,7 @@ export function InspectorPanel({ node, color, depth, onChange, onClose }) {
   if (!node) {
     return (
       <aside className="mm-inspector" aria-label="详情">
-        <div className="mm-inspector-empty">
+        <div className="mm-inspector-empty pk-empty-state is-compact">
           <MindmapIcon size={22} />
           <span>选中一个主题后，在这里编辑备注、链接与优先级</span>
         </div>

@@ -1,4 +1,4 @@
-/* 编辑器使用文档主题的纸面，侧栏和状态条使用宿主主题。 */
+/* 主编辑器铺满宿主窗口，设置页和速记沿用原内边距。 */
 
 #root {
   box-sizing: border-box;
@@ -8,6 +8,17 @@
 }
 
 .md-app { gap: var(--glass-frame-gap); }
+#root .md-quick { gap: 0; }
+.md-quick .cm-scroller { padding-inline: 0; }
+.md-quick .md-quick-status { padding-inline-start: calc(var(--scratch-inset) + 2px); }
+#root:has(> .md-studio) { padding: 0; }
+#root > .md-app.md-scope { height: 100%; }
+
+/* 内置主题跟随宿主时透出窗口材质，独立选择不同明暗时保留文档的对比度。 */
+:root[data-md-theme='enest-minimal']:not([data-theme='dark']) .md-studio .md-editor-host,
+:root[data-md-theme='enest-minimal-dark'][data-theme='dark'] .md-studio .md-editor-host {
+  background: transparent;
+}
 
 /* 编辑器本体不套第二层卡 */
 .cm-editor {
@@ -27,12 +38,20 @@
   font-size: var(--glass-text-md);
 }
 
-/* 常驻侧栏保留拖宽分界，快览面板的阴影由 sidebar.css 管理。 */
-.md-sidebar { overflow: hidden; }
-.md-statusbar { min-height: var(--glass-status-h); border: 0; background: transparent; }
-#root > .md-app.md-scope { height: 100%; }
-#root .md-statusbar { gap: var(--glass-space-2); }
+/* 编辑器滚动区延伸至整个窗口，定位选区和查找面板时避开底部工具栏。 */
+.md-studio .cm-scroller {
+  padding: 0;
+  scroll-padding-bottom: var(--md-toolbar-safe);
+}
+.md-studio .cm-panels-bottom { margin-bottom: var(--md-toolbar-safe); }
+.md-studio .cm-editor:has(.cm-panels-bottom) .cm-scroller { scroll-padding-bottom: 0; }
+.md-studio .md-editor-host #write.cm-content:not([data-typewriter='on']) {
+  padding-bottom: max(96px, var(--md-toolbar-safe));
+}
+body:has(.md-studio) #plugin-notice { bottom: 86px; }
 @media (max-height: 440px) {
-  .md-body .md-editor-host .cm-scroller { padding-block: 8px; }
   .md-app.md-scope { gap: 5px; }
+}
+@media print {
+  .md-studio .cm-scroller { scroll-padding-bottom: 0; }
 }

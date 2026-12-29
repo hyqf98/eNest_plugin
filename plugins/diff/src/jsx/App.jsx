@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { readPickedFile } from '@enest/plugin-kit/file-inputs'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import {
@@ -25,7 +26,7 @@ const esc = PluginKit.escape
 
 const HEX_KEY = 'diff_hex_mode_v1'
 const PREF_KEY = 'diff_prefs_v2'
-const { MoreMenu, SettingsGear } = UI
+const { MoreMenu } = UI
 const { SettingsFrame, SettingsGroup, SettingsSwitch } = createToolSettings(React, UI)
 
 export function App() {
@@ -67,7 +68,6 @@ export function App() {
   sourceRefV.current = source
   const targetRefV = useRef('')
   targetRefV.current = target
-  const debounceRef = useRef(0)
 
   const options = useCallback(
     () => ({
@@ -345,7 +345,7 @@ export function App() {
       .then(async (handles) => {
         const handle = handles?.[0]
         if (!handle) return
-        const file = await api.localFiles.read({ handleId: handle.id, encoding: 'text', maxBytes: 2 * 1024 * 1024 })
+        const file = await readPickedFile(api.localFiles, handle, { maxBytes: 2 * 1024 * 1024 })
         const text = String(file ?? '')
         if (area === 'source') setSource(text)
         else setTarget(text)
@@ -371,26 +371,16 @@ export function App() {
     requestAnimationFrame(() => (area === 'source' ? sourceRef : targetRef).current?.focus())
   }, [])
 
-  /* ── 事件：输入防抖渲染（等价原 scheduleRender 200ms） ── */
-  const scheduleRender = useCallback(() => {
-    clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => renderRef.current(), 200)
-  }, [])
+  // 输入、粘贴、打开文件、交换和清空都在文本更新后计算。切换结果区大小保留定位。
+  useEffect(() => {
+    setExportDisabled(true)
+    setNavPos('')
+    const timer = setTimeout(() => renderRef.current(), 200)
+    return () => clearTimeout(timer)
+  }, [source, target])
 
-  const onSourceChange = useCallback(
-    (e) => {
-      setSource(e.target.value)
-      scheduleRender()
-    },
-    [scheduleRender],
-  )
-  const onTargetChange = useCallback(
-    (e) => {
-      setTarget(e.target.value)
-      scheduleRender()
-    },
-    [scheduleRender],
-  )
+  const onSourceChange = event => setSource(event.target.value)
+  const onTargetChange = event => setTarget(event.target.value)
 
   const togglePref = useCallback((key) => {
     const next = { ...prefsRef.current, [key]: !prefsRef.current[key] }
@@ -411,7 +401,6 @@ export function App() {
     const a = sourceRefV.current
     setSource(targetRefV.current)
     setTarget(a)
-    renderRef.current()
   }, [])
 
   /* ── ⋯ 溢出菜单里的低频动作（复制 / 导出 unified patch） ── */
@@ -530,17 +519,11 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /* 首次渲染（等价原脚本尾部 render()） */
-  useEffect(() => {
-    renderRef.current()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   const paneFor = (area, label, id, value, onChange, areaRef) => (
     <div className="pane" data-pane={area}>
       <div className="pane-head">
         <label htmlFor={id}>{label}</label>
-        <MoreMenu ariaLabel={`${label}操作`} buttonClassName="pk-btn-sm" items={[
+        <MoreMenu label={area === 'source' ? '源操作' : '目标操作'} ariaLabel={`${label}输入操作`} buttonClassName="pk-btn-sm" items={[
           { key: 'paste', label: '粘贴', onSelect: () => void pasteTo(area) },
           { key: 'file', label: '打开文件…', onSelect: () => pickFile(area) },
           { key: 'clear', label: '清空', disabled: !value, onSelect: () => clearArea(area) },
@@ -580,9 +563,9 @@ export function App() {
             <span id="stats" className="stats mono" role="status" aria-live="polite" dangerouslySetInnerHTML={{ __html: statsHtml }}></span>
           </div>
           <div className="result-tools" role="group" aria-label="差异操作">
-            <button type="button" className="pk-iconbtn" title={focusResult ? '恢复编辑区' : '放大差异结果'}
-              aria-label="放大差异结果" aria-pressed={focusResult} onClick={() => setFocusResult(value => !value)}
-              dangerouslySetInnerHTML={{ __html: pkIcon(focusResult ? 'collapse' : 'expand') }} />
+            <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" disabled={!focusResult && !source && !target} aria-pressed={focusResult} onClick={() => setFocusResult(value => !value)}>
+              {focusResult ? '恢复编辑' : '放大结果'}
+            </button>
             <div className="change-tools" role="group" aria-label="差异导航" hidden={!navPos}>
               <button id="nav-prev" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="上一处差异" title="上一处差异 (Ctrl/⌘+↑)"
                 onClick={() => jump(-1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronUp', 14) }} />
@@ -590,12 +573,12 @@ export function App() {
               <button id="nav-next" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="下一处差异" title="下一处差异 (Ctrl/⌘+↓)"
                 onClick={() => jump(1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown', 14) }} />
             </div>
-            <MoreMenu ariaLabel="更多差异操作" buttonClassName="pk-btn-sm" items={[
+            <MoreMenu label="结果操作" ariaLabel="更多差异操作" buttonClassName="pk-btn-sm" items={[
               { key: 'swap', label: '交换两栏', onSelect: swap },
-              { key: 'copy', label: '复制 diff', disabled: exportDisabled, onSelect: copyDiff },
-              { key: 'export', label: '导出 patch', disabled: exportDisabled, onSelect: exportPatch },
+              { key: 'copy', label: '复制 diff', disabled: hexMode || exportDisabled, onSelect: copyDiff },
+              { key: 'export', label: '导出 patch', disabled: hexMode || exportDisabled, onSelect: exportPatch },
             ]} />
-            <SettingsGear className="pk-set-inline pk-btn-sm" onClick={() => setSettingsOpen(true)} />
+            <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => setSettingsOpen(true)}>设置</button>
           </div>
         </header>
         {noticeText ? <div className="diff-notice" id="diff-notice">{noticeText}</div> : null}

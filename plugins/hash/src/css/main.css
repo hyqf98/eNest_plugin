@@ -116,32 +116,42 @@ label {
 }
 
 /* 顶栏与计算结果共享背景。 */
+/* 运算种类和输出格式共用一列，文件投放区、输入与结果占满右侧。 */
 .hash-app {
   height: 100%;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / 70px minmax(0, 1fr);
 }
-.topbar {
-  position: relative;
-  z-index: 2;
+.hash-app .topbar {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 0 clamp(8px, 1.5vw, 14px);
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  padding: 4px;
+  overflow: hidden auto;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  border-radius: var(--glass-radius-md);
 }
-.tabs {
-  display: flex;
-  gap: 2px;
+.hash-app .tabs, .hash-app .encoding {
+  flex: none;
+  display: grid;
+  width: 100%;
+  gap: 4px;
 }
-.tabs button {
-  padding: 4px 12px;
-  border-radius: var(--glass-radius-xs);
+.hash-app .topbar .tabs button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: clamp(5px, 1.7vh, 12px) 0;
+  border-radius: var(--glass-radius-sm);
   background: transparent;
-  font-size: var(--glass-text-base);
+  color: var(--text-2);
+  font-size: 12px;
 }
-.tabs button[aria-selected="true"] {
+.hash-app .topbar .tabs button span { display: grid; place-items: center; height: 19px; font: 600 19px/1 monospace; }
+.hash-app .topbar .tabs button:hover { background: var(--glass-row-hover); }
+.hash-app .topbar .encoding button { padding: 5px 0; font-size: 11px; }
+.hash-app .topbar .tabs button[aria-selected="true"] {
   color: var(--accent);
   background: var(--glass-row-selected);
   font-weight: 650;
@@ -231,20 +241,6 @@ label {
   pointer-events: none;
   color: var(--accent);
 }
-.progress {
-  margin-top: 8px;
-  height: 3px;
-  border-radius: 2px;
-  overflow: hidden;
-  background: var(--pk-glass-inset);
-}
-.progress .bar {
-  height: 100%;
-  width: 0;
-  border-radius: 2px;
-  background: var(--accent);
-  transition: width 180ms ease-out;
-}
 .file-result {
   font-size: 12px;
   padding: 9px 11px;
@@ -332,6 +328,7 @@ label {
 }
 .verify-row {
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 .verify-row input {
@@ -468,10 +465,6 @@ html[data-mode="quick"] .page {
   padding: 7px 10px 9px;
   gap: 7px;
 }
-html[data-mode="quick"] .tabs button {
-  padding: 9px 12px;
-  font-size: 12px;
-}
 html[data-mode="quick"] .encoding .hint {
   display: none;
 }
@@ -488,6 +481,7 @@ html[data-mode="quick"] .hash-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 5px;
 }
+html[data-mode="quick"] .hash-grid:has(> .pk-empty-state) { flex: 1; }
 html[data-mode="quick"] .hash-card {
   display: grid;
   grid-template-columns: minmax(58px, 84px) minmax(0, 1fr) auto;
@@ -498,6 +492,8 @@ html[data-mode="quick"] .hash-card {
 html[data-mode="quick"] .card-head {
   display: contents;
 }
+html[data-mode="quick"] .hash-card .value { grid-area: 1 / 2; }
+html[data-mode="quick"] .hash-card .pk-row-actions { grid-area: 1 / 3; }
 html[data-mode="quick"] #hash-input {
   resize: none;
   font-size: 12px;

@@ -281,7 +281,11 @@ export function App() {
             <MoreMenu
               ariaLabel="预设库操作"
               items={[
-                { key: 'reset', label: '恢复内置', disabled: !userPresets.length || savingPresets, onSelect: () => void persistPresets([], '已恢复内置预设') },
+                { key: 'reset', label: '恢复内置', disabled: !userPresets.length || savingPresets, onSelect: () => {
+                  if (window.confirm(`恢复内置预设会移除全部 ${userPresets.length} 个自定义预设。确定继续吗？`)) {
+                    void persistPresets([], '已恢复内置预设')
+                  }
+                } },
               ]}
             />
           </div>
@@ -297,32 +301,18 @@ export function App() {
                   onClick={() => switchMode(false)}>5 域</button>
                 <button id="mode-6" type="button" className={withSeconds ? 'active' : ''} aria-pressed={withSeconds}
                   onClick={() => switchMode(true)}>6 域（秒）</button>
-                <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+                <button type="button" onClick={() => setSettingsOpen(true)}>设置</button>
               </div>
             </div>
             <div className="expr-row">
               <input id="expression" className="mono" spellCheck="false" placeholder={withSeconds ? '0 */5 * * * *' : '*/5 * * * *'}
                 aria-invalid={!!errorMessage} aria-describedby={errorMessage ? 'expr-error' : 'humanize'}
                 value={expression} onInput={event => setDraft(readDraft(event.target.value, withSeconds))} />
-              {/* 复制是行内动作：图标按钮 28px 高，与右侧输入框对齐，不再占用表达式行的横向宽度。 */}
-              <button id="copy-expression" type="button" className="pk-iconbtn" disabled={!schedule} onClick={() => copyRef.current()}
-                aria-label="复制表达式" title="复制表达式" dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+              <button id="copy-expression" type="button" disabled={!schedule} onClick={() => copyRef.current()}>复制表达式</button>
             </div>
             <div id="expr-error" className="error-bar" role="alert" hidden={!errorMessage}>{errorMessage}</div>
             <p id="humanize" className="humanize">{humanize}</p>
           </div>
-
-          {fireRows?.length > 0 && <ol className="next-runs shell-only" aria-label="接下来五次执行，点击复制时间">
-            {fireRows.slice(0, 5).map((date, index) => {
-              const time = utcMode ? formatUtc(date) : formatLocal(date)
-              return <li key={date.getTime()}>
-                <button type="button" title={`复制 ${time}`} onClick={() => kitRef.current?.copy(time).catch(error => kitRef.current?.toast(error.message, 'error'))}>
-                  <span>{index === 0 ? '下一次 · ' + countdown(date.getTime() - now) + '后' : time.slice(5, 10)}</span>
-                  <time dateTime={date.toISOString()}>{time.slice(11)}</time>
-                </button>
-              </li>
-            })}
-          </ol>}
 
           {/* 五/六域构建器 */}
           <div id="fields" className="fields" data-fields={order.length}>
@@ -349,11 +339,11 @@ export function App() {
             <div className="panel-head">
               <h2>未来执行 <span id="upcoming-count" className="mono">{fireRows ? `· ${fireRows.length} 次` : ''}</span></h2>
               <div className="preview-controls">
-                <button type="button" className="pk-iconbtn" disabled={!fireRows?.length}
-                  aria-label="复制执行时间" title="按当前时区复制执行时间"
+                <button type="button" disabled={!fireRows?.length}
+                  title="按当前时区复制全部执行时间"
                   onClick={() => kitRef.current?.copy(fireRows.map(utcMode ? formatUtc : formatLocal).join('\n'))
                     .catch(error => kitRef.current?.toast(error.message, 'error'))}
-                  dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+                >复制全部</button>
                 <div className="segmented compact" id="count-switch" role="group" aria-label="预览次数">
                   {PREVIEW_COUNTS.map((count) => (
                     <button key={count} type="button" data-count={count}
@@ -375,14 +365,23 @@ export function App() {
                 </thead>
                 <tbody id="fire-list">
                   {!fireRows ? (
-                    <tr><td colSpan={4} className="empty-note">表达式有效后展示未来执行时间。</td></tr>
+                    <tr>
+                      <td colSpan={4} className="empty-note">
+                        <div className="pk-empty-state is-compact"><span>输入有效表达式后可查看执行时间</span></div>
+                      </td>
+                    </tr>
                   ) : fireRows.map((d, i) => {
                     const primary = utcMode ? formatUtc(d) : formatLocal(d)
                     const alt = utcMode ? formatLocal(d) : formatUtc(d)
                     return (
                       <tr key={i}>
-                        <td className="idx mono">{i + 1}</td>
-                        <td className="mono">{primary}</td>
+                        <td className="idx mono">{i === 0 ? '下一次' : i + 1}</td>
+                        <td className="mono">
+                          <button type="button" className="fire-time" title={`复制 ${primary}`}
+                            onClick={() => kitRef.current?.copy(primary).catch(error => kitRef.current?.toast(error.message, 'error'))}>
+                            {primary}
+                          </button>
+                        </td>
                         <td className="mono alt">{alt}</td>
                         <td className="rel">{countdown(d.getTime() - now)}</td>
                       </tr>

@@ -94,7 +94,7 @@ export function Overview({ data, session, tab, locate }: DetailProps & Navigate)
                 <Meter value={f.heap || 0} max={f.max} />
               </>
             )}
-            {session.mode === 'live' && <p>需要看到具体代码时，点击「录制分析」。回看只覆盖开启后的事件。</p>}
+            {session.mode === 'live' && <p>需要看到具体代码时，点击「采集」。回看只覆盖开启后的事件。</p>}
           </>
         )}
       </section>

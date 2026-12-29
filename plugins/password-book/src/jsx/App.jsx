@@ -9,10 +9,9 @@ import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { Button, Dialog, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
-import { pkIcon } from '@enest/plugin-kit/icons'
 import '@enest/plugin-kit/tool-settings.css'
 import * as store from '../js/store.js'
-import { EntryList, TagChips } from './EntryList.jsx'
+import { EntryList, TagMenu } from './EntryList.jsx'
 import { EntryDrawer } from './EntryDetail.jsx'
 import { EntryDialog } from './EntryDialog.jsx'
 import { SettingsPanel } from './SettingsPanel.jsx'
@@ -41,7 +40,16 @@ export function App() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [keyword, setKeyword] = useState('')
-  const [debounced, setDebounced] = useState('')
+  const quickInput = api()?.quickInput
+  const [useHostSearch, setUseHostSearch] = useState(Boolean(quickInput?.onChange && quickInput?.onAction))
+  const latestKeyword = useRef('')
+  const quickActions = useRef(null)
+  const openNewWhenDocked = useRef(false)
+  const copyPending = useRef(false)
+  const activation = useRef(null)
+  const unlockPending = useRef(false)
+  const [deletePending, setDeletePending] = useState(false)
+  const deleting = useRef(false)
   const [activeTag, setActiveTag] = useState(null)
   const [selectedId, setSelectedId] = useState('')
   const [status, setStatus] = useState('')
@@ -85,16 +93,40 @@ export function App() {
     return () => { off() }
   }, [refresh])
 
-  // 模式变化：kit 通知时同步，顺便清空选中避免两套布局状态串味
-  useEffect(() => {
-    if (!kit?.onMode) return
-    return kit.onMode(next => { setMode(next); setSelectedId('') })
+  const updateKeyword = useCallback((value, fromHost = false) => {
+    latestKeyword.current = value
+    setKeyword(value)
+    setQuickIndex(0)
+    if (!fromHost) kit?.setQuery?.(value)
   }, [])
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(keyword.trim().toLowerCase()), 120)
-    return () => clearTimeout(timer)
-  }, [keyword])
+    const offMode = kit?.onMode?.(next => {
+      setMode(next)
+      setSelectedId('')
+      if (next === 'shell' && openNewWhenDocked.current) {
+        openNewWhenDocked.current = false
+        setEntryDialog({ open: true, entry: null })
+      }
+    })
+    const offChange = quickInput?.onChange?.(value => updateKeyword(value, true))
+    const offAction = quickInput?.onAction?.(action => quickActions.current?.(action))
+    const offEnter = api()?.onEnter?.(event => {
+      if ((event?.mode || kit?.mode) !== 'quick') return
+      const query = typeof event.payload === 'string' ? event.payload : event.payload?.text
+      if (query) updateKeyword(query)
+    })
+    return () => { offMode?.(); offChange?.(); offAction?.(); offEnter?.() }
+  }, [quickInput, updateKeyword])
+
+  useEffect(() => {
+    if (!quick || !quickInput?.configure) return
+    let active = true
+    void quickInput.configure({ placeholder: '搜索标题、站点、用户名或标签', value: latestKeyword.current }).then(result => {
+      if (active) setUseHostSearch(result !== false && Boolean(quickInput.onChange && quickInput.onAction))
+    }).catch(() => { if (active) setUseHostSearch(false) })
+    return () => { active = false }
+  }, [quick, quickInput])
 
   const toast = useCallback((message, kind) => {
     kit?.toast?.(message, kind || 'success')
@@ -102,22 +134,29 @@ export function App() {
   }, [])
 
   const counts = useMemo(() => {
-    const map = {}
+    const map = Object.create(null)
     for (const entry of entries) for (const name of entry.tags) map[name] = (map[name] || 0) + 1
     return map
   }, [entries])
 
+  // 条目里的新标签保存后才出现在目录，取消编辑不会新建全局标签。
+  const availableTags = useMemo(() => {
+    const existing = new Set(tags.map(tag => tag.name))
+    return [...tags, ...Object.keys(counts).filter(name => !existing.has(name)).map(name => ({ id: 'entry-tag:' + name, name }))]
+  }, [counts, tags])
+
   const filtered = useMemo(() => {
+    const query = keyword.trim().toLowerCase()
     let list = entries
     if (activeTag) list = list.filter(entry => entry.tags.includes(activeTag))
-    if (debounced) {
+    if (query) {
       list = list.filter(entry => [entry.title, entry.site, entry.username, ...entry.tags]
-        .some(field => String(field || '').toLowerCase().includes(debounced)))
+        .some(field => String(field || '').toLowerCase().includes(query)))
     }
     return [...list].sort((a, b) => prefs.value.sort === 'title'
       ? a.title.localeCompare(b.title, 'zh-CN') || b.updatedAt - a.updatedAt
       : b.updatedAt - a.updatedAt)
-  }, [entries, activeTag, debounced, prefs.value.sort])
+  }, [entries, activeTag, keyword, prefs.value.sort])
 
   const selected = useMemo(() => filtered.find(entry => entry.id === selectedId) || null, [filtered, selectedId])
   useEffect(() => {
@@ -135,33 +174,51 @@ export function App() {
     listRef.current?.querySelector('.pb-row[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [filtered, quick, quickIndex])
 
-  const copyPassword = useCallback(async (entry) => {
+  activation.current = { quick, locked, keyword, id: filtered[quickIndex]?.id }
+  const copyPassword = useCallback(async entry => {
+    const selection = activation.current
+    if (copyPending.current || !selection.quick || selection.locked || selection.keyword !== latestKeyword.current || selection.id !== entry.id) return
+    copyPending.current = true
     try {
-      const { password } = await store.revealPassword(entry.id)
-      await api()?.clipboard?.writeText?.(password, { excludeFromHistory: true })
-      toast(`已复制「${entry.title}」的密码`, 'success')
-      // 复制成功才收窗；失败保持小窗，用户能看到错误。
-      if (quick && typeof api()?.ui?.dismissQuick === 'function') api().ui.dismissQuick().catch(() => {})
-    } catch (error) {
-      toast(error.message || '复制失败', 'error')
-    }
-  }, [quick, toast])
+      const result = await store.revealPassword(entry.id)
+      const current = activation.current
+      if (!current.quick || current.locked || current.id !== entry.id || current.keyword !== selection.keyword || latestKeyword.current !== current.keyword) return
+      if (!await api()?.clipboard?.writeText?.(result.password, { excludeFromHistory: true })) throw new Error('复制失败，请重试。')
+      toast('密码已复制', 'success')
+      if (activation.current.quick && activation.current.id === entry.id) void api()?.ui?.dismissQuick?.().catch(() => {})
+    } catch (error) { toast(error.message || '复制失败', 'error') }
+    finally { copyPending.current = false }
+  }, [toast])
 
-  // Quick 键盘：↑↓ 移动、Enter 复制、Esc 由宿主处理
-  useEffect(() => {
-    if (!quick) return
-    const onKey = (event) => {
-      if (event.isComposing || !filtered.length) return
-      if (event.key === 'ArrowDown') { event.preventDefault(); setQuickIndex(index => Math.min(index + 1, filtered.length - 1)) }
-      else if (event.key === 'ArrowUp') { event.preventDefault(); setQuickIndex(index => Math.max(index - 1, 0)) }
-      else if (event.key === 'Enter') {
-        const target = filtered[quickIndex]
-        if (target) { event.preventDefault(); void copyPassword(target) }
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [quick, filtered, quickIndex, copyPassword])
+  const selectedQuick = filtered[quickIndex]
+  quickActions.current = action => {
+    if (!quick || locked || keyword !== latestKeyword.current || !filtered.length) return
+    if (action === 'next') setQuickIndex(index => Math.min(index + 1, filtered.length - 1))
+    else if (action === 'previous') setQuickIndex(index => Math.max(index - 1, 0))
+    else if (action === 'submit' && selectedQuick) void copyPassword(selectedQuick)
+  }
+
+  function onSearchKeyDown(event) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+    const actions = { ArrowDown: 'next', ArrowUp: 'previous', Enter: 'submit' }
+    if (quick && actions[event.key]) { event.preventDefault(); quickActions.current(actions[event.key]) }
+  }
+
+  async function createOnDesktop() {
+    if (openNewWhenDocked.current) return
+    openNewWhenDocked.current = true
+    try {
+      const open = api()?.ui?.openInShell
+      if (!open || await api().ui.openInShell() === false) throw new Error('无法打开桌面，请通过宿主打开密码本。')
+    } catch (error) { openNewWhenDocked.current = false; toast(error.message, 'error') }
+  }
+
+  function clearFilters() {
+    updateKeyword('')
+    setActiveTag(null)
+    if (quick && useHostSearch) void api()?.ui?.focusSearch?.().catch(() => {})
+    else searchRef.current?.focus()
+  }
 
   const saveEntry = useCallback(async (draft) => {
     if (draft.id) {
@@ -176,24 +233,28 @@ export function App() {
 
   const confirmDelete = useCallback(async () => {
     const target = deleteTarget
-    setDeleteTarget(null)
-    if (!target) return
+    if (!target || deleting.current) return
+    deleting.current = true
+    setDeletePending(true)
     try {
       await store.deleteEntry(target.id)
+      setDeleteTarget(null)
       if (selectedId === target.id) setSelectedId('')
       toast(`已删除「${target.title}」`)
     } catch (error) { toast(error.message, 'error') }
+    finally { deleting.current = false; setDeletePending(false) }
   }, [deleteTarget, selectedId, toast])
 
   const unlock = async () => {
-    if (!unlockPassword) return
+    if (!unlockPassword || unlockPending.current) return
+    unlockPending.current = true
     setUnlocking(true)
     try {
       await store.unlock(unlockPassword)
       setUnlockPassword('')
       toast('已解锁')
     } catch (error) { toast(error.message, 'error') }
-    finally { setUnlocking(false) }
+    finally { unlockPending.current = false; setUnlocking(false) }
   }
 
   const openEntry = (entry) => { setSelectedId(entry.id) }
@@ -207,10 +268,10 @@ export function App() {
           <h1>密码本已锁定</h1>
           <p>这台电脑没有本机密钥，请输入你在原来电脑上设置的同步密码来解锁。</p>
           <input type="password" value={unlockPassword} autoFocus aria-label="同步密码"
-            onChange={e => setUnlockPassword(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void unlock() }}
+            onChange={e => setUnlockPassword(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229 && !e.repeat) { e.preventDefault(); void unlock() } }}
             placeholder="同步密码" />
           <Button variant="primary" disabled={unlocking || !unlockPassword} onClick={() => void unlock()}>
-            {unlocking ? '解锁中…' : '解锁'}
+            {unlocking ? <><span className="enest-runner" aria-hidden="true" />解锁中…</> : '解锁'}
           </Button>
         </div>
       </main>
@@ -219,37 +280,33 @@ export function App() {
 
   return (
     <main className={'pb-app' + (quick ? ' pb-quick' : '')} data-view={quick ? 'list' : prefs.value.layout}>
-      <header className="pb-head">
-        <div className="pb-search">
-          {Icon.search(14)}
-          <input ref={searchRef} type="search" value={keyword} onChange={e => setKeyword(e.target.value)}
-            placeholder="搜索标题 / 站点 / 用户名 / 标签" aria-label="搜索条目" />
-          {keyword && <button type="button" className="pb-search-clear" aria-label="清空搜索" onClick={() => setKeyword('')}>{Icon.close(12)}</button>}
-        </div>
-        {!quick && (
-          <div className="pb-head-actions">
-            <button type="button" className="pk-iconbtn" aria-label="卡片视图" aria-pressed={prefs.value.layout === 'cards'} disabled={!prefs.ready}
-              title={prefs.value.layout === 'cards' ? '切换到列表' : '切换到卡片'}
-              onClick={() => void prefs.setPreference('layout', prefs.value.layout === 'cards' ? 'list' : 'cards')}
-              dangerouslySetInnerHTML={{ __html: pkIcon(prefs.value.layout === 'cards' ? 'list' : 'grid') }} />
-            <Button variant="primary" onClick={() => setEntryDialog({ open: true, entry: null })}>{Icon.plus(13)} 新建</Button>
-            <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="密码本设置" title="设置" onClick={() => setSettingsOpen(true)}>{Icon.settings(15)}</button>
-          </div>
+      {(!quick || (!useHostSearch && entries.length > 0)) && <header className="pb-head">
+        {!quick && entries.length > 0 && (
+          <TagMenu tags={availableTags} counts={counts} total={entries.length} active={activeTag} onPick={setActiveTag}
+            onCreate={async name => {
+              try { await store.createTag(name); toast('标签已创建') } catch (error) { toast(error.message, 'error') }
+            }} />
         )}
-      </header>
-
-      {!quick && (
-        <TagChips tags={tags} counts={counts} total={entries.length} active={activeTag} onPick={setActiveTag}
-          onCreate={async () => {
-            const name = window.prompt('新标签名称')
-            if (!name?.trim()) return
-            try { await store.createTag(name.trim()); toast('标签已创建') } catch (e) { toast(e.message, 'error') }
-          }} />
-      )}
+        {entries.length > 0 && <div className="pb-search">
+          {Icon.search(14)}
+          <input ref={searchRef} type="search" value={keyword} onChange={event => updateKeyword(event.target.value)}
+            onKeyDown={onSearchKeyDown} placeholder="搜索标题、站点、用户名或标签" aria-label="搜索条目" />
+          {keyword && <Button size="sm" onClick={clearFilters}>清除</Button>}
+        </div>}
+        {!quick && <div className="pb-head-actions">
+          {entries.length > 0 && <>
+            <UI.Segmented ariaLabel="桌面视图" value={prefs.value.layout} options={[
+              { value: 'list', label: '列表' }, { value: 'cards', label: '卡片' },
+            ]} onChange={value => { if (prefs.ready) void prefs.setPreference('layout', value) }} />
+            <Button variant="primary" onClick={() => setEntryDialog({ open: true, entry: null })}>新建</Button>
+          </>}
+          <Button onClick={() => setSettingsOpen(true)}>设置</Button>
+        </div>}
+      </header>}
 
       <div className="pb-body">
         <section className="pb-list-pane" ref={listRef} aria-label="条目列表">
-          {loading ? <div className="pk-empty-state" role="status">正在读取密码本…</div>
+          {loading ? <div className="pk-loading-state" role="status">正在读取密码本…</div>
             : loadError ? (
               <div className="pk-empty-state" role="alert">
                 <p className="pk-empty-title">加载失败</p><p className="pk-empty-hint">{loadError}</p>
@@ -257,25 +314,20 @@ export function App() {
               </div>
             ) : entries.length === 0 ? (
               <div className="pk-empty-state">
-                <span className="pb-empty-glyph" aria-hidden="true">{Icon.lock(22)}</span>
+                <span className="pk-empty-icon pb-empty-glyph" aria-hidden="true">{Icon.lock(22)}</span>
                 <p className="pk-empty-title">还没有密码</p>
-                <p className="pk-empty-hint">{quick ? '在大窗里新建第一条记录。' : '密码用主密钥加密，随插件数据同步。'}</p>
-                {!quick && <Button variant="primary" onClick={() => setEntryDialog({ open: true, entry: null })}>{Icon.plus(13)} 新建第一条</Button>}
+                <Button variant="primary" onClick={() => quick ? void createOnDesktop() : setEntryDialog({ open: true, entry: null })}>{quick ? '桌面新建' : '新建'}</Button>
               </div>
             ) : filtered.length === 0 ? (
               <div className="pk-empty-state">
-                <span className="pb-empty-glyph" aria-hidden="true">{Icon.search(22)}</span>
+                <span className="pk-empty-icon pb-empty-glyph" aria-hidden="true">{Icon.search(22)}</span>
                 <p className="pk-empty-title">没有匹配</p>
                 <p className="pk-empty-hint">换个关键词或标签。</p>
-                <Button size="sm" onClick={() => {
-                  setKeyword('')
-                  setActiveTag(null)
-                  searchRef.current?.focus()
-                }}>清除筛选</Button>
+                <Button size="sm" onClick={clearFilters}>清除</Button>
               </div>
             ) : quick ? (
               <EntryList entries={filtered} selectedId={filtered[quickIndex]?.id}
-                onActivate={copyPassword} onHoverIndex={setQuickIndex} />
+                onActivate={entry => setQuickIndex(filtered.findIndex(item => item.id === entry.id))} onHoverIndex={setQuickIndex} onOptionKeyDown={onSearchKeyDown} />
             ) : (
               <EntryList entries={filtered} selectedId={selectedId} onActivate={openEntry} />
             )}
@@ -283,16 +335,17 @@ export function App() {
 
         {!quick && selected && (
           <EntryDrawer
-            entry={selected} onClose={() => setSelectedId('')}
+            key={selected.id} entry={selected} onClose={() => setSelectedId('')}
             onEdit={entry => setEntryDialog({ open: true, entry })}
             onDelete={entry => setDeleteTarget(entry)}
-            onCopy={() => {}} toast={toast}
+            toast={toast}
           />
         )}
       </div>
 
       <footer className="pb-foot">
-        <span>{quick ? 'Enter 复制密码 · ↑↓ 选择' : `共 ${entries.length} 条 · 当前 ${filtered.length} 条`}</span>
+        {quick && selectedQuick && <><Button size="sm" onClick={() => void copyPassword(selectedQuick)}>复制密码</Button><span>回车复制 · 方向键选择</span></>}
+        {!quick && entries.length > 0 && <span>{'当前 ' + filtered.length + ' 条'}</span>}
         <span className="pb-foot-status" role="status">{status}</span>
         {!quick && <span className="pb-foot-note">{syncConfigured ? <>{Icon.shield(11)} 已启用同步加密</> : '未设置同步密码，数据仅本机可解'}</span>}
       </footer>
@@ -302,17 +355,16 @@ export function App() {
           <EntryDialog
             open={entryDialog.open}
             onOpenChange={open => setEntryDialog({ open, entry: open ? entryDialog.entry : null })}
-            entry={entryDialog.entry} tags={tags} onSave={saveEntry}
-            onCreateTag={async name => { await store.createTag(name) }}
+            entry={entryDialog.entry} tags={availableTags} defaultLength={prefs.value.length} onSave={saveEntry}
           />
 
-          <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="密码本设置" status={prefs.status}>
+          <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="密码本设置" closeLabel="关闭" status={prefs.status}>
             <SettingsPanel
               syncConfigured={syncConfigured}
-              onSetSyncPassword={async password => { await store.setSyncPassword(password); toast('同步密码已设置，数据可随同步在其它电脑解锁') }}
+              onSetSyncPassword={store.setSyncPassword}
               onToast={toast}
             />
-            <SettingsGroup title="列表">
+            <SettingsGroup title="列表（即时生效）">
               <SettingsSelect label="桌面视图" value={prefs.value.layout} choices={[[ 'cards', '卡片' ], [ 'list', '列表' ]]}
                 disabled={!prefs.ready} onChange={value => void prefs.setPreference('layout', value)} />
               <SettingsSelect label="默认排序" value={prefs.value.sort}
@@ -325,15 +377,15 @@ export function App() {
             </SettingsGroup>
           </SettingsFrame>
 
-          <Dialog open={Boolean(deleteTarget)} onOpenChange={open => { if (!open) setDeleteTarget(null) }}>
+          <Dialog open={Boolean(deleteTarget)} onOpenChange={open => { if (!open && !deleting.current) setDeleteTarget(null) }}>
             <DialogOverlay />
             <DialogContent className="pb-dialog" aria-label="删除条目">
               <DialogTitle>删除条目</DialogTitle>
-              <DialogDescription>将删除「{deleteTarget?.title}」及其加密密码，不可撤销。</DialogDescription>
+              <DialogDescription>将删除「{deleteTarget?.title}」中用户名为「{deleteTarget?.username}」的条目，删除后无法恢复。</DialogDescription>
               <div className="pb-dialog-actions">
                 <span className="spacer" />
-                <Button onClick={() => setDeleteTarget(null)}>取消</Button>
-                <Button variant="danger" onClick={() => void confirmDelete()}>{Icon.trash(13)} 删除</Button>
+                <Button disabled={deletePending} onClick={() => setDeleteTarget(null)}>取消</Button>
+                <Button variant="danger" disabled={deletePending} onClick={() => void confirmDelete()}>{deletePending ? '删除中…' : '删除'}</Button>
               </div>
             </DialogContent>
           </Dialog>

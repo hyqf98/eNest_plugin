@@ -2,10 +2,10 @@
  * 中栏：色卡网格。
  *
  * 三种卡片形态对应三种数据：多色组合（竖条）、渐变（整块渐变）、单色（整块纯色）。
- * 单击选中、双击复制主色；键盘用方向键在网格里移动、Enter 选中、空格收藏。
+ * 单击选中，双击或回车复制首色。方向键在网格里移动，空格收藏。
  * 卡片颜色全部来自数据，只有排版在这层负责；不使用模板字符串写样式表。
  */
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { readableTextColor } from '../js/color.js'
 import { cardLabel, cardTitle } from '../js/title.js'
 
@@ -23,7 +23,7 @@ function Glyph({ path, size = 15 }) {
 }
 
 export function CardGrid({
-  cards, activeId, favoriteIds, loading, error, onSelect, onCopy, onToggleFavorite, columns, cardHeight, sentinelRef
+  cards, activeId, favoriteIds, emptyFavorites, loading, error, onSelect, onCopy, copyResults, onToggleFavorite, columns, cardHeight, sentinelRef
 }) {
   const gridRef = useRef(null)
 
@@ -32,11 +32,13 @@ export function CardGrid({
     const grid = gridRef.current
     if (!grid) return
     const onKeyDown = (event) => {
-      const index = cards.findIndex(card => card.id === activeId)
+      if (event.target.closest('button')) return
+      const targetId = event.target.closest('[data-card-id]')?.dataset.cardId ?? activeId
+      const index = cards.findIndex(card => card.id === targetId)
       if (index < 0) return
       if (event.key === 'Enter') {
         event.preventDefault()
-        onCopy(cards[index])
+        if (!event.repeat) void onCopy(cards[index])
         return
       }
       if (event.key === ' ') {
@@ -47,7 +49,7 @@ export function CardGrid({
       if (!(event.key in COLUMN_CLASS_BY_KEY)) return
       const width = grid.querySelector('.cc-card')?.getBoundingClientRect().width ?? 0
       const gap = Number.parseFloat(getComputedStyle(grid).columnGap || '0') || 0
-      const perRow = Math.max(1, Math.floor((grid.clientWidth + gap) / (width + gap)))
+      const perRow = Math.max(1, Math.round((grid.clientWidth + gap) / (width + gap)))
       const step = event.key === 'ArrowUp' ? -perRow : event.key === 'ArrowDown' ? perRow : COLUMN_CLASS_BY_KEY[event.key]
       const next = cards[index + step]
       if (!next) return
@@ -61,18 +63,19 @@ export function CardGrid({
 
   if (error) {
     return (
-      <div className="cc-state" role="alert">
-        <p className="cc-state-title">这一类暂时读不出来</p>
-        <p className="cc-state-body">{error}</p>
+      <div className="pk-empty-state" role="alert">
+        <strong className="pk-empty-title">无法读取配色卡</strong>
+        <p className="pk-empty-hint">{error}</p>
       </div>
     )
   }
 
-  if (!loading && !cards.length) {
+  if (!cards.length) {
+    if (loading) return <div className="pk-loading-state" role="status">正在读取色卡…</div>
     return (
-      <div className="cc-state">
-        <p className="cc-state-title">没有匹配的配色卡</p>
-        <p className="cc-state-body">换个关键词，或清空搜索看看当前分类的全部色卡。</p>
+      <div className="pk-empty-state">
+        <strong className="pk-empty-title">{emptyFavorites ? '暂无收藏' : '没有匹配的配色卡'}</strong>
+        <p className="pk-empty-hint">{emptyFavorites ? '点击色卡上的爱心即可收藏。' : '换个关键词或切换色系试试。'}</p>
       </div>
     )
   }
@@ -96,28 +99,19 @@ export function CardGrid({
           favorite={favoriteIds.has(card.id)}
           onSelect={onSelect}
           onCopy={onCopy}
+          copyResult={copyResults.get(card.id)}
           onToggleFavorite={onToggleFavorite}
         />
       ))}
-      {loading && (
-        <div className="cc-loading" role="status">
-          <span className="cc-spinner" aria-hidden="true" />
-          正在读取色卡…
-        </div>
-      )}
+      {loading && <div className="pk-loading-state is-compact" role="status">正在读取更多色卡…</div>}
       {sentinelRef && <div className="cc-sentinel" ref={sentinelRef} role="presentation" aria-hidden="true" />}
     </div>
   )
 }
 
 // 数千张色卡共用稳定回调，改变选区时只重绘当前与上一张卡片。
-const Card = memo(function Card({ card, active, favorite, onSelect, onCopy, onToggleFavorite }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return undefined
-    const timer = setTimeout(() => setCopied(false), 1200)
-    return () => clearTimeout(timer)
-  }, [copied])
+const Card = memo(function Card({ card, active, favorite, onSelect, onCopy, copyResult, onToggleFavorite }) {
+  const copied = copyResult === 'copied'
   const single = card.kind === 'solid'
   const gradient = card.kind === 'gradient' && card.colors.length >= 2
   const textColor = single ? readableTextColor(card.colors[0]) : '#ffffff'
@@ -131,7 +125,7 @@ const Card = memo(function Card({ card, active, favorite, onSelect, onCopy, onTo
       aria-current={active ? 'true' : undefined}
       tabIndex={active ? 0 : -1}
       onClick={() => onSelect(card)}
-      onDoubleClick={() => { onCopy(card); setCopied(true) }}
+      onDoubleClick={event => { if (!event.target.closest('button')) void onCopy(card) }}
       title={`${title}${single ? ` · ${card.colors[0].toUpperCase()}` : ''}`}
     >
       <div

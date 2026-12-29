@@ -1,39 +1,96 @@
 /* 小说阅读台。书名与作者用书刊层级，长简介随纸页宽度收缩。 */
 #root .nh-app {
   --paper: var(--surface);
+  --shelf-inset: clamp(12px, 2.3vw, 36px);
   --ink: var(--text);
   --book-font: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
-  flex-direction: column;
+  flex-direction: row;
   gap: 0;
   padding: 0;
 }
-#root .nh-app .nh-rail { width: 100%; flex: none; padding: 0; }
-#root .nh-app .nh-rail-inner {
-  flex-flow: row nowrap;
-  align-items: center;
-  padding: 10px clamp(14px, 4vw, 56px);
-  gap: 16px;
-  border-radius: 0;
-  border: 0;
-  background: var(--pk-glass-panel);
-  box-shadow: none;
-  overflow: auto hidden;
+/* 左侧书签独占一列，矮窗只滚动书签本身。书名和目录沿用阅读字体。 */
+.nh-rail {
+  display: grid;
+  gap: 3px;
+  flex: none;
+  align-self: center;
+  width: 64px;
+  margin-inline-start: clamp(10px, 1.6vw, 26px);
+  max-height: calc(100% - 24px);
+  padding: 6px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  border: 1px solid var(--pk-glass-edge);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
+  border-radius: 22px;
+  box-shadow: 0 7px 24px #36261510, 0 1px 4px #3626150a;
 }
-#root .nh-rail .nh-rail-group, #root .nh-rail .nh-rail-foot { flex-direction: row; gap: 5px; flex: none; padding: 0; border: none; margin: 0; }
-#root .nh-rail .nh-rail-btn { width: auto; min-height: 32px; padding: 0 13px; color: var(--ink); }
-#root .nh-rail .nh-rail-btn.pk-active, #root .nh-app .nh-main .nh-seg.pk-active { background: var(--accent); color: var(--accent-contrast); border-color: transparent; box-shadow: none; }
-#root .nh-app .nh-rail-search { order: 1; margin: 0 0 0 auto; max-width: 170px; }
-#root .nh-rail .nh-rail-foot { order: 2; }
-#root .nh-app .nh-main { border: 0; background: transparent; border-radius: 0; box-shadow: none; }
-#root .nh-main .nh-browse { gap: 6px; padding: 14px clamp(14px, 4vw, 56px) 0; }
-#root .nh-browse-tabs { justify-content: space-between; }
-#root .nh-app .nh-searchbox { max-width: 400px; }
-#root .nh-filterbar { flex-flow: row wrap; align-items: center; gap: 8px; }
+#root .nh-rail .nh-rail-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--text-2);
+  font: 550 12px/1.25 var(--book-font);
+  white-space: nowrap;
+  transition: color 140ms ease, background 140ms ease;
+}
+#root .nh-rail .nh-rail-btn:hover { background: var(--glass-row-hover); color: var(--ink); }
+#root .nh-rail .nh-rail-btn.pk-active {
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  font-weight: 700;
+}
+.nh-rail-icon svg { display: block; width: 20px; height: 20px; }
+.nh-rail-btn[data-view="sources"] { margin-block-start: 10px; }
+.nh-rail-btn[data-view="sources"]::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  width: 52%;
+  border-top: 1px solid var(--glass-line);
+}
+#root .nh-app .nh-refresh { --pk-button-size: 32px; border-radius: 50%; color: var(--text-2); }
+#root .nh-app .nh-refresh:hover:enabled { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+.nh-repo-title { display: flex; align-items: center; gap: 6px; }
+#root .nh-main .nh-global-search {
+  display: flex;
+  flex: none;
+  padding: 16px var(--shelf-inset) 0;
+  z-index: 3;
+}
+#root .nh-app .nh-main { border: 0; padding: 0; background: transparent; border-radius: 0; box-shadow: none; }
+#root .nh-main .nh-browse { gap: 16px; padding: 16px var(--shelf-inset) 0; }
+#root .nh-browse-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 12px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--glass-line);
+  z-index: 2;
+}
+#root .nh-browse-tools h2 { margin: 0; font: 700 20px/1.3 var(--book-font); }
+#root .nh-app .nh-searchbox { margin-left: auto; min-width: 0; max-width: 410px; height: 36px; padding-inline: 15px; border-radius: 99px; }
+#root .nh-app .nh-searchbox-drop { left: auto; right: 0; width: min(360px, 100vw - 112px); }
+#root .nh-filter-picker { max-width: 45%; }
+#root .nh-filter-picker :is(select, .pk-select) { width: clamp(112px, 18vw, 196px); max-width: 100%; }
+#root .nh-filter-picker .pk-select-trigger { width: 100%; min-height: 36px; justify-content: space-between; padding-inline: 15px; border-radius: 99px; }
+#root .nh-filter-picker .pk-select-menu { width: max-content; max-width: min(300px, 100vw - 116px); }
+#root .nh-filter-picker .pk-select-option { white-space: normal; overflow-wrap: anywhere; }
 #root .nh-hot { border: 0; margin: 0 0 22px; padding: 0; }
 #root .nh-parts .nh-part-title { font: 700 clamp(20px, 2.3vw, 30px)/1.35 var(--book-font); color: var(--ink); margin: 0 0 14px; }
 #root .nh-parts .nh-part-title::after { content: none; }
 #root .nh-parts .nh-part-title .nh-timeline-count { font: 400 12px/1.35 var(--font, system-ui); }
-#root .nh-app .nh-parts .nh-grid-hot { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%,295px),1fr)); gap: 0 28px; }
+#root .nh-app .nh-parts .nh-grid-hot { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%,260px),1fr)); gap: 0 28px; }
 #root .nh-app .nh-hot .nh-card-hot { border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); padding: 18px 0; }
 #root .nh-app .nh-card-hot .nh-card {
   display: grid;
@@ -67,15 +124,25 @@
 #root .nh-card-hot .nh-card-info p { margin: 6px 0; color: var(--text-2); font: 14px/1.8 var(--book-font); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 #root .nh-card-hot small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
 #root .nh-app .nh-card-hot .nh-fav-toggle { top: 9px; right: 0; bottom: auto; }
-@media (max-width: 810px) {
-  #root .nh-app .nh-rail-inner { padding: 6px 12px; gap: 8px; }
-  #root .nh-rail .nh-rail-group { flex: 1; }
-  #root .nh-rail .nh-rail-btn { padding-inline: 8px; }
+@media (max-width: 720px), (max-height: 450px) {
+  .nh-rail { width: 60px; padding: 4px; border-radius: 16px; margin-inline-start: 8px; }
+
+  #root .nh-rail .nh-rail-btn { min-height: 36px; border-radius: 10px; }
+  #root .nh-main .nh-global-search { padding-top: 8px; }
+  #root .nh-browse-tools { padding-bottom: 7px; gap: 8px; }
+}
+@media (max-width: 475px) {
+  #root :is(.nh-browse-tools, .nh-mine-head) { flex-wrap: wrap; }
+  #root .nh-app :is(.nh-browse-tools, .nh-mine-head) .nh-searchbox { order: -1; flex: 1 0 100%; }
+  #root .nh-filter-picker { max-width: 65%; }
+}
+@media (forced-colors: active) {
+  .nh-rail-btn.pk-active { outline: 1px solid Highlight; }
 }
 @media (max-width: 740px), (max-height: 500px) {
   #root .nh-app .nh-main .nh-browse { padding: 8px 14px 0; gap: 4px; }
   #root .nh-app .nh-parts .nh-part-title { margin: 0; font-size: 18px; }
-  #root .nh-app .nh-parts .nh-grid-hot { grid-template-columns: repeat(auto-fill, minmax(193px,1fr)); gap: 0 18px; }
+  #root .nh-app .nh-parts .nh-grid-hot { grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px),1fr)); gap: 0 18px; }
   #root .nh-app .nh-card-hot .nh-card { grid-template-columns: 66px minmax(0, 1fr); gap: 12px; }
   #root .nh-app .nh-hot .nh-card-hot { padding: 11px 0; }
   #root .nh-app .nh-card-hot .nh-card-title { font-size: 16px; }
@@ -83,4 +150,18 @@
   #root .nh-card-hot .nh-card-info p { margin: 3px 0; font-size: 12px; line-height: 1.5; -webkit-line-clamp: 2; }
 }
 
-#root .nh-rail-inner:not(:has(.nh-rail-search)) .nh-rail-foot { margin-left: auto; }
+/* 纵向文字跟随封面起点，窄窗给章节名留出两行。 */
+#root .nh-app .nh-rail-icon { display: none; }
+#root .nh-app .nh-rail .nh-rail-btn { min-height: 38px; font-size: 12px; }
+#root .nh-app .nh-card-hot { min-width: 0; }
+#root .nh-app .nh-card-hot .nh-card-info small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  #root .nh-app .nh-parts .nh-grid-hot { grid-template-columns: minmax(0, 1fr); }
+}

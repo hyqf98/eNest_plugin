@@ -1,7 +1,7 @@
 /**
  * markdown v2 —— 侧栏：大纲（折叠+检索定位） / 文件树（多根） / 资源（链接聚合卡片）。
  * 资源面板从当前文档动态提取全部引用，按类型分图标小卡片；图片卡悬停放大预览。
- * 宽度拖拽在 App 层（把手元素与侧栏相邻），本组件只负责内容。
+ * 导航位置、调宽和收起由 SidebarFrame 管理。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
@@ -10,13 +10,13 @@ import { extractResources, KIND_ICON, KIND_LABEL, titleFor } from '../js/resourc
 import { Select } from '../ui/index.jsx'
 import '../css/sidebar.css'
 
-const tabs = [['outline', '大纲'], ['files', '文件'], ['assets', '资源']]
+const tabs = [['outline', '大纲', 'list'], ['files', '文件', 'folder'], ['assets', '资源', 'link']]
 
 function SidebarIcon({ name }) {
   return <span className="md-sidebar-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(name) }} />
 }
 
-export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, docVersion, recentFiles, openWithPicker, onOpenFile, onJump, toast, viewRef, imageDir, compact = false }) {
+export function Sidebar({ tab, onTab, onClose, open, outline, activeHeading, docPath, textRef, docVersion, recentFiles, openWithPicker, onOpenFile, onJump, toast, viewRef, imageDir }) {
   const [tree, setTree] = useState([])
   const [roots, setRoots] = useState([])
   const [activeRoot, setActiveRoot] = useState('')
@@ -65,6 +65,7 @@ export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, 
     setHoverPreview({ x: rect.right + 8, y: Math.max(8, rect.top - 20), dataUrl })
   }, [thumbs])
   const hidePreview = useCallback(() => setHoverPreview(null), [])
+  useEffect(() => { hidePreview() }, [tab, open, docPath, hidePreview])
 
   /* —— 文件树 —— */
   const loadTree = useCallback(async (root, selected) => {
@@ -190,26 +191,30 @@ export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, 
   const KIND_ORDER = ['image', 'web', 'doc', 'file', 'anchor', 'mail', 'tel']
 
   return (
-    <aside
-      className={compact ? 'md-sidebar md-sidebar-compact' : 'md-sidebar'}
-      id={compact ? undefined : 'md-navigation'}
-      data-tab={tab}
-      data-compact={compact ? 'true' : undefined}
-      aria-label="文档导航">
-      <div className="md-sidebar-tabs" role="tablist" aria-label="文档导航" onKeyDown={event => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-        event.preventDefault()
-        const index = tabs.findIndex(([key]) => key === tab)
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-          : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
-        onTab(tabs[next][0])
-        event.currentTarget.children[next].focus()
-      }}>
-        {tabs.map(([key, label]) => (
-          <button key={key} id={`md-tab-${key}`} role="tab" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
-            aria-controls={tab === key ? 'md-tab-panel' : undefined} onClick={() => onTab(key)}
-            title={key === 'assets' ? `资源 · ${resources.length}` : undefined}>{label}</button>
-        ))}
+    <aside className="md-sidebar" id="md-navigation" data-tab={tab} aria-label="文档导航">
+      {/* 切换分类后按 Tab 直接进入当前面板。 */}
+      <div className="md-sidebar-header">
+        <button type="button" className="pk-iconbtn pk-iconbtn--sm md-sidebar-action" onClick={onClose}
+          aria-label="关闭文档导航" title="收起侧栏（Esc）">
+          <SidebarIcon name="close" />
+        </button>
+        <div className="md-sidebar-tabs" role="tablist" aria-label="文档导航" onKeyDown={event => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+          event.preventDefault()
+          const index = tabs.findIndex(([key]) => key === tab)
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+            : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+          onTab(tabs[next][0])
+          event.currentTarget.children[next].focus()
+        }}>
+          {tabs.map(([key, label, icon]) => (
+            <button type="button" key={key} aria-label={label} id={`md-tab-${key}`} role="tab" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
+              aria-controls={tab === key ? 'md-tab-panel' : undefined} onClick={() => onTab(key)}
+              title={key === 'assets' ? `资源 · ${resources.length}` : label}>
+              <SidebarIcon name={icon} /><span className="md-tab-label">{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {tab === 'outline' && (
@@ -224,7 +229,10 @@ export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, 
                   const first = visibleOutline.find((n) => !n.hidden)
                   if (first) { onJump(first.from); setOutlineQuery('') }
                 }
-                if (e.key === 'Escape') setOutlineQuery('')
+                if (e.key === 'Escape' && outlineQuery) {
+                  e.preventDefault()
+                  setOutlineQuery('')
+                }
               }} aria-label="大纲检索" />
           </div>}
           {parentHeadings.length > 0 && !outlineQuery.trim() && (
@@ -239,11 +247,11 @@ export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, 
           {!outline.length ? (
             <div className="md-outline-empty">
               <SidebarIcon name="list" />
-              <p>输入 # 和空格创建标题</p>
+              <span>输入 # 和空格创建标题</span>
               <button type="button" className="md-open-file" onClick={openWithPicker}><SidebarIcon name="folderOpen" />打开文件</button>
             </div>
           ) : !visibleOutline.length ? (
-            <p className="md-sidebar-empty">没有匹配的标题</p>
+            <p className="md-sidebar-empty pk-empty-state is-compact"><span>没有匹配的标题</span></p>
           ) : <div role="tree">
             {visibleOutline.map(({ level, text, from, idx, hidden }) => hidden ? null : (
               <div key={idx} className={`md-outline-item md-outline-l${Math.min(level, 6)}`}
@@ -283,7 +291,7 @@ export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, 
             <div className="md-file-tree" role="tree">
               <TreeNodes nodes={tree} expanded={expanded} setExpanded={setExpanded} onOpenFile={onOpenFile} activePath={docPath} />
             </div>
-          ) : activeRoot && <p className="md-sidebar-empty">目录为空</p>}
+          ) : activeRoot && <p className="md-sidebar-empty pk-empty-state is-compact"><span>目录为空</span></p>}
           <button type="button" className="md-open-file" onClick={openWithPicker}><SidebarIcon name="file" />打开文件</button>
           {recentFiles.length > 0 && (
             <div className="md-recent">
@@ -298,7 +306,7 @@ export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, 
 
       {tab === 'assets' && (
         <div id="md-tab-panel" role="tabpanel" aria-labelledby="md-tab-assets" className="md-sidebar-panel md-assets">
-          {resources.length === 0 && <p className="md-sidebar-empty">本文档没有链接或图片</p>}
+          {resources.length === 0 && <p className="md-sidebar-empty pk-empty-state is-compact"><span>本文档没有链接或图片</span></p>}
           {KIND_ORDER.map((kind) => {
             const items = grouped[kind]
             if (!items || !items.length) return null
@@ -353,7 +361,7 @@ export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, 
 }
 
 function TreeNodes({ nodes, expanded, setExpanded, onOpenFile, activePath, depth = 0 }) {
-  if (!nodes.length) return <p className="md-sidebar-empty">空目录</p>
+  if (!nodes.length) return <p className="md-sidebar-empty pk-empty-state is-compact"><span>空目录</span></p>
   return (
     <>
       {nodes.map((node) => {

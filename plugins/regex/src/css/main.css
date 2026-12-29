@@ -11,7 +11,7 @@ body {
   overflow: hidden;
 }
 button, input, textarea { font: inherit; color: inherit; }
-button {
+button:where(:not(.pk-switch)) {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -53,24 +53,28 @@ label, .field-label {
 }
 .label-hint { font-weight: 400; color: var(--muted); font-size: 11px; }
 
-.regex-app { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.regex-app { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 
-/* 面板切换和工具靠左，设置跟随工具栏右缘。 */
-.topbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding-bottom: var(--pk-space-2);
-}
-.toolbar {
+/* 让第一行直接对齐表达式与高亮预览，底部保留匹配状态和参考资料。 */
+.regex-tools {
   display: flex;
   align-items: center;
-  flex: 1 0 auto;
-  max-width: 100%;
-  gap: 6px;
+  gap: 4px;
+  padding: 5px 6px 0;
+  border-top: 1px solid var(--line);
 }
-.toolbar .pk-set-trigger { margin-inline-start: auto; }
+.regex-tools .pk-set-trigger { margin-inline-start: auto; }
+.regex-tools [aria-hidden] { display: inline-flex; }
+#root .regex-pane-switch {
+  display: none;
+  margin-inline-end: auto;
+  color: var(--glass-accent-ink);
+  background: var(--glass-row-selected);
+  border-radius: 99px;
+  padding-inline: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#root .regex-pane-switch:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 
 /* ── 双栏工作区 ── */
 .workbench {
@@ -164,7 +168,7 @@ label, .field-label {
 
 /* ── 替换 ── */
 .replace-row { display: flex; gap: 6px; }
-.replace-row input { flex: 1; font-size: 12px; }
+.replace-row input { min-width: 0; flex: 1; font-size: 12px; }
 .replace-output {
   margin-top: 8px;
   font-size: 12px;
@@ -284,13 +288,6 @@ label, .field-label {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.groups .empty-note,
-.replace-output .empty-note {
-  color: var(--muted);
-  font-size: 12px;
-  font-family: inherit;
-  padding: 4px 0;
-}
 .group-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .group-table th, .group-table td {
   text-align: left;
@@ -312,8 +309,8 @@ label, .field-label {
   top: 0;
   bottom: 0;
   width: min(380px, 92vw);
-  background: var(--pk-glass-popover);
-  backdrop-filter: var(--pk-glass-blur);
+  background: var(--surface);
+  background: rgb(from var(--surface) r g b / 1);
   border: 1px solid var(--pk-glass-edge);
   box-shadow: var(--pk-glass-shadow);
   display: grid;
@@ -353,23 +350,28 @@ label, .field-label {
   color: var(--muted);
   margin: 14px 0 6px;
 }
-.template-group { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.template-item {
+.template-group { list-style: none; margin: 0; padding: 0; }
+.template-group li + li { border-top: 1px solid var(--line); }
+#template-list .template-item {
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 4px;
   width: 100%;
-  min-height: 0;
+  height: auto;
+  min-height: 32px;
   text-align: left;
-  padding: 7px 9px;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
 }
-.template-item:hover:not(:disabled) { background: var(--glass-row-hover); }
+#template-list .template-item:hover:not(:disabled) { background: var(--glass-row-hover); }
 .tpl-name { font-size: 12px; }
 .tpl-body {
-  font-size: 11px;
+  font: 12px/1.5 var(--mono-font);
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .cheat-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .cheat-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -377,8 +379,7 @@ label, .field-label {
 .cheat-table td:last-child { color: var(--text-2, #6b7686); }
 
 /* ── Quick 紧凑形态 ── */
-.regex-pane-switch { display: none; }
-html[data-mode="quick"] .regex-pane-switch { display: flex; gap: 4px; }
+html[data-mode="quick"] #root .regex-pane-switch { display: inline-flex; }
 html[data-mode="quick"] .workbench { grid-template-columns: minmax(0, 1fr); }
 html[data-mode="quick"] .pane-input { border-right: 0; padding: 10px 12px; gap: 10px; }
 html[data-mode="quick"] .regex-app[data-compact-pane="input"] .pane-result,
@@ -389,11 +390,16 @@ html[data-mode="quick"] .replace-output { max-height: 96px; }
 html[data-mode="quick"] .drawer { inset: 0; width: 100vw; border-radius: 0; }
 
 @media (max-width: 570px) {
-  html[data-mode="shell"] .regex-pane-switch { display: flex; flex-wrap: wrap; gap: 4px; }
+  html[data-mode="shell"] #root .regex-pane-switch { display: inline-flex; }
+  .regex-tools .pk-set-trigger { margin-inline-start: 0; }
   html[data-mode="shell"] .regex-app .workbench { grid-template-columns: minmax(0, 1fr); }
   html[data-mode="shell"] .regex-app[data-compact-pane="input"] .pane-result,
   html[data-mode="shell"] .regex-app[data-compact-pane="result"] .pane-input { display: none; }
   .pane-input { border-right: 0; }
+}
+
+@media (max-width: 390px) {
+  .regex-tools .shell-only span:last-child { display: none; }
 }
 
 @container regex-input (max-width: 480px) {

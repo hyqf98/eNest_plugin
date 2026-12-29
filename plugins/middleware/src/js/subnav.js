@@ -9,8 +9,13 @@ import { bindTaskApi, visiblePages } from '@mw/workspace.js'
 
 let context
 
-function selectPage(pages, pageId) {
+function selectPage(pages, pageId, connectionId) {
   for (const button of pages.children) {
+    // 同一连接只保留一个查询页，已打开时按钮切回它，保留原筛选和位置。
+    if (button.dataset.page === 'messages') {
+      const opened = store.tasks.some(task => task.connectionId === connectionId && task.pageId === 'messages')
+      button.textContent = opened ? '消息查询' : '新建查询'
+    }
     const active = button.dataset.page === pageId
     button.classList.toggle('on', active)
     button.setAttribute('aria-selected', String(active))
@@ -43,7 +48,7 @@ export function renderContext(connection, task, deps) {
   const descriptor = descriptorOf(connection.kind)
   const appMode = deps.appMode()
   if (context?.connection === connection && context.descriptor === descriptor && context.appMode === appMode) {
-    selectPage(context.pages, task.pageId)
+    selectPage(context.pages, task.pageId, connection.id)
     return
   }
   const pages = el('div', { class: 'subnav-segmented', role: 'tablist', 'aria-label': '页面切换', onkeydown: moveFocus })
@@ -54,7 +59,7 @@ export function renderContext(connection, task, deps) {
     }, page.title))
   }
   context = { connection, descriptor, appMode, pages }
-  selectPage(pages, task.pageId)
+  selectPage(pages, task.pageId, connection.id)
   root.replaceChildren(pages)
   root.scrollLeft = 0
   const extras = []

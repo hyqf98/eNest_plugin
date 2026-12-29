@@ -19,6 +19,8 @@ body.dataset.placed = String(context.data.placed === true)
  */
 let lines = []
 let allText = ''
+let recognitionPending = context.data.ocrPending === true
+let statusNote = ''
 
 function textOf(value) {
   return value.map(line => line.map(item => item.text).join('')).join('\n')
@@ -72,7 +74,8 @@ function renderLines(next) {
   }
   // 文字层补进来后保持用户当前模式；原本没文字（拖动中）且这次有了，切到取字。
   selecting = lines.length > 0 && (!hadText || selecting)
-  status.hidden = true
+  recognitionPending = false
+  renderStatus()
   layout()
   render()
 }
@@ -106,19 +109,31 @@ const updateBar = createPinBar(document.getElementById('bar'), [
 ])
 
 let flashTimer = 0
+// 复制反馈临时借用同一个提示，超时后只恢复仍在进行的识别。
+function renderStatus() {
+  status.hidden = !statusNote && !recognitionPending
+  status.classList.toggle('is-note', Boolean(statusNote))
+  statusText.textContent = statusNote || (recognitionPending ? '正在识别文字…' : '')
+}
+
 function flash(text) {
-  if (status.hidden) status.hidden = false
-  status.classList.add('is-note')
-  statusText.textContent = text
+  statusNote = text
+  renderStatus()
   clearTimeout(flashTimer)
-  flashTimer = setTimeout(() => { status.hidden = true; status.classList.remove('is-note') }, 1400)
+  flashTimer = setTimeout(() => {
+    statusNote = ''
+    renderStatus()
+  }, 1400)
 }
 
 // 所有者页面识别完文字后补发：`text` 消息带 lines；`text-failed` 表示没识别到，退回纯图片。
 api.onMessage(message => {
   if (!message || typeof message !== 'object') return
   if (message.type === 'text' && Array.isArray(message.lines)) renderLines(message.lines)
-  else if (message.type === 'text-failed' && !lines.length) status.hidden = true
+  else if (message.type === 'text-failed' && !lines.length) {
+    recognitionPending = false
+    renderStatus()
+  }
 })
 
 // 原生 copy 事件不会把文本送出这个窗口，这里改为自己回传，并保留默认行为以免影响可视反馈。
@@ -174,7 +189,7 @@ addEventListener('wheel', event => {
 // 取字模式下顶部不作为拖动区（否则该区域的文字无法被选中）；该状态由样式表按 data-selecting 决定。
 if (context.data.text?.lines?.length) renderLines(context.data.text.lines)
 else {
-  status.hidden = context.data.ocrPending !== true
+  renderStatus()
   render()
 }
 try { objectUrl = await surfaceImageUrl(context.data); image.src = objectUrl }

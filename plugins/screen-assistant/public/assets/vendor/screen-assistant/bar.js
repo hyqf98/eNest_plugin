@@ -895,7 +895,11 @@ buttons.annotate.addEventListener('click', () => {
 buttons.pause.addEventListener('click', () => togglePause(true))
 buttons.resume.addEventListener('click', () => togglePause(false))
 buttons.stop.addEventListener('click', () => { void (mode === 'record' ? stopRecording() : stopLongshot(false)) })
-buttons.cancel.addEventListener('click', () => { void cancel() })
+buttons.cancel.addEventListener('click', () => {
+  // 主页面发来的取消已经确认。只有控制条自身的丢弃操作在这里询问。
+  if (startedAt && bar.dataset.state !== 'error' && !window.confirm('放弃本次' + (mode === 'record' ? '录屏' : '长截图') + '？')) return
+  void cancel()
+})
 
 addEventListener('keydown', event => {
   if (event.key === 'Escape') {

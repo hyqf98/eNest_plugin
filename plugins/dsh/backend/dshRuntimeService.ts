@@ -10,6 +10,8 @@ import {
 import {
   DSH_PLUGIN_ID, dshDataDirs, ensureDshDirs, resolveRuntime, resolvedRuntimeInfo, type ResolvedRuntime
 } from '@backend/dshRuntimeStore'
+import { validateDshProfileName } from '@backend/dshSettingsStore'
+import { QuickTasks, webTasks } from '@backend/taskSnapshot'
 import type {
   DshRuntimeInfo, DshRuntimeStatus, DshSdkProcessStatus, DshSdkStartInput,
   DshWebProcessStatus, DshWorkbenchEvent
@@ -44,6 +46,7 @@ interface RuntimeChild {
 interface PendingLaunch {
   pluginId: string
   scope: PluginRuntimeScope
+  runtime: ResolvedRuntime
   cancelled: boolean
   cancel: () => void
   done: Promise<unknown>
@@ -90,6 +93,7 @@ interface SdkPending {
   timer: ReturnType<typeof setTimeout>
 }
 interface SdkState {
+  tasks: QuickTasks
   secrets: string[]
   owned: RuntimeChild
   launch: SdkLaunch
@@ -182,10 +186,7 @@ function requireScope(pluginId: string): PluginRuntimeScope {
 }
 function currentScope(scope: PluginRuntimeScope): boolean { return scope.isCurrent() && !scope.signal.aborted }
 function safeProfile(value: unknown, fallback: string): string {
-  const profile = value === undefined ? fallback : String(value)
-  if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(profile)) throw new Error('非法 DSH profile 名')
-  if (profile.toLowerCase() === 'desktop') throw new Error('profile "desktop" 为 Electron 保留名，不可启动')
-  return profile
+  return validateDshProfileName(value === undefined ? fallback : value)
 }
 const PROFILE_ENV_KEYS = new Set([
   'DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY',
@@ -342,8 +343,8 @@ export async function probeDshRuntime(pluginId: string, resolved: ResolvedRuntim
   const scope = requireScope(pluginId)
   const cmd = dshCommand(resolved)
   if (!cmd) throw new Error('dsh runtime 不可用')
-  ensureDshDirs()
-  const child = spawn(cmd.command, [...cmd.args, '--version'], { env: childEnv(home), stdio: ['ignore', 'pipe', 'pipe'] })
+  if (home === dshDataDirs().dshHome) ensureDshDirs('dshHome')
+  const child = spawn(cmd.command, [...cmd.args, '--version'], { env: childEnv(home), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
   const owned = ownDshChild(pluginId, child)
   let output = ''
   child.stdout?.on('data', chunk => { output = (output + String(chunk)).slice(-8192) })
@@ -435,10 +436,12 @@ export async function startWeb(pluginId: string, input: DshWebLaunchInput = {}):
     if (active.restartTimer) throw new Error('dsh web 正在换口重启，请稍后重试')
     return active.start
   }
+  const runtime = resolveRuntime()
+  if (!runtime.bin) throw new Error('请先在管理中心安装或启用内核')
   const previous = webStates.get(pluginId)
   stopWebInternal(pluginId, '切换配置重启')
   const launch: WebLaunch = {
-    pluginId, scope, profile, input: normalized, controller: new AbortController(), cancelled: false,
+    pluginId, scope, runtime, profile, input: normalized, controller: new AbortController(), cancelled: false,
     start: Promise.resolve({ port: 0 }), done: Promise.resolve(), detach: () => {}, cancel: () => {}
   }
   launch.cancel = () => { cancelLaunch(launch); if (launch.state) stopWebState(launch.state, '启动已取消') }
@@ -472,12 +475,12 @@ function spawnWeb(launch: WebLaunch, port: number, retries: number, env: Record<
   if (!currentLaunch(launch)) throw new Error('dsh web 启动已取消')
   assertMayStart(launch.pluginId)
   const { pluginId, profile, scope } = launch
-  const cmd = dshCommand(resolveRuntime())
+  const cmd = dshCommand(launch.runtime)
   if (!cmd) throw new Error('dsh runtime 不可用：请先在设置台安装或激活运行时')
-  const { dshHome } = ensureDshDirs()
+  const { dshHome } = ensureDshDirs('dshHome')
   // --profile forwards all remaining arguments to the selected app; do not add a positional "web".
   const child = spawn(cmd.command, [...cmd.args, '--profile', profile, '--no-open', '--port', String(port), '--host', '127.0.0.1'], {
-    env: childEnv(dshHome, env), cwd: dshHome, stdio: ['ignore', 'pipe', 'pipe']
+    env: childEnv(dshHome, env), cwd: dshHome, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']
   })
   const owned = ownChild(pluginId, scope, child, () => stopWebState(state, '插件关闭回收'))
   const state: WebState = { secrets: secretValues(env), owned, launch, child, pid: child.pid, profile, port, startedAt: Date.now(), portRetries: retries,
@@ -654,10 +657,12 @@ export async function startSdk(pluginId: string, input: DshSdkLaunchInput): Prom
     if (state && state.launch === pending && !state.stopping && !state.owned.exited && !state.initError) return { pid: state.pid }
     return pending.start
   }
+  const runtime = resolveRuntime()
+  if (!runtime.bin) throw new Error('请先在管理中心安装或启用内核')
   const previous = sdkStates.get(pluginId)
   if (pending) pending.cancel()
   if (previous && !previous.owned.exited) stopSdkState(previous, false)
-  const launch: SdkLaunch = { pluginId, scope, input: normalized, cancelled: false, cancel: () => {},
+  const launch: SdkLaunch = { pluginId, scope, runtime, input: normalized, cancelled: false, cancel: () => {},
     detach: () => {}, done: Promise.resolve(), start: Promise.resolve({}) }
   launch.cancel = () => {
     cancelSdkLaunch(launch)
@@ -686,14 +691,16 @@ function spawnSdk(launch: SdkLaunch, env: Record<string, string>): SdkState {
   if (!currentSdkLaunch(launch)) throw new Error('dsh sdk 启动已取消')
   assertMayStart(launch.pluginId)
   const { pluginId, scope, input } = launch
-  const cmd = dshCommand(resolveRuntime())
+  const cmd = dshCommand(launch.runtime)
   if (!cmd) throw new Error('dsh runtime 不可用：请先在设置台安装或激活运行时')
-  const { dshHome } = ensureDshDirs()
+  const { dshHome } = ensureDshDirs('dshHome')
   const cwd = typeof input.cwd === 'string' && input.cwd.trim() ? input.cwd : dshHome
-  const child = spawn(cmd.command, [...cmd.args, '--profile', input.profile!], { env: childEnv(dshHome, env), cwd, stdio: ['pipe', 'pipe', 'pipe'] })
+  const child = spawn(cmd.command, [...cmd.args, '--profile', input.profile!], {
+    env: childEnv(dshHome, env), cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']
+  })
   const owned = ownChild(pluginId, scope, child, () => stopSdkState(state, true))
   const state: SdkState = { secrets: secretValues(env), owned, launch, input, child, pid: child.pid, initialized: false, stopping: false, finished: false,
-    nextId: 1, buffer: '', pending: new Map(), stdout: makeRing(LOG_RING_LINES), stderr: makeRing(LOG_RING_LINES), initPromise: Promise.resolve() }
+    nextId: 1, buffer: '', pending: new Map(), tasks: new QuickTasks(), stdout: makeRing(LOG_RING_LINES), stderr: makeRing(LOG_RING_LINES), initPromise: Promise.resolve() }
   sdkStates.set(pluginId, state)
   state.initPromise = new Promise<void>(resolve => {
     const id = state.nextId++
@@ -762,7 +769,9 @@ function spawnSdk(launch: SdkLaunch, env: Record<string, string>): SdkState {
       try { frame = JSON.parse(line) } catch { continue }
       if (!frame || typeof frame !== 'object') continue
       if (typeof frame.method === 'string' && frame.id === undefined) {
-        emit(pluginId, { type: 'sdk-notify', method: frame.method, params: (frame.params ?? {}) as Record<string, unknown> })
+        const params = (frame.params ?? {}) as Record<string, unknown>
+        state.tasks.notify(frame.method, params)
+        emit(pluginId, { type: 'sdk-notify', method: frame.method, params })
         continue
       }
       const pending = state.pending.get(Number(frame.id))
@@ -822,6 +831,28 @@ export async function sdkRpc(pluginId: string, method: string, params: Record<st
 }
 
 // —— Status / logs / lifecycle barriers ——
+/** 托盘查询不做内核探测，异步读取期间换代或已停止的进程不再计入。 */
+export async function taskSnapshot(pluginId: string) {
+  const web = webStates.get(pluginId)
+  const active = () => web && currentLaunch(web.launch) && !web.stopping && !web.owned.exited
+  let status = 'idle'
+  let sessions: Awaited<ReturnType<typeof webTasks>> = []
+  if (web && active()) {
+    status = 'starting'
+    if (web.readyUrl) {
+      try {
+        sessions = await webTasks(web, web.launch.controller.signal)
+        status = 'ready'
+      } catch { status = 'unavailable' }
+    }
+    if (!active()) { status = 'idle'; sessions = [] }
+  }
+  const sdk = sdkStates.get(pluginId)
+  const quick = sdk && currentSdkLaunch(sdk.launch) && !sdk.stopping && !sdk.owned.exited ? sdk.tasks.list() : []
+  const tasks = [...quick, ...sessions]
+  return { total: tasks.length, quick: quick.filter(task => task.source === 'quick').length, web: status, tasks: tasks.slice(0, 4) }
+}
+
 export function runtimeStatus(pluginId = DSH_PLUGIN_ID): DshRuntimeStatus {
   return { runtime: resolvedRuntimeInfo(), web: webStatus(pluginId), sdk: sdkStatus(pluginId) }
 }
@@ -845,6 +876,50 @@ export async function restartDshProcesses(pluginId: string, snapshot: DshProcess
   if (snapshot.web) await startWeb(pluginId, snapshot.web)
   if (snapshot.sdk) await startSdk(pluginId, snapshot.sdk)
 }
+/** 换端口等待期仍持有原方案和内核。收到停止请求的进程也要等真实退出后才可删除文件。 */
+function liveLaunches(pluginId: string) {
+  const web = webStates.get(pluginId)
+  const sdk = sdkStates.get(pluginId)
+  return {
+    web: webLaunches.get(pluginId) ?? (web && !web.owned.exited ? web.launch : undefined),
+    sdk: sdkLaunches.get(pluginId) ?? (sdk && !sdk.owned.exited ? sdk.launch : undefined)
+  }
+}
+
+/** 和删除操作共用维护锁。进程记录以启动时实际选用的版本为准，不能用当前标记推断。 */
+export async function releaseManagedVersion(pluginId: string, version: string, active: boolean) {
+  const matches = (launch?: PendingLaunch) => launch?.runtime.source === 'data' && launch.runtime.version === version
+  const live = liveLaunches(pluginId)
+  const web = matches(live.web ?? webStates.get(pluginId)?.launch)
+  const sdk = matches(live.sdk ?? sdkStates.get(pluginId)?.launch)
+  if (!active && (web && live.web || sdk && live.sdk)) throw new Error('此版本仍在运行，请先停止对应进程并刷新内核列表')
+  if (web) {
+    if (live.web) await stopWebAndWait(pluginId)
+    webStates.delete(pluginId)
+    webInputs.delete(pluginId)
+  }
+  if (sdk) {
+    if (live.sdk) await stopSdkAndWait(pluginId)
+    sdkStates.delete(pluginId)
+    sdkInputs.delete(pluginId)
+  }
+  return { web, sdk }
+}
+
+/** 只允许移除空闲方案，并在移除成功后释放对应进程保留的启动参数、日志和环境信息。 */
+export function removeIdleProfile(pluginId: string, name: string, remove: () => string | null): string | null {
+  const target = name.toLowerCase()
+  const matches = (profile?: string) => profile?.toLowerCase() === target
+  const live = liveLaunches(pluginId)
+  if (matches(live.web?.profile) || matches(live.sdk?.input.profile)) throw new Error('此方案仍在使用，请先在运行状态中停止对应进程')
+  const result = remove()
+  if (matches(webStates.get(pluginId)?.profile)) webStates.delete(pluginId)
+  if (matches(sdkStates.get(pluginId)?.input.profile)) sdkStates.delete(pluginId)
+  if (matches(webInputs.get(pluginId)?.input.profile)) webInputs.delete(pluginId)
+  if (matches(sdkInputs.get(pluginId)?.input.profile)) sdkInputs.delete(pluginId)
+  return result
+}
+
 async function stopOwnedAndWait(pluginId: string, generation?: number): Promise<void> {
   stopWebInternal(pluginId, 'DSH 维护/关闭回收', generation)
   const matches = (owner: { pluginId: string; scope?: PluginRuntimeScope }) => owner.pluginId === pluginId

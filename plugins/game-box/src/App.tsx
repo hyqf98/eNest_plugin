@@ -42,7 +42,7 @@ const discover: NavId[] = ['pc', 'console', 'software', 'trainer', 'mod', 'panso
 function Shell() {
   const app = useApp()
   if (!app.ready) {
-    return <div className="gh-boot">{app.bootError ? <Empty title="启动失败" body={app.bootError} /> : <Spinner label="正在连接后端…" />}</div>
+    return <div className="gh-boot">{app.bootError ? <Empty title="启动失败" body={app.bootError} /> : <Spinner label="正在打开游戏盒子…" />}</div>
   }
   if (app.detailId) return <DetailView itemId={app.detailId} />
   return (

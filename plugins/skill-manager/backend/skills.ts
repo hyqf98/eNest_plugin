@@ -210,8 +210,8 @@ export async function toolStates(custom: readonly CustomTool[]): Promise<ToolSta
   const check = async (p: string): Promise<boolean> => { try { const st = await lstat(expandHome(p, home)); return st.isDirectory() } catch { return false } }
   const out: ToolState[] = []
   for (const t of BUILTIN_TOOLS) {
-    const present = (await check(t.path)) || (t.alt ? await check(t.alt) : false)
-    out.push({ ...t, present, custom: false })
+    const path = await check(t.path) ? t.path : t.alt && await check(t.alt) ? t.alt : null
+    out.push({ ...t, path: path ?? t.path, present: !!path, custom: false })
   }
   for (const t of custom) out.push({ ...t, present: await check(t.path), custom: true })
   return out

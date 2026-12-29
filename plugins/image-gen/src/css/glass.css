@@ -3,14 +3,68 @@
 
 textarea { border-radius: var(--glass-control-radius); }
 
-/* 将内置灵感图直接用作起步提示，按会话区可用高度收紧。 */
+/* 工具栏固定在画面左侧，会话抽屉和主画面各自滚动。 */
 #root .ig-app { --ig-rail-w: clamp(166px, 19vw, 248px); padding: 0; overflow: hidden; grid-template-rows: minmax(0, 1fr); }
-#root .ig-view-switch { padding: 3px; background: var(--glass-field-bg); border-radius: 12px; }
-#root .ig-view-switch .ig-icon-btn[data-on] { background: var(--ig-accent); color: var(--accent-contrast, white); }
+.ig-studio-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin-inline-end: 6px;
+  padding-block: 8px;
+  border-radius: var(--glass-radius);
+  background: var(--pk-glass-panel);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.ig-studio-nav > .ig-icon-btn { flex: none; }
+.ig-studio-nav > .ig-studio-page:last-child { margin-block-start: auto; }
+.ig-studio-nav > [aria-expanded='true'] { color: var(--ig-accent); }
+.ig-studio-tools { display: grid; gap: 4px; }
+.ig-studio-page {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 48px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ig-r-control);
+  color: var(--ig-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.ig-studio-page:hover { color: var(--ig-text); background: var(--ig-paper-2); }
+.ig-studio-page[aria-pressed='true'] { color: var(--ig-accent); background: var(--ig-accent-soft); font-weight: 600; }
+.ig-studio-page:focus-visible { outline: 2px solid var(--ig-accent); outline-offset: -2px; }
+@media (max-width: 630px), (max-height: 350px) {
+  .ig-app:has(> .ig-studio-nav) { --ig-tools-w: 42px; }
+  .ig-studio-nav { margin-inline-end: 2px; padding-block: 4px; gap: 10px; }
+  .ig-studio-page { width: 34px; height: 36px; }
+  .ig-studio-page span { display: none; }
+}
+
+/* 将内置灵感图直接用作起步提示，按会话区可用高度收紧。 */
 #root .ig-welcome { display: flex; justify-content: safe center; gap: 10px; padding: 16px; }
 #root .ig-welcome-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 780px; margin-top: 6px; gap: 12px; }
 #root .ig-welcome-list .ig-welcome-item { padding: 0 0 10px; border-radius: 14px; overflow: hidden; }
-#root .ig-welcome-cover { width: 100%; height: clamp(88px, 35cqh, 218px); object-fit: cover; }
+/* 三张图等高，以水彩封面的横幅比例为准。短窗内同步缩小，保留原图中的标题和主体。 */
+#root .ig-welcome-cover {
+  width: 100%;
+  aspect-ratio: 560 / 316;
+  max-height: clamp(88px, 35cqh, 218px);
+  object-fit: contain;
+}
+/* 按各张照片的边缘色填充留白，竖幅商品图两侧延续棚拍背景的明暗。 */
+.ig-welcome-cover[data-starter='product'] {
+  background: linear-gradient(110deg, #d6cfcb, #c4bbb6);
+}
+.ig-welcome-cover[data-starter='scene'] { background: #f1e5d0; }
+.ig-welcome-cover[data-starter='portrait'] { background: #49321f; }
 #root .ig-welcome-list .ig-welcome-item-label { margin: 6px 12px 0; font-size: 14px; }
 #root .ig-welcome-list .ig-welcome-item-text { margin-inline: 12px; }
 #root .ig-welcome-list .ig-welcome-item-arrow { display: none; }
@@ -23,10 +77,18 @@ textarea { border-radius: var(--glass-control-radius); }
 }
 @container ig-welcome (max-height: 210px) {
   #root .ig-welcome-title, #root .ig-welcome-item-text { display: none; }
-  #root .ig-welcome-cover { height: clamp(54px, 58cqh, 106px); }
+  #root .ig-welcome-cover { max-height: clamp(54px, 58cqh, 106px); }
 }
 @media (max-width: 760px), (max-height: 450px) {
   html #root { padding: 5px; }
   #root .ig-composer { padding: 6px 10px 10px; max-height: 55vh; overflow-y: auto; }
-  #root .ig-topbar { padding-inline: 8px; gap: 4px; }
+  #root .ig-composer:has(.ig-tpl-menu) { overflow: visible; max-height: none; }
 }
+@media (max-width: 530px) {
+  .ig-studio-nav ~ .ig-stage .ig-composer-foot { gap: 4px; }
+  .ig-studio-nav ~ .ig-stage .ig-foot-select.pk-select-trigger { min-width: 68px; padding-inline: 4px; }
+  .ig-studio-nav ~ .ig-stage .ig-size-select.pk-select-trigger { min-width: 76px; }
+}
+
+/* 主动作和参数在输入卡内共用同一基线。 */
+#root .ig-composer-foot :is(.pk-btn, .pk-select-trigger, .ig-stepper) { min-height: 32px; height: 32px; }

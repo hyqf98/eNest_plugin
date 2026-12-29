@@ -5,10 +5,13 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { startActivity } from '@enest/plugin-kit/activity'
+import { readPickedFile } from '@enest/plugin-kit/file-inputs'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { ReactFlowProvider, useNodesState, useEdgesState, addEdge, useReactFlow } from '@xyflow/react'
 import '../js/nodeDefs/index.mjs'
 import { CanvasStage } from './CanvasStage.jsx'
 import { Toolbar } from './Toolbar.jsx'
+import { ViewTools } from './ViewTools.jsx'
 import { LeftRail } from './LeftRail.jsx'
 import { RightRail } from './RightRail.jsx'
 import { GalleryPanel } from './GalleryPanel.jsx'
@@ -41,7 +44,7 @@ function toast(message, kind = 'info') {
 const oppositeHandle = (match) => (match.port ? match.port.key : 'default')
 
 function Workbench() {
-  const { fitView, screenToFlowPosition, zoomIn, zoomOut, getViewport, setViewport } = useReactFlow()
+  const { fitView: fitNodes, screenToFlowPosition, zoomIn, zoomOut, getViewport, setViewport, viewportInitialized } = useReactFlow()
   const [ready, setReady] = useState(false)
   const [drafts, setDrafts] = useState([])
   const [activeId, setActiveId] = useState('')
@@ -76,6 +79,13 @@ function Workbench() {
   const activeIdRef = useRef(activeId); activeIdRef.current = activeId
   const draftsRef = useRef(drafts); draftsRef.current = drafts
   const prefsRef = useRef(prefs); prefsRef.current = prefs
+
+  // 适配视图时为四周悬浮按钮留出空间。缩放和平移仍可利用整个画布。
+  const fitView = useCallback(() => {
+    if (!nodesRef.current.length) return setViewport({ x: 0, y: 0, zoom: 1 })
+    const padding = window.matchMedia('(max-width: 690px), (max-height: 510px)').matches ? '54px' : '70px'
+    return fitNodes({ padding, maxZoom: 1.15 })
+  }, [fitNodes, setViewport])
 
   /* —— 运行上下文（会话级，跨单节点/下游运行共享产物） —— */
   const runContextRef = useRef(null)
@@ -123,8 +133,6 @@ function Workbench() {
       setProviders(loadedProviders)
       setPrefs(loadedPrefs)
       setReady(true)
-      if (loadedDrafts[0]?.viewport) setViewport(loadedDrafts[0].viewport)
-      else setTimeout(() => fitView({ padding: 0.18, maxZoom: 1.15 }), 80)
     })()
     const enest = window.enest || window.zapi
     const offEnter = enest?.onEnter?.(event => {
@@ -132,7 +140,7 @@ function Workbench() {
     })
     const offClose = enest?.onBeforeSuspend?.(() => { saveDrafts(draftsRef.current, { immediate: true }) })
     return () => { alive = false; offEnter?.(); offClose?.() }
-  }, [setNodes, setEdges, setViewport, fitView])
+  }, [setNodes, setEdges])
 
   /* —— 持久化（防抖，活动草稿写回 drafts） —— */
   useEffect(() => {
@@ -170,6 +178,28 @@ function Workbench() {
   const reloadProviders = useCallback(async () => setProviders(await loadProviders()), [])
 
   /* —— 草稿管理（切换/新建时记录视口） —— */
+  // 等画布挂载后恢复视口。切换草稿时取消上一张画布的延迟适配。
+  useEffect(() => {
+    if (!activeId || !viewportInitialized) return
+    const viewport = draftsRef.current.find(d => d.id === activeId)?.viewport
+    if (viewport) {
+      void setViewport(viewport)
+      return
+    }
+    const frame = requestAnimationFrame(fitView)
+    return () => cancelAnimationFrame(frame)
+  }, [activeId, fitView, setViewport, viewportInitialized])
+
+  const activateDraft = useCallback(draft => {
+    setActiveId(draft.id)
+    setNodes(draft.nodes ?? [])
+    setEdges(draft.edges ?? [])
+    runContextRef.current = null
+    // 撤销记录里的节点只能写回对应草稿。
+    undoStack.current = []
+    redoStack.current = []
+  }, [setNodes, setEdges])
+
   const snapshotActive = useCallback(prev => prev.map(d =>
     d.id === activeIdRef.current ? { ...d, nodes: nodesRef.current, edges: edgesRef.current, viewport: getViewport() } : d), [getViewport])
 
@@ -177,21 +207,17 @@ function Workbench() {
     const draft = draftsRef.current.find(d => d.id === id)
     if (!draft || id === activeIdRef.current) return
     setDrafts(prev => { const next = snapshotActive(prev); void saveDrafts(next); return next })
-    setActiveId(id)
-    setNodes(draft.nodes ?? [])
-    setEdges(draft.edges ?? [])
-    runContextRef.current = null
-    if (draft.viewport) setViewport(draft.viewport)
-    else setTimeout(() => fitView({ duration: 260, padding: 0.18, maxZoom: 1.15 }), 60)
-  }, [snapshotActive, setNodes, setEdges, setViewport, fitView])
+    activateDraft(draft)
+  }, [snapshotActive, activateDraft])
 
   const addDraft = useCallback(() => {
-    const draft = newDraft(`画布 ${draftsRef.current.length + 1}`)
+    const names = new Set(draftsRef.current.map(d => d.name))
+    let index = 1
+    while (names.has('画布 ' + index)) index++
+    const draft = newDraft('画布 ' + index)
     setDrafts(prev => { const next = [...snapshotActive(prev), draft]; void saveDrafts(next); return next })
-    setActiveId(draft.id)
-    setNodes([]); setEdges([])
-    runContextRef.current = null
-  }, [snapshotActive, setNodes, setEdges])
+    activateDraft(draft)
+  }, [snapshotActive, activateDraft])
 
   const askText = useCallback((title, defaultValue = '') => new Promise(resolve => {
     setPrompt({ title, defaultValue, resolve })
@@ -201,23 +227,21 @@ function Workbench() {
     const current = draftsRef.current.find(d => d.id === id)
     const name = await askText('重命名画布', current?.name ?? '')
     if (name === null || !name) return
-    setDrafts(prev => prev.map(d => d.id === id ? { ...d, name } : d))
+    const next = draftsRef.current.map(d => d.id === id ? { ...d, name } : d)
+    setDrafts(next)
+    void saveDrafts(next)
   }, [askText])
 
   const deleteDraft = useCallback(id => {
-    setDrafts(prev => {
-      const next = prev.filter(d => d.id !== id)
-      if (!next.length) next.push(newDraft('画布 1'))
-      if (id === activeIdRef.current) {
-        setActiveId(next[0].id)
-        setNodes(next[0].nodes ?? []); setEdges(next[0].edges ?? [])
-        runContextRef.current = null
-      }
-      void saveDrafts(next)
-      void removeDraftRecord(id)
-      return next
-    })
-  }, [setNodes, setEdges])
+    const current = draftsRef.current.find(d => d.id === id)
+    if (!current || draftsRef.current.length < 2) return
+    if (!window.confirm('删除画布「' + current.name + '」？删除后无法恢复。')) return
+    const next = draftsRef.current.filter(d => d.id !== id)
+    setDrafts(next)
+    if (id === activeIdRef.current) activateDraft(next[0])
+    void saveDrafts(next)
+    void removeDraftRecord(id)
+  }, [activateDraft])
 
   /* —— 节点操作 —— */
   const addNode = useCallback((type, position) => {
@@ -418,13 +442,13 @@ function Workbench() {
       const handles = await enest.localFiles.pick({ kind: 'file', multiple: false, access: 'read' })
       const handle = Array.isArray(handles) ? handles[0] : handles
       if (!handle?.id) return
-      const text = await enest.localFiles.read({ handleId: handle.id, encoding: 'utf8', maxBytes: 8 * 1024 * 1024 })
+      const text = await readPickedFile(enest.localFiles, handle, { maxBytes: 8 * 1024 * 1024 })
       const { nodes: importedNodes, edges: importedEdges, warnings, name } = parseGraph(text)
       pushHistory()
       setNodes(importedNodes)
       setEdges(importedEdges)
       runContextRef.current = null
-      setTimeout(() => fitView({ duration: 260, padding: 0.18, maxZoom: 1.15 }), 80)
+      requestAnimationFrame(fitView)
       if (warnings.length) toast(`已导入 ${importedNodes.length} 个节点，${warnings.length} 条警告`, 'info')
       else toast(`已导入${name ? `「${name}」` : ''}：${importedNodes.length} 个节点`, 'success')
       for (const warning of warnings.slice(0, 3)) console.warn('[ai-canvas:import]', warning)
@@ -625,7 +649,7 @@ function Workbench() {
     try {
       const positions = layoutPositions(nodesRef.current, edgesRef.current, topoLevels)
       setNodes(prev => prev.map(n => positions.has(n.id) ? { ...n, position: positions.get(n.id) } : n))
-      setTimeout(() => fitView({ duration: 260, padding: 0.18, maxZoom: 1.15 }), 60)
+      requestAnimationFrame(fitView)
     } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error') }
   }, [pushHistory, setNodes, fitView])
 
@@ -665,8 +689,11 @@ function Workbench() {
     })
   }, [pushHistory, setEdges])
 
-  const openAddMenuAtCenter = useCallback(() => {
-    setPicker({ anchor: { x: 120, y: window.innerHeight * 0.4 }, groups: groupNodeDefs(),
+  const openAddMenuAtCenter = useCallback(event => {
+    const trigger = event.currentTarget
+    const rect = trigger.getBoundingClientRect()
+    const anchor = trigger.closest('.ac-rail') ? { x: rect.right + 14, y: rect.top } : null
+    setPicker({ anchor, groups: groupNodeDefs(),
       onPick: (picked) => { pushHistory(); addNode(picked.type); setPicker(null) } })
   }, [addNode, pushHistory])
 
@@ -676,10 +703,12 @@ function Workbench() {
       const target = event.target
       if (target instanceof HTMLElement
         && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return
-      if (event.isComposing) return
+      if (event.isComposing || event.defaultPrevented || settingsOpen || prompt || lightbox) return
+      if (target.closest?.('[role="dialog"], [role="menu"], [role="listbox"]')) return
       const mod = event.metaKey || event.ctrlKey
       const key = event.key.toLowerCase()
       const selectedIds = nodesRef.current.filter(n => n.selected).map(n => n.id)
+      if (workflowRunning && (['delete', 'backspace'].includes(key) || (mod && ['z', 'y', 'd', 'v', 'o'].includes(key)))) return
       if (mod && key === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return }
       if (mod && key === 'y') { event.preventDefault(); redo(); return }
       if (mod && key === 'c') { if (selectedIds.length) { event.preventDefault(); copyNodes(selectedIds) } return }
@@ -687,17 +716,22 @@ function Workbench() {
       if (mod && key === 'v') { if (clipboardRef.current?.nodes?.length) { event.preventDefault(); pasteNodes() } return }
       if (mod && key === 'a') { event.preventDefault(); selectAllNodes(); return }
       if (mod && key === 'o') { event.preventDefault(); organizeNodes(); return }
-      if (mod && key === '1') { event.preventDefault(); fitView({ padding: 0.18, maxZoom: 1.15 }); return }
+      if (mod && key === '1') { event.preventDefault(); fitView(); return }
       if (mod && (key === '=' || key === '+')) { event.preventDefault(); zoomIn({ duration: 140 }); return }
       if (mod && key === '-') { event.preventDefault(); zoomOut({ duration: 140 }); return }
       if (key === 'delete' || key === 'backspace') { if (selectedIds.length) { event.preventDefault(); deleteNodes(selectedIds) } return }
-      if (key === 'escape') { setPicker(null); setGhost(null); setMenu(null); return }
+      if (key === 'escape') {
+        if (picker || menu) { setPicker(null); setGhost(null); setMenu(null); return }
+        setView('canvas'); setInspectorOpen(false); setLogOpen(false)
+        return
+      }
       if (!mod && key === 'v') { setMode('pointer'); return }
       if (!mod && key === 'h') { setMode('hand'); return }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo, copyNodes, pasteNodes, duplicateNodes, selectAllNodes, deleteNodes, organizeNodes, fitView, zoomIn, zoomOut])
+  }, [undo, redo, copyNodes, pasteNodes, duplicateNodes, selectAllNodes, deleteNodes, organizeNodes, fitView,
+    zoomIn, zoomOut, settingsOpen, prompt, lightbox, workflowRunning, picker, menu])
 
   /* —— 运行中的连线（源节点 running → 出边动画） —— */
   const runningEdges = useMemo(() => {
@@ -731,7 +765,7 @@ function Workbench() {
     getOutputs
   }), [runSingle, deleteNodes, onParamChange, onNodeDataChange, onPickLocalImageParam, onPickDirectory, openImage, onHandleAddNode, onEdgeInsert, workflowRunning, getOutputs])
 
-  if (!ready || !prefs) return <div className="ac-boot">正在准备画布…</div>
+  if (!ready || !prefs) return <div className="pk-loading-state" role="status">正在准备画布…</div>
 
   return (
     <div className="ac-app" data-paper={effectivePaper} data-grid={prefs.grid}>
@@ -752,10 +786,12 @@ function Workbench() {
           drafts={drafts} activeId={activeId}
           onSelectDraft={selectDraft} onNewDraft={addDraft} onRenameDraft={renameDraft} onDeleteDraft={deleteDraft}
           onExport={exportGraph} onImport={importGraph}
+          workflowRunning={workflowRunning} onRunAll={runAll} onStop={stopAll} empty={!nodes.length}
         />
         <div className="ac-body">
           <LeftRail
             view={view}
+            locked={workflowRunning}
             onAddNode={(type, screenPoint) => {
               pushHistory()
               const position = screenPoint ? screenToFlowPosition(screenPoint) : undefined
@@ -769,10 +805,9 @@ function Workbench() {
             }}
             onOpenSettings={() => setSettingsOpen(true)}
           />
-          <RightRail workflowRunning={workflowRunning} onRunAll={runAll} onStop={stopAll}
-            canUndo={undoStack.current.length > 0} canRedo={redoStack.current.length > 0}
+          <RightRail
+            canUndo={!workflowRunning && undoStack.current.length > 0} canRedo={!workflowRunning && redoStack.current.length > 0}
             onUndo={undo} onRedo={redo}
-            onFit={() => fitView({ duration: 260, padding: 0.18, maxZoom: 1.15 })}
             logOpen={logOpen} onToggleLog={() => {
               setInspectorOpen(false)
               setView('canvas')
@@ -784,7 +819,10 @@ function Workbench() {
               setInspectorOpen(open => !open)
             }} />
           {!nodes.length && view === 'canvas' && !picker && !menu && !inspectorOpen && !logOpen && (
-            <button type="button" className="ac-start" onClick={openAddMenuAtCenter}>＋ 添加第一个节点</button>
+            <button type="button" className="ac-start" onClick={openAddMenuAtCenter}>
+              <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
+              添加第一个节点
+            </button>
           )}
           <CanvasStage
             nodes={nodes} edges={edges}
@@ -799,13 +837,13 @@ function Workbench() {
               onEdgesChange(changes)
             }}
             onConnect={onConnect}
-          onConnectEnd={onConnectEnd}
-          actions={actions}
-          runningEdges={runningEdges}
-          mode={mode}
-          readOnly={workflowRunning}
-          nodesRef={nodesRef}
-          ghost={ghost}
+            onConnectEnd={onConnectEnd}
+            actions={actions}
+            runningEdges={runningEdges}
+            mode={mode}
+            readOnly={workflowRunning}
+            nodesRef={nodesRef}
+            ghost={ghost}
             onDropNode={(type, position) => { pushHistory(); addNode(type, position) }}
             onPaneContextMenu={openPaneMenu}
             onNodeContextMenu={openNodeMenu}
@@ -825,15 +863,8 @@ function Workbench() {
           )}
           {menu && <FloatingMenu anchor={menu.anchor} items={menu.items} onClose={() => setMenu(null)} />}
         </div>
-        <div className="ac-status">
-          <div className="ac-modes" role="group" aria-label="画布操作方式">
-            <button type="button" title="选择节点 (V)" aria-pressed={mode === 'pointer'} onClick={() => setMode('pointer')}>选择</button>
-            <button type="button" title="平移画布 (H)" aria-pressed={mode === 'hand'} onClick={() => setMode('hand')}>平移</button>
-          </div>
-          {nodes.length > 1 && <button type="button" className="ac-arrange" onClick={organizeNodes} disabled={workflowRunning}>整理节点</button>}
-          <span className="ac-status-flex" />
-          <span>{workflowRunning ? '运行中，编辑已锁定，可停止' : '就绪'}</span>
-        </div>
+        <ViewTools mode={mode} onModeChange={setMode} onFit={fitView} onArrange={organizeNodes}
+          showArrange={nodes.length > 1} workflowRunning={workflowRunning} />
       </div>
 
       <SettingsDialog

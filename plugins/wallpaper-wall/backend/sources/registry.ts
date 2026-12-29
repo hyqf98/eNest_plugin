@@ -6,7 +6,7 @@ import type {
 } from '@backend/contracts'
 import { resolveSecret } from '@backend/runtime'
 import { loadSettings, updateSettings } from '@backend/store'
-import { RateLimitError, TtlCache } from '@backend/net'
+import { RateLimitError, TtlCache, untilAborted } from '@backend/net'
 import { errorMessage, fail, WallpaperError } from '@backend/util'
 import type { ResolvedAsset, SourceAdapter, SourceContext } from './types'
 import { wallhavenSource } from './wallhaven'
@@ -45,8 +45,8 @@ const builtinAdapters: SourceAdapter[] = [
 
 const scripts = new Map<string, SourceAdapter>()
 const pageCache = new TtlCache<SourcePage>(120, 24 * 60 * 60 * 1000)
-const inFlight = new Map<string, Promise<SourcePage>>()
-const controllers = new Map<string, AbortController>()
+// 每个来源只保留一个有效的搜索。先登记，再异步读设置，切页后可直接复用相同请求。
+const searches = new Map<string, { key: string; controller: AbortController; result: Promise<SourcePage> }>()
 const keyCache = new Map<string, { value: string | null; expiresAt: number }>()
 
 export function adapters(): SourceAdapter[] {
@@ -91,12 +91,6 @@ export async function setSourceEnabled(sourceId: string, enabled: boolean): Prom
 }
 
 export async function searchSource(query: SourceQuery): Promise<SourcePage> {
-  const adapter = adapterById(query.sourceId)
-  const settings = await loadSettings()
-  const enabled = settings.enabledSources.length
-    ? settings.enabledSources.includes(query.sourceId)
-    : adapter.descriptor.enabledByDefault
-  if (!enabled) fail('SOURCE_DISABLED', `数据源 ${adapter.descriptor.name} 已停用`)
   const cacheKey = JSON.stringify({
     sourceId: query.sourceId,
     query: query.query ?? '',
@@ -104,50 +98,56 @@ export async function searchSource(query: SourceQuery): Promise<SourcePage> {
     perPage: query.perPage ?? null,
     filters: query.filters ?? {},
   })
-  const cached = pageCache.get(cacheKey)
-  if (cached) return cached
-  const running = inFlight.get(cacheKey)
-  if (running) return running
-  controllers.get(query.sourceId)?.abort()
+  const previous = searches.get(query.sourceId)
+  if (previous?.key === cacheKey && !query.refresh) return previous.result
+  previous?.controller.abort()
   const controller = new AbortController()
-  controllers.set(query.sourceId, controller)
-  const key = await sourceKey(query.sourceId)
-  const context: SourceContext = {
-    signal: controller.signal,
-    key,
-    log: () => {},
+  // 前端搜索等待 45 秒。限流、重定向和读取结果共用 40 秒，超时只结束这一次搜索。
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40_000)])
+  const result = untilAborted(fetchPage(query, cacheKey, signal), signal)
+  searches.set(query.sourceId, { key: cacheKey, controller, result })
+  try {
+    return await result
+  } finally {
+    if (searches.get(query.sourceId)?.controller === controller) searches.delete(query.sourceId)
   }
-  const promise = (async () => {
-    try {
-      const page = await adapter.search(query, context)
-      if (controller.signal.aborted) throw new DOMException('已取消', 'AbortError')
-      pageCache.set(cacheKey, page)
-      return page
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') throw error
-      if (error instanceof RateLimitError) fail('SOURCE_RATE_LIMITED', `${adapter.descriptor.name}：${error.message}`)
-      if (error instanceof WallpaperError) throw error
-      const raw = errorMessage(error)
-      const match = /^([A-Z][A-Z_]{2,}):\s*([\s\S]*)$/.exec(raw)
-      if (match && match[1] === 'SOURCE_KEY_REQUIRED') fail('SOURCE_KEY_REQUIRED', match[2] || raw)
-      fail('SOURCE_REQUEST_FAILED', `${adapter.descriptor.name}：${raw}`)
-    } finally {
-      inFlight.delete(cacheKey)
-      if (controllers.get(query.sourceId) === controller) controllers.delete(query.sourceId)
-    }
-  })()
-  inFlight.set(cacheKey, promise)
-  return promise
+}
+
+async function fetchPage(query: SourceQuery, cacheKey: string, signal: AbortSignal): Promise<SourcePage> {
+  const adapter = adapterById(query.sourceId)
+  const settings = await loadSettings()
+  signal.throwIfAborted()
+  const enabled = settings.enabledSources.length
+    ? settings.enabledSources.includes(query.sourceId)
+    : adapter.descriptor.enabledByDefault
+  if (!enabled) fail('SOURCE_DISABLED', `数据源 ${adapter.descriptor.name} 已停用`)
+  // 主动刷新重取当前页。成功后再替换缓存，断网时仍可查看上一份结果。
+  const cached = query.refresh ? undefined : pageCache.get(cacheKey)
+  if (cached) return cached
+  const key = await sourceKey(query.sourceId)
+  signal.throwIfAborted()
+  try {
+    const page = await adapter.search(query, { signal, key, log: () => {} })
+    signal.throwIfAborted()
+    pageCache.set(cacheKey, page)
+    return page
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    if (error instanceof RateLimitError) fail('SOURCE_RATE_LIMITED', `${adapter.descriptor.name}：${error.message}`)
+    if (error instanceof WallpaperError) throw error
+    const raw = errorMessage(error)
+    const match = /^([A-Z][A-Z_]{2,}):\s*([\s\S]*)$/.exec(raw)
+    if (match?.[1] === 'SOURCE_KEY_REQUIRED') fail('SOURCE_KEY_REQUIRED', match[2] || raw)
+    fail('SOURCE_REQUEST_FAILED', `${adapter.descriptor.name}：${raw}`)
+  }
 }
 
 export function cancelSearch(sourceId?: string): void {
-  if (sourceId) {
-    controllers.get(sourceId)?.abort()
-    controllers.delete(sourceId)
-    return
+  for (const [id, task] of searches) {
+    if (sourceId && id !== sourceId) continue
+    searches.delete(id)
+    task.controller.abort()
   }
-  for (const controller of controllers.values()) controller.abort()
-  controllers.clear()
 }
 
 export async function detailSource(sourceId: string, remoteId: string): Promise<WallpaperItem | null> {
@@ -194,20 +194,18 @@ export function invalidateSourceKey(sourceId: string): void {
   keyCache.delete(sourceId)
 }
 
-export async function registerScriptAdapter(adapter: SourceAdapter): Promise<void> {
-  if (adapters().some(entry => entry.descriptor.id === adapter.descriptor.id)) {
-    fail('SCRIPT_INVALID', `数据源 ID 冲突：${adapter.descriptor.id}`)
-  }
-  scripts.set(adapter.descriptor.id, adapter)
-  const settings = await loadSettings()
-  if (!settings.enabledSources.length) {
-    const defaults = adapters().filter(entry => entry.descriptor.enabledByDefault).map(entry => entry.descriptor.id)
-    await updateSettings({ enabledSources: defaults })
-  }
+export function checkScriptId(id: string): void {
+  if (builtinAdapters.some(entry => entry.descriptor.id === id)) fail('SCRIPT_INVALID', '数据源名称与内置来源冲突：' + id)
 }
 
-export async function unregisterScriptAdapter(sourceId: string): Promise<void> {
-  scripts.delete(sourceId)
+/** 只有脚本、来源开关和密钥引用提交成功后，才替换正在使用的适配器。 */
+export function setScriptAdapter(id: string, adapter?: SourceAdapter): void {
+  checkScriptId(id)
+  cancelSearch(id)
+  invalidateSourceKey(id)
+  pageCache.clear()
+  if (adapter) scripts.set(id, adapter)
+  else scripts.delete(id)
 }
 
 export function scriptAdapters(): SourceAdapter[] {

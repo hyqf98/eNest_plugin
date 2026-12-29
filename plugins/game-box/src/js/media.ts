@@ -67,12 +67,12 @@ export function dropImageCache(): void {
   cache.clear()
 }
 
-/** React 绑定：返回可显示地址，加载中为空串 */
-export function useMedia(token: string): string {
-  const [url, setUrl] = useState('')
+/** 未加载完时为 undefined，空字符串表示取图失败或没有地址。 */
+export function useMedia(token: string): string | undefined {
+  const [url, setUrl] = useState<string>()
   useEffect(() => {
     let alive = true
-    setUrl(cache.get(token) ?? '')
+    setUrl(cache.get(token))
     void loadImage(token).then(value => { if (alive) setUrl(value) })
     return () => { alive = false }
   }, [token])

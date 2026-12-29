@@ -1,7 +1,8 @@
 /** 插件拥有的 DSH 启动选择；沿用隔离 DSH_HOME，不修改系统 ~/.dsh。 */
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { dirname, join } from 'node:path'
+import { assertDshPath, reservedPathName } from '@backend/dshPaths'
 import { dshDataDirs } from '@backend/dshRuntimeStore'
 import type { DshWorkbenchSettings } from '@backend/contracts/dsh-workbench'
 
@@ -14,30 +15,10 @@ export function validateDshProfileName(value: unknown, allowReserved = false): s
   if (typeof value !== 'string' || value.length > 64 || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)) {
     throw new Error('非法 profile 名（1–64 位字母、数字、点、下划线或短横线）')
   }
-  if (value.toLowerCase() === 'node_modules' || !allowReserved && value.toLowerCase() === 'desktop') {
+  if (reservedPathName(value) || value.toLowerCase() === 'node_modules' || !allowReserved && value.toLowerCase() === 'desktop') {
     throw new Error(`profile ${JSON.stringify(value)} 为保留名`)
   }
   return value
-}
-
-/** 禁止通过任意一级符号链接访问 profile、备份或隔离 home。缺失的尾部可以安全创建。 */
-export function assertDshPath(root: string, target = root): string {
-  const base = resolve(root)
-  const absolute = resolve(target)
-  const within = relative(base, absolute)
-  if (within === '..' || within.startsWith(`..${sep}`) || isAbsolute(within)) throw new Error('DSH 路径越界')
-  let current = parse(absolute).root
-  for (const segment of absolute.slice(current.length).split(sep).filter(Boolean)) {
-    current = join(current, segment)
-    let stat
-    try { stat = lstatSync(current) }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') break
-      throw error
-    }
-    if (stat.isSymbolicLink()) throw new Error('DSH 配置和备份路径不允许符号链接')
-  }
-  return absolute
 }
 
 /** 同目录临时文件 + fsync + rename；任何失败不覆盖原文件。 */

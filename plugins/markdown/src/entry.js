@@ -28,4 +28,14 @@ applyTheme(initialTheme, builtinThemeCss(initialTheme))
 // 玻璃层必须最后
 import './css/glass.css'
 
-createRoot(document.getElementById('root')).render(createElement(App))
+const root = createRoot(document.getElementById('root'))
+root.render(createElement(App))
+
+// 关闭时卸载编辑器，正在恢复的草稿失效后不会再挂载界面。
+function dispose() {
+  window.removeEventListener('pagehide', dispose)
+  offDestroy?.()
+  root.unmount()
+}
+const offDestroy = (window.enest || window.zapi)?.onDestroy?.(dispose)
+window.addEventListener('pagehide', dispose, { once: true })

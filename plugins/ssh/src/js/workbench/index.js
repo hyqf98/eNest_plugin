@@ -15,7 +15,7 @@ import { sessionTitle } from '../services/display.js'
 import { createLocalExplorer } from '../localExplorer.js'
 import { fileIntent } from '../fileIntent.js'
 import { createWorkspaceNavigation } from '../workspaceNavigation.js'
-import { sshIndexedView, sshLaunchIndex, sshResourceWidget } from '../launch-index.js'
+import { failSshStartup, sshIndexedView, sshLaunchIndex, sshResourceWidget } from '../launch-index.js'
 import { publishResourceState, readSessionResources, lastActiveSessionResource } from '../resource-state.js'
 import { MONITOR_INTERVAL_DEFAULT, MONITOR_INTERVAL_MIN, WARN_THRESHOLD, DANGER_THRESHOLD } from '../constants.js'
 import { createWorkbenchLayout } from './layout.js'
@@ -74,11 +74,6 @@ async function boot() {
     onToolClose: () => dock.close(),
     onToolRefresh: () => dock.loadTool(),
     onToolFilter: () => dock.filterChanged(),
-    onOverviewRefresh: () => overview.ensureOverview(),
-    onResourceWidget: () => sshResourceWidget.open(),
-    onOverviewAction: event => overview.handleAction(event),
-    onOverviewNew: () => void bridge.openProfileForm(null),
-    onOverviewLocal: () => void bridge.openLocal(),
     onFocusToggle: () => toggleFocus(),
     onRightResized: () => requestAnimationFrame(() => bridge.activeSession()?.term?.fit()),
   })
@@ -94,7 +89,13 @@ async function boot() {
 
   /* —— 子模块装配（ctx 上的 getter 延迟取值，解决相互引用）—— */
   const commands = createWorkbenchCommands({ registry, bridge, store, host, mac, prefs, toast, safe, connected, terminalReady, request, inspect, sshIndexedView, navigation, changeView: (...a) => changeView(...a), openTool: id => dock.openTool(id), settings: (...a) => settings(...a), openCommandFile: (...a) => openCommandFile(...a), selectionCommand: (...a) => selectionCommand(...a), fillCommand: (...a) => commands.fillCommand(...a), toggleFocus: () => toggleFocus() })
-  const overview = createOverview({ bridge, store, host, workspace, nodes, onVisibilityChange() { navigation.syncRail(); scheduleLayout() }, prefs, isDisposed: () => state.disposed, error, snapshotSession, get mode() { return state.mode } })
+  const overview = createOverview({
+    bridge, store, host, workspace, nodes, prefs, error, snapshotSession,
+    onVisibilityChange() { navigation.syncRail(); scheduleLayout() },
+    isDisposed: () => state.disposed,
+    get mode() { return state.mode },
+    get settingsOpen() { return state.settingsOpen },
+  })
   // AI 助手：装配即可，面板模块在用户第一次切到「助手」视图时才加载
   createSshAssistant(host)
   const releaseWidgetSources = sshResourceWidget.bindWorkbench({
@@ -109,7 +110,7 @@ async function boot() {
     monitorInterval: () => prefs.monitorInterval,
   })
   const dock = createDock({ bridge, store, host, dock: nodes.dock, request, snapshotSession, safe, toast, connected, changeView: (...a) => changeView(...a), fillCommand: (...a) => commands.fillCommand(...a), inspect, remoteSession, get files() { return files }, get tool() { return state.tool }, set tool(v) { state.tool = v }, get toolData() { return state.toolData }, set toolData(v) { state.toolData = v }, get lastSample() { return state.lastSample }, set lastSample(v) { state.lastSample = v }, get toolRevision() { return state.toolRevision }, set toolRevision(v) { state.toolRevision = v }, get mode() { return state.mode }, get view() { return state.view } })
-  const { settings } = createSettings({ bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error, refreshSyntax, applyMonitorInterval, PREFERENCES, get filePane() { return filePane }, get view() { return state.view }, get settingsOpen() { return state.settingsOpen }, set settingsOpen(v) { state.settingsOpen = v }, paintRight })
+  const { settings } = createSettings({ bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error, refreshSyntax, applyMonitorInterval, PREFERENCES, get filePane() { return filePane }, get view() { return state.view }, get settingsOpen() { return state.settingsOpen }, set settingsOpen(v) { state.settingsOpen = v; overview.syncOverviewVisibility() }, paintRight })
   // AI 助手的「配置供应商」要按分区打开设置页。settings 在这个闭包里，AI 模块拿不到；
   // 挂到桥上（和上面的 bridge.navigate 同一种做法），AI 那边经 globalBridge() 调用，避免两边互相 import
   bridge.openSettingsPage = section => void settings(section)
@@ -155,9 +156,9 @@ async function boot() {
     if (dismissOverlays) navigation.dismissOverlays()
     const showOverview = next === 'overview'
     if (showOverview) next = 'terminal'
-    if (!showOverview) overview.releasePin()
     const settingsPage = main.querySelector('.wb-settings-page'); if (settingsPage) settingsPage.hidden = true
     state.settingsOpen = false
+    if (!showOverview) overview.releasePin()
     if (showOverview || next !== 'terminal') state.focusOnly = false
     state.view = next; app.dataset.view = state.view; document.documentElement.dataset.sshView = state.view
     navigation.setView(state.view)
@@ -256,10 +257,13 @@ async function boot() {
     monitorTime.textContent = `${formatTime.format(nearest.ts)} · ${reading}`
   }
 
-  function resourceMessage(text, retry = false) {
+  function resourceMessage(text, retry = false, loading = false) {
     if (!text && message.hidden) return
     message.hidden = !text
-    message.querySelector('span').textContent = text
+    const caption = message.querySelector('span')
+    caption.classList.toggle('pk-loading-state', loading)
+    caption.classList.toggle('is-compact', loading)
+    caption.textContent = text
     message.querySelector('[data-retry]').hidden = !retry
   }
   message.querySelector('[data-retry]').onclick = sample
@@ -346,7 +350,8 @@ async function boot() {
   }
 
   async function sample() {
-    if (state.disposed || !connected() || state.sampleBusy || document.hidden) return
+    if (state.disposed || !nodes.overview.hidden || state.settingsOpen || state.sampleBusy || document.hidden) return
+    if (!connected() || remoteSession().status !== 'connected') return
     const sessionId = bridge.activeSession().sessionId; state.sampleBusy = true
     refreshButton.disabled = true
     publishResourceState({ loading: true })
@@ -355,12 +360,11 @@ async function boot() {
       if (state.disposed || bridge.activeSession()?.sessionId !== sessionId) return
       state.lastSample = value
       publishResourceState({ sample: value, sampledAt: value.ts || Date.now(), loading: false, error: '' })
-      // The active session feeds its overview row from this same reading (sampleOtherSessions skips it).
-      overview.applySessionSample(bridge.activeSession()?.profileId, value)
-      overview.paintOverview()
+      overview.applySessionSample(bridge.activeSession(), value)
       paintResources(value)
     } catch (e) {
       if (state.disposed || bridge.activeSession()?.sessionId !== sessionId) return
+      overview.applySessionSample(bridge.activeSession(), null)
       publishResourceState({ loading: false, error: e?.message || '资源采集暂不可用' })
       readings.length = 0
       resourceMessage('资源采集暂不可用', true)
@@ -431,7 +435,8 @@ async function boot() {
       state.toolRevision++
       readings.length = 0
       message.title = ''
-      resourceMessage(connected() ? '正在读取服务器资源…' : '连接后显示服务器资源')
+      const loading = connected()
+      resourceMessage(loading ? '正在读取服务器资源…' : '连接后显示服务器资源', false, loading)
       if (session?.kind==='local') localFiles.render(); else void files.refresh()
       void sample()
       if (dock.isOpen()) void dock.loadTool()
@@ -445,14 +450,13 @@ async function boot() {
   sampleTimer = setInterval(() => void sample(), Math.max(MONITOR_INTERVAL_MIN, Number(prefs.monitorInterval) || MONITOR_INTERVAL_DEFAULT))
   // 状态栏右侧的延迟 / 当前目录跟着按键走，会话本身没变时 onWorkspaceChange 不会跑，这里低频补刷。
   statusTimer = setInterval(() => { if (!state.disposed && !document.hidden && connected() && !nodes.statusbar.hidden) paintStatusbar(bridge.activeSession(), store.findProfile(bridge.activeSession()?.profileId)) }, 1000)
-  /** One interval drives the active strip, the other open sessions and the background monitors together. */
+  /** 终端右栏和首页使用同一采样周期，各自在可见时启动采集。 */
   function applyMonitorInterval(ms) {
     const value = Math.max(MONITOR_INTERVAL_MIN, Number(ms) || MONITOR_INTERVAL_DEFAULT)
     prefs.monitorInterval = value
     clearInterval(sampleTimer); sampleTimer = setInterval(() => void sample(), value)
-    overview.applyInterval(value)
+    overview.startSampler()
   }
-  overview.startSampler()
   const transferTimer = setInterval(() => { if (dock.isOpen() && state.tool === 'transfers') void dock.loadTool(true) }, 1000)
   host?.onOut?.(()=>filePane.hide())
   const onHide = () => { if (document.hidden) filePane.hide() }
@@ -484,10 +488,14 @@ async function boot() {
 
   host?.onEnter?.(event => { if (event.code === 'settings') void settings(); else if (event.code === 'files') changeView('files'); else onWorkspaceChange() })
   if (host?.getEnterCode?.() === 'settings') void settings()
+  // 工作区恢复后才有资格提示选择连接。已有会话时占位节点所在容器由终端布局隐藏。
+  const placeholder = document.getElementById('term-empty')
+  placeholder.classList.replace('pk-loading-state', 'pk-empty-state')
+  placeholder.querySelector('span').textContent = '选择连接后开始'
   sshIndexedView.ready()
   void sshLaunchIndex.refresh().catch(() => {})
 }
 
-const start = () => { void boot().catch(error => sshIndexedView.fail(error)) }
+const start = () => { void boot().catch(failSshStartup) }
 if (window.SshWorkbenchBridge) start()
 else window.addEventListener('ssh-workbench-ready', start, { once: true })

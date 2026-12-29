@@ -4,12 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>素描本 · 设置</title>
+    <link rel="stylesheet" href="../lib/loading.css" />
     <link rel="stylesheet" href="./preferences.css" />
     <script type="module" src="./preferences.js"></script>
   </head>
   <body>
     <!-- 内容和书签独立滚动，保存反馈在快照更新时保持挂载。 -->
-    <p id="startup" role="status">正在加载设置…</p>
+    <p id="startup" class="pk-loading-state" role="status">正在加载设置…</p>
     <main id="settings-root" hidden>
       <div class="index">
         <div id="bookmarks" role="tablist" aria-label="设置分组"></div>

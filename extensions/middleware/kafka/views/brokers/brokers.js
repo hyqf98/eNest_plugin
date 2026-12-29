@@ -6,6 +6,7 @@ const rows = document.querySelector('tbody')
 let port, request = 0
 
 function theme(value) {
+  document.documentElement.dataset.runner = value?.runner === 'courier' ? 'courier' : 'sprout'
   document.documentElement.style.colorScheme = value?.dark ? 'dark' : 'light'
   for (const [key, token] of Object.entries(value?.tokens ?? {})) if (/^--[a-z][a-z0-9-]*$/.test(key) && typeof token === 'string') document.documentElement.style.setProperty(key, token)
 }
@@ -13,6 +14,8 @@ function theme(value) {
 function load() {
   if (!port) return
   refresh.disabled = true
+  status.classList.add('pk-loading-state')
+  status.classList.toggle('is-compact', !table.hidden)
   status.textContent = '正在读取集群…'
   port.postMessage({ id: ++request, action: 'overview', input: {} })
 }
@@ -25,6 +28,7 @@ window.addEventListener('message', event => {
     if (data?.type === 'theme') { theme(data.theme); return }
     if (data?.id !== request) return
     refresh.disabled = false
+    status.classList.remove('pk-loading-state', 'is-compact')
     if (data.error) { status.textContent = data.error; return }
     const { value } = data
     const brokers = Array.isArray(value?.brokers) ? value.brokers : []

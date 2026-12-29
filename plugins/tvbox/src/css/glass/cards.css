@@ -108,17 +108,6 @@ html[data-pk-glass] .tb-card-quality.sq {
   color: #fff;
 }
 
-html[data-pk-glass] .tb-card-multisource {
-  top: var(--glass-space-2);
-  right: var(--glass-space-2);
-  padding: 1px var(--glass-space-2);
-  border-radius: var(--glass-radius-2xs);
-  background: rgb(0 0 0 / 0.5);
-  color: rgb(255 255 255 / 0.92);
-  font-size: var(--glass-text-xs);
-  line-height: 16px;
-}
-
 html[data-pk-glass] .tb-card-fallback {
   font-size: var(--glass-text-lg);
   font-weight: var(--glass-weight-bold);
@@ -148,19 +137,6 @@ html[data-pk-glass] .tb-card-remove svg {
 
 html[data-pk-glass] .tb-card-remove:hover {
   background: var(--danger, #c33d3d);
-}
-
-/* ── 骨架屏与加载 ──────────────────────────────────────────── */
-
-html[data-pk-glass] .tb-skeleton-hint,
-html[data-pk-glass] .tb-page-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--glass-space-2);
-  padding: var(--glass-space-5) 0;
-  font-size: var(--glass-text-base);
-  color: var(--text-2);
 }
 
 /* ── 区块标题 ───────────────────────────────────────────────── */

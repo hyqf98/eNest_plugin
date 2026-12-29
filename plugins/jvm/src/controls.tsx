@@ -135,8 +135,9 @@ export function Help({ term, text }: { term: string; text?: string }) {
     </>
   )
 }
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>
+export function Empty({ children, busy = false }: { children: ReactNode; busy?: boolean }) {
+  if (busy) return <div className="pk-loading-state" role="status">{children}</div>
+  return <div className="empty pk-empty-state"><span>{children}</span></div>
 }
 export function Stat({ label, value, term }: { label: string; value: ReactNode; term?: string }) {
   return (

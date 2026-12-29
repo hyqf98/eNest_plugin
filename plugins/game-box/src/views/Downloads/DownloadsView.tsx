@@ -109,7 +109,7 @@ export function DownloadsView() {
           <Button
             size="sm"
             onClick={() => void bulkPause()}
-            disabled={bulkBusy !== '' || activeCount === 0}
+            disabled={bulkBusy !== '' || !taskList.some(task => task.state === 'downloading')}
             aria-label="全部暂停"
           >
             <Glyph icon={Pause} size={13} />
@@ -129,15 +129,15 @@ export function DownloadsView() {
             variant="ghost"
             onClick={() => setClearOpen(true)}
             disabled={bulkBusy !== '' || finishedCount === 0}
-            aria-label="清除已结束"
+            aria-label="清理已结束记录"
           >
             <Glyph icon={Broom} size={13} />
-            <span>清除已结束</span>
+            <span>清理已结束记录</span>
           </Button>
         </div>
       )}
 
-      {bulkBusy !== '' ? <Spinner label={bulkBusy === 'clear' ? '正在清除记录…' : '正在批量调整任务…'} /> : null}
+      {bulkBusy !== '' ? <Spinner compact label={bulkBusy === 'clear' ? '正在清除记录…' : '正在批量调整任务…'} /> : null}
 
       {ordered.length === 0 ? (
         <Empty
@@ -165,7 +165,7 @@ export function DownloadsView() {
         body={pendingRemove
           ? `${pendingRemove.deleteFiles ? '确定要删除下载任务及本地文件吗？' : '确定要移除该任务记录吗？'}（${pendingRemove.task.title}）`
           : ''}
-        confirmLabel={pendingRemove?.deleteFiles ? '删除' : '移除'}
+        confirmLabel={pendingRemove?.deleteFiles ? '删除任务及下载文件' : '移除'}
         danger
         busy={removeBusy}
         onConfirm={() => void confirmRemove()}
@@ -174,9 +174,9 @@ export function DownloadsView() {
 
       <ConfirmDialog
         open={clearOpen}
-        title="清除已结束任务"
+        title="清理已结束记录"
         body={`确定要清除 ${finishedCount} 条已完成或已取消的记录吗？只移除记录，不删除本地文件。`}
-        confirmLabel="清除"
+        confirmLabel="仅清理记录"
         busy={bulkBusy === 'clear'}
         onConfirm={() => void clearFinished()}
         onClose={() => { if (bulkBusy !== 'clear') setClearOpen(false) }}

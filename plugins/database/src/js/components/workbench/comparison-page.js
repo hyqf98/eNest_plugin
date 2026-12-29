@@ -1,3 +1,4 @@
+import { showLoading } from '@db/loading.js'
 import { DbHost, saveTextFile } from '../../api.js'
 import { state, getConnection } from '../../store.js'
 import { structureDiff } from '../../comparison.js'
@@ -265,7 +266,8 @@ export function renderComparison(wb) {
       }
     })
     compareButton.disabled = busy || !sessions.length
-    compareButton.textContent = busy ? '比较中…' : '开始比较'
+    if (busy) showLoading(compareButton, '比较中…')
+    else compareButton.textContent = '开始比较'
     cancelButton.hidden = !busy
     if (busy) {
       cancelButton.disabled = false

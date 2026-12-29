@@ -4,12 +4,16 @@
  * Markdown 预览、相对时间、字数统计等纯函数原样搬运。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { readPickedFile } from '@enest/plugin-kit/file-inputs'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import {
   Button,
   Input,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   MoreMenu,
 } from '../ui/index.jsx'
@@ -59,6 +63,28 @@ function noteTitle(n) {
       ?.replace(/^#+\s*/, '')
       .slice(0, 60) ||
     '未命名笔记'
+  )
+}
+
+// 标题取自正文首行时，摘要从剩余内容开始，单行速记只排一次。
+function NoteSummary({ note }) {
+  const title = noteTitle(note)
+  const text = plainExcerpt(note.text)
+  const heading = plainExcerpt(title)
+  const repeatsTitle = heading && (text === heading || text.startsWith(heading + '\n'))
+  const excerpt = repeatsTitle ? text.slice(heading.length).trimStart() : text
+  return (
+    <div className="note-summary">
+      <div className="note-title">
+        {note.pinned && <span className="pin-glyph" aria-label="已置顶" dangerouslySetInnerHTML={glyph('pin', 12)} />}
+        <span>{title}</span>
+      </div>
+      {excerpt && <div className="note-excerpt">{excerpt}</div>}
+      <div className="note-meta">
+        {note.tags.length > 0 && <span>{note.tags.map(tag => '#' + tag).join(' ')}</span>}
+        <time>{relTime(note.updatedAt)}</time>
+      </div>
+    </div>
   )
 }
 
@@ -120,6 +146,7 @@ function markdown(text) {
 }
 
 const FILTERS = { all: '全部', pinned: '置顶', archive: '归档', trash: '回收站' }
+const FILTER_ICONS = { all: 'file', pinned: 'pin', archive: 'archive', trash: 'trash' }
 const EMPTY_FILTERS = { all: '暂无笔记', pinned: '暂无置顶笔记', archive: '暂无归档笔记', trash: '回收站为空' }
 
 const TEMPLATES = {
@@ -142,6 +169,9 @@ export function App() {
   const [layout, setLayout] = useState('list')
   const [editorOpen, setEditorOpen] = useState(false)
   const [quickText, setQuickText] = useState('')
+  const [recording, setRecording] = useState(false)
+  const quickWrite = useRef(null)
+  const pendingQuickNote = useRef(null)
   const [undo, setUndo] = useState(null)
   const [saveState, setSaveState] = useState('已保存')
   const [noteVersion, setNoteVersion] = useState(0) // 触发列表相对时间刷新
@@ -206,7 +236,9 @@ export function App() {
     if (!readyRef.current) return
     status('保存中…')
     try {
+      if (quickWrite.current) await quickWrite.current
       await kitRef.current.save(KEY, { version: 2, notes: notesRef.current })
+      await kitRef.current.flush()
       status('已保存')
     } catch (e) {
       status('保存失败 · 点击重试')
@@ -383,6 +415,8 @@ export function App() {
     if (selectedRef.current === id) {
       selectedRef.current = ''
       setSelected('')
+      setEditorOpen(false)
+      setLibraryPinned(false)
     }
     undoRef.current = null
     setUndo(null)
@@ -438,7 +472,7 @@ export function App() {
           selectedRef.current = next
           setSelected(next)
         }
-        if (action === 'submit' && selectedRef.current) open(selectedRef.current)
+        if (action === 'submit' && i >= 0) open(list[i].id)
       },
     })
     kitRef.current = kit
@@ -504,9 +538,20 @@ export function App() {
       }
     })
     const offClose = api?.onBeforeClose?.(async () => {
-      await initialized
       clearTimeout(saveTimerRef.current)
-      return persist()
+      await initialized
+      if (quickWrite.current) await quickWrite.current
+      clearTimeout(saveTimerRef.current)
+      if (!readyRef.current) return
+      // 所有等待速记的保存操作共用最终列表，避免慢一步的自动保存覆盖关窗重试。
+      const pending = pendingQuickNote.current
+      if (pending) {
+        notesRef.current = [pending, ...notesRef.current]
+        pendingQuickNote.current = null
+        setNotes(notesRef.current)
+      }
+      await kit.save(KEY, { version: 2, notes: notesRef.current })
+      return kit.flush()
     })
     return () => {
       alive = false
@@ -540,8 +585,7 @@ export function App() {
     try {
       const [file] = await api.localFiles.pick({ kind: 'file', access: 'read' })
       if (!file) return
-      if (file.size > 10e6) throw Error('导入文件不能超过 10 MB')
-      const text = await api.localFiles.read({ handleId: file.id, encoding: 'text', maxBytes: 10000000 })
+      const text = await readPickedFile(api.localFiles, file, { maxBytes: 10e6, tooLarge: '导入文件不能超过 10 MB' })
       if (/\.json$/i.test(file.name)) {
         const data = JSON.parse(text)
         const incoming = Array.isArray(data) ? data : data.notes
@@ -560,13 +604,45 @@ export function App() {
     if (t) create(t[1], t[0])
     e.target.value = ''
   }
-  const onQuickSubmit = (e) => {
-    e.preventDefault()
+  const onQuickSubmit = async (event) => {
+    event.preventDefault()
+    if (!ready || quickWrite.current || !quickText.trim() || event.nativeEvent.isComposing) return
     const text = quickText.trim()
-    if (ready && text) {
-      create(text)
-      setQuickText('')
+    const previousSelection = selectedRef.current
+    const pending = pendingQuickNote.current
+    const note = pending?.text === text ? pending : normalize({ id: uid(), text, color: kitRef.current.settings.defaultColor })
+    pendingQuickNote.current = note
+    const write = async () => {
+      setRecording(true)
+      try {
+        const kit = kitRef.current
+        await kit.save(KEY, { version: 2, notes: notesRef.current })
+        await kit.flush()
+        // 等待期间可能切回桌面编辑了其他笔记。合并后的列表也要收到提交回执。
+        let snapshot, notes
+        do {
+          snapshot = notesRef.current
+          notes = [note, ...snapshot]
+          await api.storage.commit([{ op: 'set', key: KEY, value: { version: 2, notes } }])
+        } while (snapshot !== notesRef.current)
+        pendingQuickNote.current = null
+        notesRef.current = notes
+        setNotes(notes)
+        if (kit.mode === 'quick' && selectedRef.current === previousSelection && !document.querySelector('#editor.open') && visible().some(row => row.id === note.id)) {
+          selectedRef.current = note.id
+          setSelected(note.id)
+        }
+        setQuickText(current => current === quickText ? '' : current)
+        kitRef.current.toast('已记录', 'success')
+      } catch (error) {
+        kitRef.current.toast('记录失败，请重试。' + error.message, 'error')
+      } finally {
+        quickWrite.current = null
+        setRecording(false)
+      }
     }
+    quickWrite.current = write()
+    await quickWrite.current
   }
 
   const returnToLibrary = () => {
@@ -629,10 +705,15 @@ export function App() {
     { key: 'export-md', label: '导出全部 Markdown', onSelect: exportMd },
     { key: 'import', label: '导入…', onSelect: () => void importNotes() },
   ]
+  const compactFilters = !quick && (narrow || editorOpen)
+  const changeTag = next => {
+    tagRef.current = next
+    setTag(next)
+  }
   const hasSearchFilter = Boolean(query.trim() || tag || color)
   const emptyTitle = hasSearchFilter ? '没有匹配的笔记' : EMPTY_FILTERS[filter]
   const emptyHint = hasSearchFilter ? '换个关键词或调整筛选。'
-    : filter === 'all' ? (quick ? '在上方记录一条笔记。' : '新建一条笔记开始记录。') : '切换到「全部」查看其他笔记。'
+    : filter === 'all' ? (quick ? '在下方记录一条笔记。' : '新建一条笔记开始记录。') : '切换到「全部」查看其他笔记。'
 
   return (
     <div className={`app${grid ? ' grid-layout' : ''}${libraryCollapsed ? ' sidebar-collapsed' : ''}`} id="app"
@@ -655,60 +736,68 @@ export function App() {
           <div className="library-head-actions pk-float-tools" role="group" aria-label="笔记工具">
             <Button variant="primary" className="new" id="new" size="sm" aria-label="新建笔记" title="新建笔记" disabled={!ready}
               onClick={() => create()}>
-              <span aria-hidden="true" dangerouslySetInnerHTML={glyph('plus', 16)} />
+              新建
             </Button>
-            <MoreMenu ariaLabel="备忘录操作" items={[
+            <MoreMenu label="笔记库" ariaLabel="笔记库操作" items={[
               ...libraryMenu,
               { sep: true },
               { key: 'settings', label: '备忘录设置', onSelect: () => setSettingsOpen(true) },
             ]} />
           </div>
         </header>
-        <div className="library-command">
-          <form className="quick-composer quick-only" id="quick-form" onSubmit={onQuickSubmit}>
-            <Input id="quick-input" placeholder="记下一句话…" aria-label="快速记录" value={quickText} disabled={!ready}
-              onChange={(e) => setQuickText(e.target.value)} />
-            <Button variant="primary" className="new" type="submit" disabled={!ready || !quickText.trim()}>记录</Button>
-            <MoreMenu ariaLabel="备忘录操作" items={[
-              { key: 'new', label: '新建空白笔记', disabled: !ready, onSelect: () => create() },
-              { key: 'settings', label: '备忘录设置', onSelect: () => setSettingsOpen(true) },
-              { sep: true },
-              ...libraryMenu,
-            ]} />
-          </form>
-          <div className="tabs" id="tabs" aria-label="笔记筛选" role="group" hidden={Boolean(loadError)}>
-            {Object.entries(FILTERS).map(([key, label]) => {
-              const count = countFor(key)
-              return <button key={key} type="button" data-filter={key} aria-pressed={filter === key}
-                className={filter === key ? 'active' : ''} onClick={() => toggleFilter(key)}>
-                {label}{count ? <span className="t-count">{count}</span> : ''}
-              </button>
-            })}
-          </div>
-        </div>
-        <div className="color-filter shell-only" id="color-filter">
-          {loadError ? null : (
-          <button className={`all-dot ${color === '' ? 'chosen' : ''}`} data-color="" aria-label="全部颜色" title="全部颜色"
-            onClick={() => toggleColorFilter('')}>全</button>)}
-          {loadError ? null : colors.map((c) => (
-            <button key={c} className={`dot ${color === c ? 'chosen' : ''}`} data-color={c} style={{ '--swatch': c }}
-              aria-label={`筛选颜色 ${c}`} onClick={() => toggleColorFilter(c)}>
-              {colorCount(c) ? <span className="c-count">{colorCount(c)}</span> : ''}
+        <div className="library-filters">
+          {!compactFilters && <>
+            <div className="library-command">
+              {quick && (tag || color) && <div className="sn-active-filters" aria-label="已选条件">
+                {tag && <Button size="sm" onClick={() => changeTag('')} aria-label={`清除标签 ${tag}`}>#{tag} ×</Button>}
+                {color && <Button size="sm" onClick={() => toggleColorFilter('')} aria-label="清除颜色">
+                  <span className="sn-filter-dot" style={{ '--swatch': color }} />颜色 ×
+                </Button>}
+              </div>}
+              <div className="tabs" id="tabs" aria-label="笔记筛选" role="group" hidden={Boolean(loadError)}>
+                {Object.entries(FILTERS).map(([key, label]) => {
+                  const count = countFor(key)
+                  return <button key={key} type="button" data-filter={key} aria-pressed={filter === key}
+                    className={filter === key ? 'active' : ''} onClick={() => toggleFilter(key)}>
+                    {!compact && !editorOpen && <span aria-hidden="true" dangerouslySetInnerHTML={glyph(FILTER_ICONS[key])} />}
+                    {label}{count || (!compact && !editorOpen) ? <span className="t-count">{count}</span> : null}
+                  </button>
+                })}
+              </div>
+            </div>
+            <div className="color-filter shell-only" id="color-filter">
+              {loadError ? null : (
+              <button className={`all-dot ${color === '' ? 'chosen' : ''}`} data-color="" aria-pressed={color === ''} aria-label="全部颜色" title="全部颜色"
+                onClick={() => toggleColorFilter('')}>全</button>)}
+              {loadError ? null : colors.map((c) => (
+                <button key={c} className={`dot ${color === c ? 'chosen' : ''}`} data-color={c} style={{ '--swatch': c }}
+                  aria-pressed={color === c} aria-label={`筛选颜色 ${c}`} onClick={() => toggleColorFilter(c)}>
+                  {colorCount(c) ? <span className="c-count">{colorCount(c)}</span> : ''}
+                </button>
+              ))}
+            </div>
+          </>}
+          <div className="library-tools shell-only">
+            {compactFilters ? (
+              <LibraryFilterMenu filter={filter} onFilter={toggleFilter} countFor={countFor}
+                color={color} onColor={toggleColorFilter} colorCount={colorCount}
+                tags={tags} tag={tag} onTag={changeTag} />
+            ) : (
+              <select id="tag-filter" aria-label="标签筛选" value={tag} onChange={event => changeTag(event.target.value)}>
+                <option value="">全部标签</option>
+                {tags.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            )}
+            <button id="layout" className="pk-btn" onClick={toggleLayout} title={grid ? '列表视图' : '卡片视图'} aria-label={grid ? '列表视图' : '卡片视图'}>
+              {compactFilters ? <span aria-hidden="true" dangerouslySetInnerHTML={glyph(grid ? 'list' : 'grid')} /> : grid ? '列表视图' : '卡片视图'}
             </button>
-          ))}
-        </div>
-        <div className="library-tools shell-only">
-          <select id="tag-filter" aria-label="标签筛选" value={tag} onChange={(e) => { tagRef.current = e.target.value; setTag(e.target.value) }}>
-            <option value="">全部标签</option>
-            {tags.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <button id="layout" className="pk-btn" onClick={toggleLayout}>{grid ? '列表视图' : '卡片视图'}</button>
-          <select id="template" aria-label="新建模板" onChange={onTemplateChange}>
-            <option value="">从模板新建</option>
-            <option value="meeting">会议记录</option>
-            <option value="checklist">行动清单</option>
-            <option value="idea">想法草稿</option>
-          </select>
+            <select id="template" aria-label="新建模板" onChange={onTemplateChange}>
+              <option value="">从模板新建</option>
+              <option value="meeting">会议记录</option>
+              <option value="checklist">行动清单</option>
+              <option value="idea">想法草稿</option>
+            </select>
+          </div>
         </div>
         <div id="notes" role={rows.length ? 'list' : undefined} className={grid && rows.length ? 'grid' : ''}>
           {loadError ? (
@@ -717,9 +806,9 @@ export function App() {
               <p className="pk-empty-hint">{loadError}</p>
             </div>
           ) : !ready ? (
-            <div className="pk-empty-state" role="status">正在读取笔记…</div>
+            <div className="pk-loading-state" role="status">正在读取笔记…</div>
           ) : !rows.length ? (
-            <div className="pk-empty-state">
+            <div className="pk-empty-state is-compact">
               <strong className="pk-empty-title">{emptyTitle}</strong>
               <p className="pk-empty-hint">{emptyHint}</p>
             </div>
@@ -734,20 +823,10 @@ export function App() {
                   if (e.defaultPrevented || e.isComposing || e.target !== e.currentTarget) return
                   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(n.id) }
                 }}>
-                <div className="note-summary">
-                  <div className="note-title">{n.pinned && <span className="pin-glyph" aria-label="已置顶" dangerouslySetInnerHTML={glyph('pin', 12)} />}<span>{noteTitle(n)}</span></div>
-                  <div className="note-excerpt">{n.text ? plainExcerpt(n.text) : '还没有内容'}</div>
-                  <div className="note-meta">
-                    <span>{n.tags.map((t) => '#' + t).join(' ')}</span>
-                    <time>{relTime(n.updatedAt)}</time>
-                  </div>
-                </div>
+                <NoteSummary note={n} />
                 <div className="pk-row-actions note-actions" onClick={(e) => e.stopPropagation()}>
-                  {!compact && <button type="button" className="pk-iconbtn pk-iconbtn--sm"
-                    aria-label="复制" title="复制内容"
-                    onClick={() => copyNote(n.id)}
-                    dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />}
-                  <MoreMenu
+                  {!compact && <Button size="sm" variant="ghost" onClick={() => copyNote(n.id)}>复制</Button>}
+                  <MoreMenu label="笔记操作"
                     buttonClassName="pk-btn-sm"
                     ariaLabel="更多笔记操作"
                     items={[
@@ -765,13 +844,27 @@ export function App() {
             ))
           )}
         </div>
+        {quick && <form className="quick-composer" id="quick-form" onSubmit={onQuickSubmit}>
+          <Input id="quick-input" placeholder="记下一句话…" aria-label="快速记录" value={quickText} disabled={!ready}
+            onChange={event => {
+              if (!quickWrite.current && !event.target.value.trim()) pendingQuickNote.current = null
+              setQuickText(event.target.value)
+            }} />
+          <Button variant="primary" className="new" type="submit" disabled={!ready || recording || !quickText.trim()}>{recording ? '记录中…' : '记录'}</Button>
+          <MoreMenu label="笔记库" ariaLabel="笔记库操作" items={[
+            { key: 'new', label: '新建空白笔记', disabled: !ready, onSelect: () => create() },
+            { key: 'settings', label: '备忘录设置', onSelect: () => setSettingsOpen(true) },
+            { sep: true },
+            ...libraryMenu,
+          ]} />
+        </form>}
       </section>
       <section className={`editor${editorOpen ? ' open' : ''}`} id="editor" style={{ '--sheet-color': current?.color }}>
-        {!current ? (
+        {!ready && !loadError ? null : !current ? (
           <div className="pk-empty-state" id="editor-empty">
-            <span className="empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={glyph('edit', 26)} />
-            <strong className="pk-empty-title">{loadError ? '暂无笔记可显示' : ready ? '尚未选择笔记' : '正在读取笔记…'}</strong>
-            {ready && !loadError && <p className="pk-empty-hint">{rows.length ? '从左侧选一条，或新建一条。' : '新建一条笔记开始记录。'}</p>}
+            <span className="pk-empty-icon empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={glyph('edit', 26)} />
+            <strong className="pk-empty-title">{loadError ? '暂无笔记可显示' : '尚未选择笔记'}</strong>
+            {ready && !loadError && rows.length > 0 && <p className="pk-empty-hint">从列表选一条，或新建一条。</p>}
             {ready && !loadError && !quick && <Button variant="primary" onClick={() => create()}>新建笔记</Button>}
             {quick && <Button variant="ghost" onClick={returnToLibrary}>返回列表</Button>}
           </div>
@@ -800,10 +893,8 @@ export function App() {
               <span className="spacer"></span>
               {!compact && <button id="pin" className="pk-btn pk-btn-ghost" aria-pressed={current.pinned} onClick={togglePin}>{current.pinned ? '取消置顶' : '置顶'}</button>}
               <button id="preview-toggle" className="pk-btn pk-btn-ghost" aria-pressed={preview} onClick={() => setPreview((p) => !p)}>{preview ? '编辑' : '预览'}</button>
-              <button id="copy" className="pk-iconbtn" aria-label="复制" title="复制"
-                onClick={() => copyNote(current.id)}
-                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
-              <MoreMenu label="更多" ariaLabel="更多笔记操作" buttonClassName="editor-more" items={noteMenu} />
+              <Button id="copy" variant="ghost" size="sm" onClick={() => copyNote(current.id)}>复制</Button>
+              <MoreMenu label="笔记操作" ariaLabel="更多笔记操作" buttonClassName="editor-more" items={noteMenu} />
             </div>
             <div className="document">
               <input id="title" aria-label="笔记标题" placeholder="无标题" maxLength={200} key={'t' + current.id}
@@ -823,7 +914,7 @@ export function App() {
               <button id="undo" className="pk-iconbtn pk-iconbtn--sm" hidden={!undo}
                 aria-label="撤销删除" title="撤销删除" onClick={() => undoDelete()}
                 dangerouslySetInnerHTML={{ __html: pkIcon('undo') }} />
-              <button id="save-state" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => void persist()}>{saveState}</button>
+              <button id="save-state" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => void persist()}>{saveState === '保存中…' && <span className="enest-runner" aria-hidden="true" />}{saveState}</button>
             </div>
           </>
         )}
@@ -838,5 +929,48 @@ export function App() {
         }}
       />
     </div>
+  )
+}
+
+/** 窄窗和编辑器侧栏共用一份筛选菜单，标签和纸色可以叠加。 */
+function LibraryFilterMenu({ filter, onFilter, countFor, color, onColor, colorCount, tags, tag, onTag }) {
+  const active = filter !== 'all' || Boolean(color || tag)
+  const colorNames = ['杏黄', '青绿', '豆沙', '雾蓝', '淡紫']
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="pk-btn sn-filter-button" type="button" data-active={active} aria-label="筛选笔记">
+          <span aria-hidden="true" dangerouslySetInnerHTML={glyph('filter', 14)} />
+          {FILTERS[filter]}
+          {color && <span className="sn-filter-dot" style={{ '--swatch': color }} />}
+          {tag && <span className="sn-filter-tag">#{tag}</span>}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="sn-filter-menu" align="start" aria-label="筛选笔记">
+        {Object.entries(FILTERS).map(([key, label]) => (
+          <DropdownMenuCheckboxItem key={key} checked={filter === key} onSelect={() => onFilter(key)}>
+            {label} · {countFor(key)}
+          </DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>纸张颜色</DropdownMenuLabel>
+        <div className="sn-color-choices">
+          <DropdownMenuCheckboxItem checked={!color} onSelect={() => onColor('')} aria-label="全部颜色">全</DropdownMenuCheckboxItem>
+          {colors.map((value, index) => (
+            <DropdownMenuCheckboxItem key={value} checked={color === value} onSelect={() => onColor(value)}
+              title={colorNames[index]} aria-label={colorNames[index] + ' · ' + colorCount(value)}>
+              <span className="sn-filter-dot" style={{ '--swatch': value }} />
+            </DropdownMenuCheckboxItem>
+          ))}
+        </div>
+        {(tags.length > 0 || tag) && <>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem checked={!tag} onSelect={() => onTag('')}>全部标签</DropdownMenuCheckboxItem>
+          {tags.map(value => (
+            <DropdownMenuCheckboxItem key={value} checked={tag === value} onSelect={() => onTag(tag === value ? '' : value)}>#{value}</DropdownMenuCheckboxItem>
+          ))}
+        </>}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

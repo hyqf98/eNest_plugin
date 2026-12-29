@@ -41,6 +41,19 @@
     return copy
   }
 
+  // 隧道资料只保存本插件的密钥引用，导入外部资料时必须重新填写凭据。
+  function normalizeTunnel(raw) {
+    const tunnel = { enabled: raw?.enabled === true, sshProfileId: String(raw?.sshProfileId || '') }
+    const connection = raw?.connection
+    if (connection?.host && connection.username) {
+      tunnel.connection = {
+        host: String(connection.host).trim(), username: String(connection.username).trim(),
+        port: Number(connection.port || 22), secretRef: String(connection.secretRef || '')
+      }
+    }
+    return tunnel
+  }
+
   function normalizeProfile(raw) {
     const base = defaultProfile()
     if (!raw || typeof raw !== 'object') return null
@@ -61,10 +74,7 @@
       hasPassword: raw.hasPassword === true,
       groupId: typeof raw.groupId === 'string' ? raw.groupId : '',
       tags: Array.isArray(raw.tags) ? raw.tags.slice(0, 8).map(t => String(t).slice(0, 16)) : [],
-      tunnel: {
-        enabled: raw.tunnel?.enabled === true,
-        sshProfileId: String(raw.tunnel?.sshProfileId || '')
-      },
+      tunnel: normalizeTunnel(raw.tunnel),
       viewOnly: raw.viewOnly === true
     }
   }
@@ -146,16 +156,22 @@
 
     const persist = (key, value) => api()?.storage?.set?.(key, value).catch?.(() => {}) ?? Promise.resolve()
 
-    async function saveProfiles(profiles = state.profiles) {
+    async function saveProfiles(profiles = state.profiles, removedId) {
       const storage = api()?.storage
       const value = profiles.map(sanitizeProfile)
       if (storage?.commit) {
-        await storage.commit([{ op: 'set', key: KEYS.profiles, value }])
+        const changes = [{ op: 'set', key: KEYS.profiles, value }]
+        if (removedId) changes.push({ op: 'set', key: KEYS.recent, value: state.recent.filter(r => r.profileId !== removedId) })
+        await storage.commit(changes)
       } else {
         if (!storage?.set || await storage.set(KEYS.profiles, value) === false) throw new Error('连接资料保存失败，请重试。')
         await storage.flush?.()
       }
       state.profiles = profiles
+      if (removedId) {
+        state.recent = state.recent.filter(r => r.profileId !== removedId)
+        if (!storage.commit) await saveRecent()
+      }
       notify()
     }
     async function saveGroups() { await persist(KEYS.groups, state.groups) ; notify() }
@@ -185,9 +201,7 @@
     }
 
     async function removeProfile(id) {
-      await saveProfiles(state.profiles.filter(profile => profile.id !== id))
-      if (state.profiles.length === 0) state.recent = state.recent.filter(r => r.profileId !== id)
-      await saveRecent()
+      await saveProfiles(state.profiles.filter(profile => profile.id !== id), id)
     }
 
     async function upsertGroup(group) {
@@ -225,7 +239,10 @@
         version: 1,
         note: '密码不导出；导入后需重新录入',
         groups: state.groups,
-        profiles: state.profiles.map(p => ({ ...sanitizeProfile(p), password: '' }))
+        profiles: state.profiles.map(p => ({
+          ...sanitizeProfile(p), passwordRef: '',
+          tunnel: { ...p.tunnel, connection: p.tunnel.connection && { ...p.tunnel.connection, secretRef: '' } }, password: ''
+        }))
       }, null, 2)
     }
 
@@ -240,6 +257,7 @@
         else state.groups.push(group)
       }
       for (const profile of profiles) {
+        if (profile.tunnel.connection) profile.tunnel.connection.secretRef = ''
         // 导入的 password 恒为空：hasPassword 保留标记但 ref 清空（需重新录入）
         profile.passwordRef = ''
         const index = state.profiles.findIndex(p => p.id === profile.id || (p.host === profile.host && p.port === profile.port && p.protocol === profile.protocol))

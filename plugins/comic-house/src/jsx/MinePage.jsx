@@ -1,13 +1,21 @@
 import { useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { loadFavorites, removeFavorite, removeHistoryEntry, clearHistory } from '../js/api.js'
+import { removeFavorite, removeHistoryEntry, clearHistory } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
-import { CoverImage } from './widgets.jsx'
+import { CoverImage, RefreshButton } from './widgets.jsx'
 
-/** 我的页：收藏 + 观看历史（时间线），点击续读 */
-export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorites, onRefreshHistory }) {
+/** 我的页：收藏 + 阅读历史（时间线），点击续读 */
+export function MinePage({ searchBox, favorites, history, sources, onOpen, onRefreshFavorites, onRefreshHistory }) {
   const [tab, setTab] = useState('favorites')
   const [busy, setBusy] = useState(false)
+
+  const refresh = async () => {
+    setBusy(true)
+    try {
+      if (tab === 'favorites') await onRefreshFavorites()
+      else await onRefreshHistory()
+    } finally { setBusy(false) }
+  }
 
   const removeFav = async (sourceKey, comicId) => {
     setBusy(true)
@@ -38,16 +46,18 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
 
   return (
     <div className="ch-mine">
-      <div className="ch-browse-tabs">
-        <button className={tab === 'favorites' ? 'ch-seg pk-active' : 'ch-seg'} onClick={() => setTab('favorites')}>
-          收藏{favorites.length ? ` · ${favorites.length}` : ''}
-        </button>
-        <button className={tab === 'history' ? 'ch-seg pk-active' : 'ch-seg'} onClick={() => setTab('history')}>
-          历史{history.length ? ` · ${history.length}` : ''}
-        </button>
+      <div className="ch-mine-head">
+        <div className="ch-filter-picker">
+          <select aria-label="我的内容" value={tab} onChange={event => setTab(event.target.value)}>
+            <option value="favorites">我的收藏 · {favorites.length}</option>
+            <option value="history">阅读历史 · {history.length}</option>
+          </select>
+        </div>
+        <RefreshButton label={tab === 'favorites' ? '刷新收藏' : '刷新阅读历史'} disabled={busy} onClick={refresh} />
         {tab === 'history' && history.length > 0 && (
-          <button className="pk-iconbtn pk-iconbtn--sm ch-danger" title="清空观看历史" aria-label="清空" onClick={() => { if (confirm('清空全部观看历史？')) void doClearHistory() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+          <button className="pk-iconbtn pk-iconbtn--sm ch-danger" title="清空阅读历史" aria-label="清空阅读历史" onClick={() => { if (confirm('清空全部阅读历史？')) void doClearHistory() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
         )}
+        {searchBox}
       </div>
 
       {tab === 'favorites' ? (
@@ -88,7 +98,7 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
   )
 }
 
-/** 观看历史时间线：今天/昨天/本周/更早，卡片带源名+章节+页码，点击续读 */
+/** 阅读历史时间线：今天/昨天/本周/更早，卡片带源名+章节+页码，点击续读 */
 function HistoryTimeline({ history, sourceNameOf, onOpen, onRemove, busy }) {
   const groups = groupByTime(history)
   return (

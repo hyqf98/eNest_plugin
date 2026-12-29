@@ -77,8 +77,8 @@ export function DetailPage({ params, onBack, onPlay }) {
       <div className="tb-page-toolbar">
         <button className="pk-iconbtn pk-iconbtn--sm" title="返回" aria-label="返回" onClick={onBack} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
         <span className="tb-page-toolbar-title">影片详情</span>
-        {loading ? <span className="tb-muted">加载中…</span> : null}
       </div>
+      {loading && !detail && <div className="pk-loading-state" role="status">正在加载影片详情…</div>}
       <ErrorBox error={error} onRetry={() => setDetail(null)} />
       {detail ? (
         <>
@@ -116,12 +116,12 @@ export function DetailPage({ params, onBack, onPlay }) {
                       </button>
                     ) : null}
                   </>
-                ) : <span className="tb-muted">暂无播放资源</span>}
+                ) : <span className="pk-empty-state is-compact"><span>暂无播放资源</span></span>}
                 <button className={`pk-btn${fav ? ' is-fav' : ''}`} onClick={doToggleFav}>
                   <span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
                   {fav ? '已收藏' : '收藏'}
                 </button>
-                <button className="pk-btn" onClick={findSame} disabled={sameLoading}>{sameLoading ? '查找中…' : '换源'}</button>
+                <button className="pk-btn" onClick={findSame} disabled={sameLoading}>{sameLoading ? <><span className="enest-runner" aria-hidden="true" />查找中…</> : '换源'}</button>
               </div>
             </div>
           </div>
@@ -172,7 +172,7 @@ export function DetailPage({ params, onBack, onPlay }) {
                     </button>
                   ))}
                 </div>
-              ) : <span className="tb-muted">没有找到同名片源</span>}
+              ) : <div className="pk-empty-state is-compact"><span>没有找到同名片源</span></div>}
             </>
           ) : null}
         </>

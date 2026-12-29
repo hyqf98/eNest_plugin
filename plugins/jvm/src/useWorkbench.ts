@@ -41,6 +41,8 @@ export function useWorkbench() {
   const [list, update] = useState<Record<string, Discovery>>({})
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [loading, load] = useState('')
+  const [discoveryError, markFailure] = useState('')
+  const [importedAt, markImport] = useState(0)
   const [status, notice] = useState('')
   const [error, report] = useState('')
   const [session, setSession] = useState<Session>()
@@ -78,15 +80,26 @@ export function useWorkbench() {
     showJob(undefined)
   }
   const refresh = useCallback(
-    async (source: string, action: () => Promise<Discovery> = () => call('list', source)) => {
+    async (
+      source: string,
+      action: () => Promise<Discovery> = () => call('list', source),
+      onError: (error: unknown) => void = fail,
+    ) => {
       const token = ++ticket.current
       load('正在查找 Java 应用…')
       clear()
       try {
         const data = await action()
-        if (token === ticket.current) update((old) => ({ ...old, [source]: data }))
+        if (token !== ticket.current) return false
+        update((old) => ({ ...old, [source]: data }))
+        if (source === 'local') markFailure('')
+        return true
       } catch (e) {
-        if (token === ticket.current) fail(e)
+        if (token === ticket.current) {
+          if (source === 'local') markFailure(errorText(e))
+          onError(e)
+        }
+        return false
       } finally {
         if (token === ticket.current) load('')
       }
@@ -125,6 +138,7 @@ export function useWorkbench() {
       const result = value.result
       const old = active.current
       if (value.type === 'import') {
+        markImport(Date.now())
         const previous = old?.heap
         if (old?.mode !== 'file') void call('close').catch(fail)
         reset({
@@ -176,8 +190,15 @@ export function useWorkbench() {
       if (event === 'jvm.lost' || event === 'backend.exit') {
         const source = event === 'jvm.lost' ? data.source : undefined
         update((old) => Object.fromEntries(Object.entries(old).filter(([id]) => source && id !== source)))
-        if (!source || source === active.current?.target.source) {
-          if (active.current?.mode !== 'file') stop(true)
+        if (active.current?.mode === 'file' || !active.current) {
+          if (!source && task.current) {
+            release()
+            report('诊断任务已中断，请重新导入文件。')
+          }
+          return
+        }
+        if (!source || source === active.current.target.source) {
+          stop(true)
           release()
           setReplay(0)
           report('采集连接已断开，当前保留断开前的数据。请刷新列表并重新选择应用。')
@@ -265,7 +286,7 @@ export function useWorkbench() {
   async function disconnect(id: string) {
     await call('disconnect', id)
     update((old) => Object.fromEntries(Object.entries(old).filter(([key]) => key !== id)))
-    if (session?.target.source === id) {
+    if (active.current?.target.source === id) {
       reset()
       release()
     }
@@ -298,6 +319,8 @@ export function useWorkbench() {
     refresh,
     attach,
     list,
+    discoveryError,
+    importedAt,
     rate,
     changeRate,
     stale,
@@ -316,7 +339,9 @@ export function useWorkbench() {
     fail,
     loading,
     cancel: () => call('cancel', job?.id).catch(fail),
-    pause: () => call<boolean>('pause', session?.id, !paused).then(pause).catch(fail),
+    pause: () => call<boolean>('pause', session?.id, !paused).then(value => {
+      if (active.current?.id === session?.id) pause(value)
+    }).catch(fail),
     sample: () => call('sample', session?.id).catch(fail),
   }
 }

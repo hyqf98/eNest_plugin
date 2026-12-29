@@ -24,7 +24,7 @@
   z-index: 1;
   display: grid;
   grid-template-columns: var(--mw-rail-width) var(--mw-side-clamped) minmax(0, 1fr);
-  gap: var(--wb-frame-gap, 8px);
+  gap: 6px;
   padding: 0;
   min-block-size: 0;
   min-inline-size: 0;
@@ -36,7 +36,7 @@
 #app .mw-frame > .mw-rail { grid-column: 1; grid-row: 1; }
 #app .mw-frame > .mw-side { grid-column: 2; grid-row: 1; }
 #app .mw-frame > .content { grid-column: 3; grid-row: 1; }
-/* 拖宽把手：6px 宽、透明，居中压在连接列与主区之间的 8px 缝上；悬停时中间 2px 竖条变强调色 */
+/* 拖宽把手：6px 宽、透明，占连接列与主区之间的 6px 缝；悬停时中间 2px 竖条变强调色 */
 #app .mw-frame > .tree-resizer {
   position: absolute;
   z-index: 3;
@@ -44,7 +44,7 @@
   grid-row: auto;
   top: 0;
   bottom: 0;
-  left: calc(var(--mw-rail-width) + var(--wb-frame-gap, 8px) + var(--mw-side-clamped) + (var(--wb-frame-gap, 8px) - 6px) / 2);
+  left: calc(var(--mw-rail-width) + 6px + var(--mw-side-clamped));
   width: 6px;
   height: auto;
   align-self: auto;
@@ -53,8 +53,8 @@
   transition: left var(--wb-feedback);
 }
 #app.is-resizing .mw-frame > .tree-resizer { transition: none; }
-/* 只有工作标签页收起侧栏时保留竖向工具栏。连接首页隐藏同一侧栏，但使用整行导航。 */
-#app.navigation-hidden:not(.navigation-compact, .connection-home) .mw-frame { grid-template-columns: var(--mw-rail-width) 0px minmax(0, 1fr); }
-#app.navigation-hidden:not(.navigation-compact, .connection-home) .mw-frame > .content { grid-column: 2 / 4; }
-#app.navigation-hidden:not(.navigation-compact) .mw-frame > .mw-side { opacity: 0; visibility: hidden; }
+/* 工作标签页收起连接树后合并右侧两列，首页单独定义两列。 */
+#app.navigation-hidden:not(.navigation-compact, .connection-home) .mw-frame { grid-template-columns: var(--mw-rail-width) minmax(0, 1fr); }
+#app.navigation-hidden:not(.navigation-compact, .connection-home) .mw-frame > .content { grid-column: 2; }
+#app.navigation-hidden:not(.navigation-compact) .mw-frame > .mw-side { display: none; }
 #app.navigation-hidden:not(.navigation-compact) .mw-frame > .tree-resizer { opacity: 0; visibility: hidden; }

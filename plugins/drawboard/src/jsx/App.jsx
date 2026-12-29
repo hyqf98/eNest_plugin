@@ -3,10 +3,10 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PluginKit from '@enest/plugin-kit'
-import { bindFileInput } from '@enest/plugin-kit/file-inputs'
+import { bindFileInput, readPickedFile } from '@enest/plugin-kit/file-inputs'
 import { modLabel } from '@enest/plugin-kit/workbench'
 import { CanvasStage } from './CanvasStage.jsx'
-import { ToolDock, ToolIcon } from './ToolDock.jsx'
+import { ToolDock } from './ToolDock.jsx'
 import { TOOLS } from '../js/toolset.mjs'
 import { DraftTabs } from './DraftTabs.jsx'
 import { ColorDock } from './ColorDock.jsx'
@@ -14,7 +14,8 @@ import { DraftPanel } from './DraftPanel.jsx'
 import { openCascadeMenu } from './CascadeMenu.jsx'
 import { MenuColorPicker, MenuSlider } from './MenuWidgets.jsx'
 import { TextEditOverlay } from './TextEditOverlay.jsx'
-import { SettingsDialog, SettingsFab } from './SettingsDialog.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
+import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, MoreMenu } from '../ui/index.jsx'
 import { contentBBox, cloneObjects, makeText, translateObject, uid } from '../js/objects.mjs'
 import { makeViewport, fitToContent, panBy, screenToWorld, zoomAt, ZOOM_STEP } from '../js/viewport.mjs'
 import { THEMES, normalizeSettings, resolveInkColor } from '../js/theme.mjs'
@@ -25,8 +26,9 @@ import { registerDrawboardMcp } from '../js/mcp.mjs'
 import { createDesktopController, DESKTOP_SETTING } from '../js/desktopController.mjs'
 
 const UNDO_LIMIT = 50
+const compactViewport = () => window.matchMedia('(max-width: 780px)').matches
 const SHORTCUTS = new Map(TOOLS.map(([name, , hint]) => [hint.toLowerCase(), name]))
-const toolItems = TOOLS.map(([key, label, hint]) => ({ key, label, hint, icon: <ToolIcon name={key} size={15} /> }))
+const toolItems = TOOLS.map(([key, label, hint]) => ({ key, label, hint }))
 
 export function App() {
   const kitRef = useRef(null)
@@ -64,6 +66,18 @@ export function App() {
   const settingsRef = useRef(settings); settingsRef.current = settings
   const [spaceDown, setSpaceDown] = useState(false)
   const [draftsOpen, setDraftsOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [compact, setCompact] = useState(compactViewport)
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 780px)')
+    const onChange = event => { setCompact(event.matches); setToolsOpen(false) }
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+  const [confirmation, setConfirmation] = useState(null)
+  const [draftSaving, setDraftSaving] = useState(false)
+  const [draftError, setDraftError] = useState('')
+  const draftWrite = useRef(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -98,6 +112,7 @@ export function App() {
   }, [selection])
 
   const commitObjects = useCallback((mutator, { snapshot: snap = true } = {}) => {
+    if (draftWrite.current) return
     if (snap) snapshot()
     const objects = objectsRef.current
     const result = mutator(objects)
@@ -107,6 +122,7 @@ export function App() {
   }, [snapshot, notifyObjects])
 
   const syncDraftDoc = useCallback(() => {
+    if (draftWrite.current) return
     const id = activeIdRef.current
     const next = draftsRef.current.map((d) => (d.id === id ? { ...d, objects: objectsRef.current, updatedAt: Date.now() } : d))
     draftsRef.current = next
@@ -127,6 +143,7 @@ export function App() {
   /* ---------- 撤销/重做 ---------- */
 
   const undo = useCallback(() => {
+    if (draftWrite.current) return
     const snap = undoRef.current.pop()
     if (!snap) return
     redoRef.current.push({ objects: JSON.parse(JSON.stringify(objectsRef.current)), selection: [...selection] })
@@ -136,6 +153,7 @@ export function App() {
   }, [selection, notifyObjects, syncDraftDoc])
 
   const redo = useCallback(() => {
+    if (draftWrite.current) return
     const snap = redoRef.current.pop()
     if (!snap) return
     undoRef.current.push({ objects: JSON.parse(JSON.stringify(objectsRef.current)), selection: [...selection] })
@@ -209,9 +227,9 @@ export function App() {
         el.onerror = () => reject(new Error('图片无法解析'))
         el.src = dataUrl
       })
-      if (targetId !== activeIdRef.current) return false
+      if (draftWrite.current || targetId !== activeIdRef.current) return false
       const blobId = await putImageBlob(kitRef.current, dataUrl)
-      if (targetId !== activeIdRef.current) return false
+      if (draftWrite.current || targetId !== activeIdRef.current) return false
       const scale = desktop ? Math.min(1, 640 / img.naturalWidth) : Math.min(1, 640 / img.naturalWidth,
         bounds.width * .72 / (img.naturalWidth * vpRef.current.zoom), bounds.height * .8 / (img.naturalHeight * vpRef.current.zoom))
       const w = img.naturalWidth * scale, h = img.naturalHeight * scale
@@ -291,7 +309,7 @@ export function App() {
       return el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.isContentEditable)
     }
     const onKeyDown = (e) => {
-      if (isTyping(e) || settingsOpen || e.defaultPrevented || e.isComposing) return
+      if (isTyping(e) || settingsOpen || confirmation || e.defaultPrevented || e.isComposing) return
       const mod = e.metaKey || e.ctrlKey
       if (e.code === 'Space' && e.target?.closest?.('button,[role=tab]')?.matches(':focus-visible')) return
       if (e.code === 'Space') { setSpaceDown(true); e.preventDefault(); return }
@@ -301,7 +319,10 @@ export function App() {
       if (mod && e.key.toLowerCase() === 'v') { if (clipRef.current.length) { e.preventDefault(); pasteInternal() } return }
       if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); setTool('select'); setSelection(objectsRef.current.filter((o) => o.kind !== 'erase').map((o) => o.id)); return }
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelection(); return }
-      if (e.key === 'Escape') { setDraftsOpen(false); setSelection([]); setEditing(null); return }
+      if (e.key === 'Escape') {
+        if (draftsOpen || toolsOpen) { setDraftsOpen(false); setToolsOpen(false); return }
+        setSelection([]); setEditing(null); return
+      }
       if (e.key.startsWith('Arrow') && selection.length) {
         e.preventDefault()
         const step = e.shiftKey ? 10 : 2
@@ -333,7 +354,7 @@ export function App() {
 
   const onCanvasContextMenu = (e) => {
     e.preventDefault()
-    if (!ready) return
+    if (!ready || draftWrite.current) return
     const menuTool = key => {
       const item = toolItems.find(entry => entry.key === key)
       return tool === key ? { ...item, label: `✓ ${item.label}` } : item
@@ -351,27 +372,27 @@ export function App() {
     // 选择是一级项：它是「调整已画内容」的入口，和绘制工具平级，不该藏在子菜单里
     items.push(menuTool('select'))
     // 叫「笔迹」而不是「画笔」：下面那个「画笔」子菜单是调粗细的，两个都叫画笔会分不清
-    items.push({ key: 'tools', label: '笔迹', icon: <ToolIcon name="pen" />, children: [
+    items.push({ key: 'tools', label: '笔迹', children: [
       ...['pen', 'highlighter', 'eraser'].map(menuTool),
-      { key: 'eraser-partial', label: `${tool === 'eraser-partial' ? '✓ ' : ''}局部橡皮`, hint: '⇧E', icon: <ToolIcon name="eraser" /> },
+      { key: 'eraser-partial', label: `${tool === 'eraser-partial' ? '✓ ' : ''}局部橡皮`, hint: '⇧E' },
     ] })
-    items.push({ key: 'shapes', label: '图形', icon: <ToolIcon name="rect" />, children: ['rect', 'ellipse', 'line', 'arrow'].map(menuTool) })
+    items.push({ key: 'shapes', label: '图形', children: ['rect', 'ellipse', 'line', 'arrow'].map(menuTool) })
     items.push(
       menuTool('text'),
-      { key: 'insert', label: '插入', hint: 'I', icon: <ToolIcon name="image" />, children: [
-        { key: 'pickImage', label: '插入图片…', hint: `${modLabel()}V 粘贴`, icon: <ToolIcon name="image" /> },
+      { key: 'insert', label: '插入', hint: 'I', children: [
+        { key: 'pickImage', label: '插入图片…', hint: `${modLabel()}V 粘贴` },
       ] },
-      { key: 'colorMenu', label: '颜色', icon: <span className="db-menu-color-dot" style={{ background: currentInk }} />, children: [
+      { key: 'colorMenu', label: '颜色', children: [
         { key: 'palette', label: '选择墨色', widget: () => <MenuColorPicker palette={theme.palette} current={resolveInkColor(settingsRef.current, theme, tool)} onPick={color => setSettings(previous => ({ ...previous, color }))} /> },
         { key: 'paletteAuto', label: '跟随主题墨色', hint: '自动', onClick: () => setSettings((s) => ({ ...s, color: null })) },
       ] },
-      { key: 'brushMenu', label: '画笔', icon: <ToolIcon name="pen" />, children: [
+      { key: 'brushMenu', label: '画笔', children: [
         { key: 'penWidth', label: '钢笔粗细', widget: () => <MenuSlider label="钢笔粗细" value={settingsRef.current.strokeWidth} min={0.5} max={12} step={0.5} onChange={(v) => setSettings((s) => ({ ...s, strokeWidth: v }))} format={(v) => `${v}px`} /> },
         { key: 'hlWidth', label: '荧光笔粗细', widget: () => <MenuSlider label="荧光笔粗细" value={settingsRef.current.highlightWidth} min={8} max={36} step={2} onChange={(v) => setSettings((s) => ({ ...s, highlightWidth: v }))} format={(v) => `${v}px`} /> },
         { key: 'eraserWidth', label: '橡皮大小', widget: () => <MenuSlider label="橡皮大小" value={settingsRef.current.eraserSize} min={8} max={64} step={2} onChange={(v) => setSettings((s) => ({ ...s, eraserSize: v }))} format={(v) => `${v}px`} /> },
       ] },
       { sep: true },
-      { key: 'canvas', label: '画布', icon: <ToolIcon name="image" />, children: [
+      { key: 'canvas', label: '画布', children: [
         { key: 'copyPng', label: '复制画布 PNG', disabled: busy },
         { key: 'exportPng', label: '导出 PNG（纸色）', disabled: busy },
         { key: 'exportPngT', label: '导出 PNG（透明底）', disabled: busy },
@@ -391,7 +412,7 @@ export function App() {
       else if (key === 'exportPng') void exportImage('png')
       else if (key === 'exportPngT') void exportImage('pngT')
       else if (key === 'exportJpg') void exportImage('jpg')
-      else if (key === 'clear') clearDraft()
+      else if (key === 'clear') confirmDraftAction('clear', draftsRef.current.find(draft => draft.id === activeIdRef.current))
       else if (key === 'eraser-partial' || toolItems.some(entry => entry.key === key)) setTool(key)
     })
   }
@@ -482,6 +503,7 @@ export function App() {
   /* ---------- 草稿管理 ---------- */
 
   const switchDraft = useCallback((id) => {
+    if (draftWrite.current) return
     const target = drafts.find((d) => d.id === id)
     if (!target || id === activeId) return
     // 当前草稿回写
@@ -501,6 +523,7 @@ export function App() {
   }, [drafts, activeId, notifyObjects])
 
   const createDraft = useCallback(() => {
+    if (draftWrite.current) return
     const draft = makeDraft(`草稿 ${drafts.length + 1}`)
     const next = [...drafts.map((d) => (d.id === activeId ? { ...d, objects: JSON.parse(JSON.stringify(objectsRef.current)), viewport: vpRef.current } : d)), draft]
     draftsRef.current = next
@@ -516,16 +539,18 @@ export function App() {
   }, [drafts, activeId, notifyObjects])
 
   const duplicateDraft = useCallback((id) => {
+    if (draftWrite.current) return
     const src = drafts.find((d) => d.id === id)
     if (!src) return
     const copy = { ...makeDraft(`${src.name} 副本`), objects: structuredClone(id === activeId ? objectsRef.current : src.objects), viewport: id === activeId ? vpRef.current : src.viewport }
-    const next = [...drafts, copy]
+    const next = [...drafts.map(draft => draft.id === activeId ? { ...draft, objects: objectsRef.current, viewport: vpRef.current } : draft), copy]
     draftsRef.current = next
     setDrafts(next)
     persistRef.current?.saveData({ version: 1, activeId, drafts: next })
   }, [drafts, activeId])
 
   const renameDraft = useCallback((id, name) => {
+    if (draftWrite.current) return
     setDrafts((prev) => {
       const next = prev.map((d) => (d.id === id ? { ...d, name } : d))
       draftsRef.current = next
@@ -534,25 +559,59 @@ export function App() {
     })
   }, [activeId])
 
-  const deleteDraft = useCallback((id) => {
-    if (drafts.length <= 1) { kitRef.current?.toast('至少保留一个草稿', 'error'); return }
-    setDrafts((prev) => {
-      const next = prev.filter((d) => d.id !== id)
-      const nextActive = id === activeId ? next[0].id : activeId
+  function confirmDraftAction(kind, draft) {
+    if (!draft) return
+    setDraftError('')
+    setConfirmation({ kind, id: draft.id, name: draft.name })
+  }
+
+  async function confirmDraftChange() {
+    if (!confirmation || draftWrite.current) return
+    const { kind, id } = confirmation
+    const current = activeIdRef.current
+    if (kind === 'clear') {
+      if (id === current) clearDraft()
+      setConfirmation(null)
+      return
+    }
+    const all = draftsRef.current
+    const index = all.findIndex(draft => draft.id === id)
+    if (all.length <= 1 || index === -1) {
+      setDraftError('至少保留一份草稿，请重新打开列表核对。')
+      return
+    }
+    const next = all.filter(draft => draft.id !== id).map(draft => (
+      draft.id === current ? { ...draft, objects: objectsRef.current, viewport: vpRef.current } : draft
+    ))
+    const target = id === current ? next[Math.min(index, next.length - 1)] : null
+    setDraftError('')
+    setDraftSaving(true)
+    // 提交期锁住文档写入，等待储存回执再换页。失败时保留原草稿与撤销栈。
+    const write = persistRef.current.commitData({ version: 1, drafts: next, activeId: target?.id ?? current })
+    draftWrite.current = write
+    try {
+      await write
       draftsRef.current = next
-      if (id === activeId) {
-        activeIdRef.current = nextActive
+      setDrafts(next)
+      if (target) {
+        activeIdRef.current = target.id
         selectionRef.current = []
-        setActiveId(nextActive)
-        objectsRef.current = JSON.parse(JSON.stringify(next[0].objects || []))
-        undoRef.current = []; redoRef.current = []; setUndoTick(tick => tick + 1)
-        setVp(next[0].viewport || makeViewport())
-        setSelection([]); notifyObjects()
+        objectsRef.current = structuredClone(target.objects)
+        undoRef.current = []; redoRef.current = []; setUndoTick(value => value + 1)
+        setEditing(null)
+        setSelection([])
+        setActiveId(target.id)
+        setVp(target.viewport || makeViewport())
+        notifyObjects()
       }
-      persistRef.current?.saveData({ version: 1, activeId: nextActive, drafts: next })
-      return next
-    })
-  }, [drafts, activeId, notifyObjects])
+      setConfirmation(null)
+    } catch (error) {
+      setDraftError(error.message || '删除失败，请重试。')
+    } finally {
+      draftWrite.current = null
+      setDraftSaving(false)
+    }
+  }
 
   /* ---------- 初始化 ---------- */
 
@@ -590,8 +649,12 @@ export function App() {
     })().catch(error => { if (!disposed) { setLoadError(error.message || '草稿读取失败'); kit.toast('草稿未能读取，已停止写入，请重新打开画板。', 'error') } })
 
     const flushOnHide = () => { void persist.flush().catch(error => kit.toast(`保存失败：${error.message}`, 'error')) }
-    const offBeforeClose = kit.api?.onBeforeClose?.(() => persist.flush())
-    const offBeforeSuspend = kit.api?.onBeforeSuspend?.(() => persist.flush())
+    const flushForLifecycle = async () => {
+      if (draftWrite.current) await draftWrite.current
+      await persist.flush()
+    }
+    const offBeforeClose = kit.api?.onBeforeClose?.(flushForLifecycle)
+    const offBeforeSuspend = kit.api?.onBeforeSuspend?.(flushForLifecycle)
     const offSaveRequested = kit.api?.onSaveRequested?.(() => persist.flush())
     window.addEventListener('beforeunload', flushOnHide)
     return () => {
@@ -613,7 +676,7 @@ export function App() {
       objectsRef, draftsRef, activeIdRef, selectionRef, imagesRef, settingsRef, vpRef,
       undoRef, redoRef, kitRef, persistRef,
       setDrafts, setSelection, setActiveId, setVp, setImages, setUndoTick,
-      notifyObjects, persistNow,
+      notifyObjects, persistNow, draftWrite,
     })
   }
 
@@ -638,15 +701,16 @@ export function App() {
         images: Object.fromEntries(imageKeys.flatMap(key => imagesRef.current.has(key) ? [[key, imagesRef.current.get(key).src]] : [])) }
     },
     settingsChange: patch => { const next = normalizeSettings({ ...settingsRef.current, ...patch }); settingsRef.current = next; setSettings(next) },
-    async apply(next) { commitObjects(() => next); setSelection([]); syncDraftDoc(); await persistRef.current.flush() },
+    async apply(next) { if (draftWrite.current) throw new Error('草稿正在删除，请稍后重试'); commitObjects(() => next); setSelection([]); syncDraftDoc(); await persistRef.current.flush() },
     flush: () => persistRef.current.flush(),
     undo, redo, clear: clearDraft,
     export: () => exportImage('pngT'),
     async importImage() {
       const [file] = await window.enest.localFiles.pick({ kind: 'file', access: 'read', multiple: false })
       if (!file) return false
-      if (file.kind !== 'file' || file.size > 6 * 1024 * 1024) throw new Error('请选择 6 MB 以内的图片')
-      const data = await window.enest.localFiles.read({ handleId: file.id, encoding: 'dataUrl', maxBytes: 6 * 1024 * 1024 })
+      const data = await readPickedFile(window.enest.localFiles, file, {
+        encoding: 'dataUrl', maxBytes: 6 * 1024 * 1024, tooLarge: '请选择 6 MB 以内的图片',
+      })
       if (!/^data:image\/(png|jpeg|webp|gif);base64,/.test(data)) throw new Error('请选择 PNG、JPEG、WebP 或 GIF 图片')
       // 桌面画布以屏幕中心为原点，不沿用主窗口上次平移的偏移。
       if (!await importImageDataUrl(data, null, true)) throw new Error('图片导入失败')
@@ -701,6 +765,7 @@ export function App() {
       setDesktopEnabled(enabled)
     } catch (error) {
       if (enabled) await controller.stop()
+      else await controller.open().catch(() => {})
       setDesktopStatus(previous => ({ ...previous, error: error.message }))
       kitRef.current?.toast(error.message, 'error')
     } finally { setDesktopPending(false) }
@@ -737,16 +802,20 @@ export function App() {
     const bounds = stageRef.current?.getBoundingClientRect()
     if (bounds) setVp(prev => zoomAt(prev, bounds.width / 2, bounds.height / 2, factor))
   }
-  // 预留左侧浮动工具栏的空间，窄窗也能完整展示选区。
+  // 适配窗口时避开悬浮的画笔、草稿夹和缩放控件。
   const focusContent = useCallback((selectedOnly = false) => {
     const bounds = stageRef.current?.getBoundingClientRect()
     if (!bounds?.width || !bounds.height) return
     const objects = objectsRef.current.filter(object => object.kind !== 'erase' && (!selectedOnly || selectionRef.current.includes(object.id)))
     const bbox = contentBBox(objects, 24)
     if (!bbox) return
-    const left = (stageRef.current.querySelector('.db-tool-dock')?.offsetWidth ?? 0) + 14
-    const next = fitToContent(vpRef.current, bbox, bounds.width - left, bounds.height, { padding: Math.min(44, bounds.height * .08) })
-    const viewport = { ...next, x: next.x + left }
+    const left = (compactViewport() ? 0 : stageRef.current.querySelector('.db-tool-dock')?.offsetWidth ?? 0) + 14
+    const inset = Math.min(56, bounds.height * .18)
+    const width = bounds.width - left
+    const height = bounds.height - 2 * inset
+    if (width <= 0) return
+    const next = fitToContent(vpRef.current, bbox, width, height, { padding: Math.min(20, width * .06, height * .06) })
+    const viewport = { ...next, x: next.x + left, y: next.y + inset }
     fittedView.current = { viewport, selectedOnly }
     setVp(viewport)
   }, [])
@@ -797,10 +866,28 @@ export function App() {
     return () => { delete window.__drawboardDemo }
   }, [ready, theme, notifyObjects, syncDraftDoc, focusContent])
 
+  const exportItems = [
+    { key: 'copy', label: '复制画布', disabled: busy, onSelect: () => void copyPng() },
+    { key: 'png', label: '导出 PNG（纸色）', disabled: busy, onSelect: () => void exportImage('png') },
+    { key: 'pngT', label: '导出 PNG（透明）', disabled: busy, onSelect: () => void exportImage('pngT') },
+    { key: 'jpg', label: '导出 JPG', disabled: busy, onSelect: () => void exportImage('jpg') },
+  ]
+  const [sizeKey, sizes] = tool.startsWith('eraser') ? ['eraserSize', [8, 16, 24, 32, 48, 64]]
+    : tool === 'highlighter' ? ['highlightWidth', [8, 12, 18, 24, 30, 36]] : ['strokeWidth', [1, 2, 3, 5, 8, 12]]
+  const widthItems = sizes.map(size => ({ key: String(size), as: 'check', label: size + ' 像素', checked: settings[sizeKey] === size,
+    onCheckedChange: () => setSettings(previous => ({ ...previous, [sizeKey]: size })) }))
+  const viewControls = <>
+    {selection.length > 0 && <Button className="db-action" onClick={() => focusContent(true)}>聚焦选区</Button>}
+    <Button className="db-action" onClick={() => zoomBy(1 / ZOOM_STEP)}>缩小</Button>
+    <span className="db-zoom-value" aria-label="缩放比例">{Math.round(vp.zoom * 100)}%</span>
+    <Button className="db-action" onClick={() => zoomBy(ZOOM_STEP)}>放大</Button>
+    <Button className="db-action" onClick={() => focusContent()}>适配</Button>
+  </>
+
   if (!presented) return null
   if (loadError) return <div className="db-app db-loading" role="alert">草稿读取失败，未改动原数据。请重新打开画板。{loadError}</div>
   if (!ready) {
-    return <div className="db-app db-loading">画板准备中…</div>
+    return <div className="db-app db-loading"><div className="pk-loading-state" role="status">画板准备中…</div></div>
   }
 
   return (
@@ -814,18 +901,15 @@ export function App() {
           </filter>
         </defs>
       </svg>
-      <DraftTabs
-        draftsOpen={draftsOpen}
-        onToggleDrafts={() => setDraftsOpen(open => !open)}
-        onUndo={undo} onRedo={redo}
-        canUndo={undoRef.current.length > 0} canRedo={redoRef.current.length > 0}
-        drafts={drafts}
-        activeId={activeId}
-        onSelect={switchDraft}
-        onCreate={createDraft}
-        onRename={renameDraft}
-        onDelete={deleteDraft}
-      />
+      <DraftTabs draftsOpen={draftsOpen} onToggleDrafts={() => setDraftsOpen(open => !open)}
+        drafts={drafts} activeId={activeId} onSelect={switchDraft} onCreate={createDraft}>
+        <MoreMenu label="导出" ariaLabel="导出画布" buttonClassName="db-action db-wide-control" disabled={busy} items={exportItems} />
+        <MoreMenu label="更多" ariaLabel="画板更多操作" buttonClassName="db-action" items={[
+          ...exportItems.map(item => ({ ...item, compact: true })),
+          { key: 'clear', label: '清空画布', disabled: !objectsRef.current.length, onSelect: () => confirmDraftAction('clear', drafts.find(draft => draft.id === activeId)) },
+          { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) },
+        ].filter(item => !item.compact || compact)} />
+      </DraftTabs>
       <div className="db-body">
         <DraftPanel
           open={draftsOpen}
@@ -835,10 +919,10 @@ export function App() {
           onCreate={createDraft}
           onRename={renameDraft}
           onDuplicate={duplicateDraft}
-          onDelete={deleteDraft}
+          onDelete={draft => confirmDraftAction('delete', draft)}
           onClose={() => setDraftsOpen(false)}
         />
-        <div className="db-stage-wrap" ref={stageRef} onPointerDown={() => setDraftsOpen(false)}>
+        <div className="db-stage-wrap" ref={stageRef} onPointerDown={event => { if (event.target.closest('.db-stage')) { setDraftsOpen(false); setToolsOpen(false) } }}>
           <CanvasStage
             key={activeId}
             objectsRef={objectsRef}
@@ -854,7 +938,8 @@ export function App() {
             onContextMenu={onCanvasContextMenu}
             spaceDown={spaceDown}
           />
-          <ToolDock tool={tool} onSelect={setTool} onImage={pickImage} />
+          <ToolDock open={toolsOpen} tool={tool} onSelect={value => { setTool(value); setToolsOpen(false) }}
+            onImage={() => { setToolsOpen(false); pickImage() }} viewControls={viewControls} />
           {editing && (
             <TextEditOverlay
               editing={editing}
@@ -865,27 +950,39 @@ export function App() {
               onCancel={() => setEditing(null)}
             />
           )}
-          <ColorDock
-            palette={theme.palette}
-            color={settings.color}
-            current={currentInk}
-            onChange={(color) => setSettings((s) => ({ ...s, color }))}
-          />
-          <SettingsFab onClick={() => setSettingsOpen(true)} />
         </div>
       </div>
       <div className="db-status">
-        <span>{objectsRef.current.filter((o) => o.kind !== 'erase').length} 项 · 已选 {selection.length}{tool === 'eraser-partial' ? ' · 局部橡皮' : ''}</span>
-        <span className="db-status-zoom">
-          {selection.length > 0 && <button type="button" className="db-zoom-btn db-fit-selection" onClick={() => focusContent(true)}>聚焦选区</button>}
-          <button type="button" className="db-zoom-btn" aria-label="缩小" onClick={() => zoomBy(1 / ZOOM_STEP)}>−</button>
-          <button type="button" className="db-zoom-btn db-zoom-value" title="适配全部内容"
-            aria-label={`适配全部内容，当前缩放 ${Math.round(vp.zoom * 100)}%`} onClick={() => focusContent()}>
-            {Math.round(vp.zoom * 100)}%<span className="db-zoom-fit-icon" aria-hidden="true">⤢</span>
-          </button>
-          <button type="button" className="db-zoom-btn" aria-label="放大" onClick={() => zoomBy(ZOOM_STEP)}>+</button>
-        </span>
+        <div className="db-status-tools">
+          <Button className="db-action db-narrow-control" aria-label="工具" aria-expanded={toolsOpen}
+            onClick={() => setToolsOpen(open => !open)}>{tool === 'eraser-partial' ? '局部橡皮' : toolItems.find(item => item.key === tool)?.label || '工具'}</Button>
+          <ColorDock palette={theme.palette} color={settings.color} current={currentInk}
+            onChange={color => setSettings(previous => ({ ...previous, color }))} />
+          <MoreMenu label="粗细" ariaLabel="笔迹粗细" buttonClassName="db-action" items={widthItems} />
+          {selection.length > 0 && <span className="db-selection-count">已选 {selection.length} 项</span>}
+        </div>
+        <div className="db-status-zoom">
+          <div className="db-wide-control db-view-controls">{viewControls}</div>
+          <Button className="db-action" title={modLabel() + 'Z'} onClick={undo} disabled={!undoRef.current.length}>撤销</Button>
+          <Button className="db-action" title={modLabel() + '⇧Z'} onClick={redo} disabled={!redoRef.current.length}>重做</Button>
+        </div>
       </div>
+      {confirmation && <Dialog open onOpenChange={open => { if (!open && !draftWrite.current) setConfirmation(null) }}>
+        <DialogOverlay />
+        <DialogContent className="db-confirm" data-input-context="overlay">
+          <DialogTitle>{confirmation.kind === 'delete' ? '删除草稿' : '清空画布'}</DialogTitle>
+          <DialogDescription>{confirmation.kind === 'delete'
+            ? '将删除「' + confirmation.name + '」，画布撤销无法恢复这份草稿。'
+            : '将清空「' + confirmation.name + '」的画布，草稿保留，可用撤销恢复。'}</DialogDescription>
+          {draftError && <p role="alert">{draftError}</p>}
+          <div className="db-confirm-actions">
+            <Button disabled={draftSaving} onClick={() => setConfirmation(null)}>取消</Button>
+            <Button variant="danger" disabled={draftSaving} onClick={() => void confirmDraftChange()}>
+              {draftSaving ? '删除中…' : confirmation.kind === 'delete' ? '删除草稿' : '清空画布'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>}
       <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} setSettings={setSettings}
         desktopEnabled={desktopEnabled} desktopPending={desktopPending} desktopStatus={desktopStatus}

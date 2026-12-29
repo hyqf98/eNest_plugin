@@ -6,7 +6,7 @@
  * 连接列改为浮在主区之上的抽屉；.navigation-open 抽屉展开。
  */
 import store from '@mw/store.js'
-import { nav, isCompact } from './state.js'
+import { nav, isCompact, isHome } from './state.js'
 
 export function isSettingsActive() { return store.tasks.some(task => task.id === store.activeTask && task.pageId === 'settings') }
 
@@ -14,14 +14,13 @@ export function updateNavigation() {
   const compact = isCompact()
   const settings = isSettingsActive()
   const app = document.getElementById('app')
-  if (!compact || app.classList.contains('settings-active') !== settings) {
+  const home = isHome()
+  if (!compact || app.classList.contains('settings-active') !== settings || app.classList.contains('connection-home') !== home) {
     nav.drawerOpen = false
     nav.drawerTrigger = null
   }
-  const home = !!document.querySelector('.mw-connection-home')
   app.classList.toggle('connection-home', home)
-  if (home) nav.drawerOpen = false
-  const hidden = home || (compact ? !nav.drawerOpen : !!store.ui.navigationCollapsed)
+  const hidden = compact ? !nav.drawerOpen : !!store.ui.navigationCollapsed
   app.classList.toggle('settings-active', settings)
   app.classList.toggle('navigation-compact', compact)
   app.classList.toggle('navigation-hidden', hidden)

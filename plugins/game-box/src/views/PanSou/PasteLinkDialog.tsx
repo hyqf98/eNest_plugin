@@ -4,8 +4,8 @@
  * 选中的分享文件 id 走 shareFileIds，分享场景 itemId 传空串由后端处理。
  */
 
-import { useEffect, useMemo, useState } from 'react'
-import { Check, FileArrowDown, FolderOpen, Link, SpinnerGap } from '@phosphor-icons/react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, FileArrowDown, FolderOpen } from '@phosphor-icons/react'
 import type { DirTarget, ShareFileEntry } from '../../shared/contracts'
 import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, Switch } from '../../ui'
 import { Spinner } from '../../components/base'
@@ -41,8 +41,24 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
   const [picking, setPicking] = useState<'download' | 'install' | ''>('')
   const [submitting, setSubmitting] = useState(false)
 
+  // 分享内容与提取码共同确定文件列表。输入变化或关闭后丢弃旧请求的结果。
+  const parseGeneration = useRef(0)
+  function invalidateShare() {
+    parseGeneration.current += 1
+    setParsing(false)
+    setParseError('')
+    setShare(null)
+    setSelected(new Set())
+    setDownloadTarget(null)
+    setInstallTarget(null)
+    setDownloadDir(settings?.downloadDir || '')
+    setInstallDir(settings?.installDir || '')
+  }
+
   // 打开时重置：目录句柄作废，显示文本回退到默认目录预填
   useEffect(() => {
+    parseGeneration.current += 1
+    setParsing(false)
     if (!open) return
     setUrl(initialUrl)
     setCode(initialCode || parseAccessCode(initialUrl))
@@ -82,18 +98,22 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
 
   async function parse(): Promise<void> {
     const trimmed = url.trim()
-    if (!trimmed) return
+    if (!trimmed || parsing) return
+    invalidateShare()
+    const generation = parseGeneration.current
     setParsing(true)
     setParseError('')
     try {
       const result = await api.share.parse(trimmed, code.trim())
+      if (generation !== parseGeneration.current) return
       if (!result.files.length) throw new Error('分享里没有可下载的文件')
       setShare(result)
       setTitle(result.title)
       setSelected(new Set(result.files.map(file => file.id)))
     } catch (error) {
+      if (generation !== parseGeneration.current) return
       setParseError(error instanceof Error ? error.message : String(error))
-    } finally { setParsing(false) }
+    } finally { if (generation === parseGeneration.current) setParsing(false) }
   }
 
   async function pick(kind: 'download' | 'install'): Promise<void> {
@@ -158,8 +178,12 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
                 <Input
                   value={url}
                   placeholder="https://cloud.189.cn/t/…"
-                  onChange={event => setUrl(event.target.value)}
-                  onKeyDown={event => { if (event.key === 'Enter' && url.trim()) void parse() }}
+                  onChange={event => {
+                    invalidateShare()
+                    setUrl(event.target.value)
+                    setCode(parseAccessCode(event.target.value))
+                  }}
+                  onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && url.trim()) void parse() }}
                   aria-label="粘贴天翼云盘分享链接"
                 />
               </div>
@@ -171,18 +195,18 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
                   value={code}
                   placeholder="4 位提取码"
                   maxLength={8}
-                  onChange={event => setCode(event.target.value)}
+                  onChange={event => { invalidateShare(); setCode(event.target.value) }}
                   aria-label="提取码"
                   style={{ maxWidth: 160 }}
                 />
+                <Button onClick={onClose}>取消</Button>
                 <Button onClick={() => void parse()} disabled={parsing || !url.trim()}>
-                  <Glyph icon={parsing ? SpinnerGap : Link} size={13} />
                   <span>{parsing ? '解析中…' : '解析'}</span>
                 </Button>
               </div>
             </div>
             {parseError ? <div className="gh-set-error" role="alert">{parseError}</div> : null}
-            {parsing ? <Spinner label="正在解析分享链接…" /> : null}
+            {parsing ? <Spinner compact label="正在解析分享链接…" /> : null}
             {share ? (
               <div className="gh-ps-files">
                 <label className="gh-ps-file-row gh-ps-file-all">
@@ -261,7 +285,7 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
             <div className="gh-dialog-actions">
               <Button variant="ghost" onClick={() => setStep('input')} disabled={submitting}>上一步</Button>
               <Button variant="primary" onClick={() => void submit()} disabled={!canSubmit || submitting}>
-                <Glyph icon={submitting ? SpinnerGap : Check} size={13} />
+                {submitting ? <span className="enest-runner" aria-hidden="true" /> : <Glyph icon={Check} size={13} />}
                 <span>{submitting ? '正在创建…' : '开始下载'}</span>
               </Button>
             </div>

@@ -22,7 +22,8 @@ textarea {
   font: inherit;
   color: inherit;
 }
-button {
+/* 设置里的开关由共享控件定位，业务按钮的居中方式和最小高度只用于工作区。 */
+button:where(:not(.pk-tool-settings *)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -41,11 +42,11 @@ button {
     color var(--cd-speed),
     transform 0.1s ease;
 }
-button:where(:hover:not(:disabled)) { background: var(--pk-action-hover); }
-button:active:not(:disabled) {
+button:where(:not(.pk-tool-settings *):hover:not(:disabled)) { background: var(--pk-action-hover); }
+button:where(:not(.pk-tool-settings *)):active:not(:disabled) {
   transform: scale(0.97);
 }
-button:disabled {
+button:where(:not(.pk-tool-settings *)):disabled {
   opacity: 0.4;
   cursor: default;
 }
@@ -205,8 +206,8 @@ h1 {
 #history-empty {
   min-height: 0;
   overflow: auto;
-  padding: 10px 14px;
 }
+#history-empty[hidden] { display: none; }
 .history-item:hover {
   background: var(--glass-row-hover);
 }

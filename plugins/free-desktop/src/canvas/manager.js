@@ -39,7 +39,12 @@ function preview(board) {
   const extent = boardExtent(board)
   const thumb = element('div', 'board-thumb')
   thumb.style.aspectRatio = `${Math.min(2.8, Math.max(0.62, extent.width / extent.height))}`
-  if (!board.cards.length) { thumb.append(element('span', 'board-thumb-empty', '空画布')); return thumb }
+  if (!board.cards.length) {
+    const empty = element('span', 'board-thumb-empty pk-empty-state is-compact')
+    empty.append(element('span', '', '空画布'))
+    thumb.append(empty)
+    return thumb
+  }
   for (const card of board.cards) {
     const info = kindInfo[card.kind] || { tag: card.kind, tint: 'monitor' }
     const chip = element('span', `thumb-card tint-${info.tint}`, info.tag)
@@ -120,8 +125,8 @@ function render() {
   for (const [id, view] of cardViews) if (!ids.has(id)) { view.card.remove(); cardViews.delete(id) }
   grid.replaceChildren()
   if (!store.boards.length) {
-    const empty = element('div', 'board-empty')
-    empty.append(element('strong', '', '还没有画布'), element('small', '', '点「新建画布」，在任意一块屏幕上拖出范围即可。'))
+    const empty = element('div', 'pk-empty-state')
+    empty.append(element('strong', 'pk-empty-title', '还没有画布'), element('span', 'pk-empty-hint', '点「新建画布」，在任意一块屏幕上拖出范围即可。'))
     grid.append(empty)
   }
   for (const board of store.boards) {
@@ -371,6 +376,9 @@ function receiveSelection(windowId, selection, type, data, state) {
   // 提交后立刻退出框选状态，避免关掉其它屏幕框选层时被当成「用户取消」。
   selecting = false
   message('正在创建画布…')
+  const runner = element('span', 'enest-runner')
+  runner.setAttribute('aria-hidden', 'true')
+  statusLine?.prepend(runner)
   perform(async () => {
     await closeSelection(windowId)
     await api.auxiliary.close(windowId)
@@ -383,8 +391,7 @@ function receiveSelection(windowId, selection, type, data, state) {
 function bindShell() {
   root = element('section', 'canvas-manager')
   const head = element('header', 'canvas-head')
-  const heading = element('div', 'canvas-heading')
-  heading.append(element('h2', '', '画布'), element('small', '', '在屏幕上框出范围，摆放时钟、便签、待办等组件。'))
+  const heading = element('small', 'canvas-heading', '在屏幕上框出范围，摆放时钟、便签、待办等组件。')
   const actions = element('div', 'canvas-actions')
   const create = element('button', 'primary', '新建画布')
   create.id = 'new'; create.type = 'button'; create.disabled = true
@@ -395,6 +402,9 @@ function bindShell() {
   actions.append(create, more)
   head.append(heading, actions)
   grid = element('div', 'canvas-grid')
+  const loading = element('div', 'pk-loading-state', '正在读取画布…')
+  loading.setAttribute('role', 'status')
+  grid.append(loading)
   statusLine = element('p', 'canvas-status')
   statusLine.setAttribute('role', 'status'); statusLine.setAttribute('aria-live', 'polite')
   root.append(head, grid, statusLine)

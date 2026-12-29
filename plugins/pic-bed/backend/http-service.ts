@@ -162,12 +162,11 @@ async function handleDelete(req: IncomingMessage, res: ServerResponse): Promise<
   try { payload = JSON.parse((await readBody(req)).toString('utf-8') || '{}') as { list?: unknown } } catch { payload = {} }
   const list = Array.isArray(payload.list) ? payload.list as Array<Record<string, unknown>> : []
   if (!list.length) { send(res, 400, { success: false, message: 'no file to delete' }); return }
-  // 只删自己的相册记录（按 id）；云端文件是否一并删除跟随插件的设置
-  const settings = await getSettings()
+  // 本机上传服务没有用户核对云端对象的步骤，只响应相册记录移除。
   const ids = list.map(entry => String(entry.id ?? '')).filter(Boolean)
-  const outcome = await removeItems(ids, settings.deleteRemote)
+  const outcome = await removeItems(ids, false)
   const successCount = outcome.removed.length, failCount = outcome.failed.length + (list.length - ids.length)
-  send(res, 200, { success: successCount > 0, message: successCount ? `delete success: ${successCount}, fail: ${failCount}` : 'delete error. nothing was deleted' })
+  send(res, 200, { success: successCount > 0, localRemoved: successCount, remoteRemoved: 0, message: successCount ? `delete success: ${successCount}, fail: ${failCount}` : 'delete error. nothing was deleted' })
 }
 
 /* ---------------- 服务生命周期 ---------------- */

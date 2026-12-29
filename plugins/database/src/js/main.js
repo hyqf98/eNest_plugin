@@ -1,9 +1,21 @@
-/** Loaded after React commits the IDE shell; orchestration lives in app/boot.js. */
+/** 只有打开视图时才启动动画和工作台。后台同步连接索引时跳过整个界面。 */
 import { databaseIndexedView } from './launch-index.js'
-import { boot } from '@db/app/boot.js'
-import { showLocalToast } from '@db/app/render.js'
 
-void boot().catch(error => {
-  databaseIndexedView.fail(error)
-  showLocalToast('加载失败：' + (error?.message || String(error)), 'error')
-})
+export async function loadView() {
+  const status = document.getElementById('workbench-loading')
+  status.hidden = false
+  try {
+    // 先挂载 React 容器，再让编辑器和连接树读取元素，首绘完成后开放交互。
+    await import('../view.js')
+    const { boot } = await import('./app/boot.js')
+    await boot()
+    status.remove()
+    document.getElementById('root').inert = false
+  } catch (error) {
+    databaseIndexedView.fail(error)
+    status.className = 'pk-empty-state'
+    status.setAttribute('role', 'alert')
+    status.textContent = '数据库工作台加载失败，请重新打开插件。'
+    throw error
+  }
+}

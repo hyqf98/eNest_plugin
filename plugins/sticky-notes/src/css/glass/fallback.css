@@ -39,8 +39,6 @@ html[data-pk-glass] .app[data-compact="true"][data-library-pinned="true"] .libra
     background: inherit;
   }
 
-  html[data-pk-glass][data-mode="shell"] .app:has(.editor.open) .library { visibility: hidden; }
-
   html[data-pk-glass] .library-head { padding-left: var(--glass-space-3); }
 }
 
@@ -84,64 +82,121 @@ html[data-anim="low"] #app *::after {
   html[data-pk-glass] .app .note-row { padding-block: 9px; }
 }
 
-/* 便签墙与横向最近笔记共用列表，切换到编辑时按笔记颜色给纸面着色。 */
+/* 浏览与写作共用笔记列表，切换到编辑时按笔记颜色给纸面着色。 */
 #note-library .library-collapse[hidden] { display: none; }
 #app #editor.open:not(:has(> #editor-empty)) { background: linear-gradient(175deg, color-mix(in srgb, var(--sheet-color) 10%, var(--pk-glass-panel)), var(--pk-glass-panel) 34%); }
 #app #editor.open .editor-top { border-top: 3px solid var(--sheet-color); }
 #app .note-row { background: color-mix(in srgb, var(--note-color) 10%, var(--pk-glass-panel)); }
 #app .note-row:hover { background: color-mix(in srgb, var(--note-color) 17%, var(--pk-glass-panel)); }
 #app .note-row.selected { background: color-mix(in srgb, var(--note-color) 23%, var(--pk-glass-panel)); border-color: var(--note-color); }
-@media (min-width: 581px) {
-  html[data-mode=shell] #app[data-compact=false] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-  }
-  #app[data-compact=false][data-writing=false] #editor { display: none; }
-  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) { grid-template-rows: auto minmax(0, 1fr); }
-  #app[data-compact=false]:not(.sidebar-collapsed) #note-library {
-    display: grid;
-    grid-template-columns: minmax(240px, 1fr) auto;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    align-items: center;
-    gap: 6px;
-    padding: 0 4px;
-    border: 0;
-    min-height: 0;
-  }
-  #app[data-compact=false]:not(.sidebar-collapsed) #note-library > :is(.library-head, .library-command, .library-tools, .color-filter) { padding: 0; min-width: 0; border: none; }
-  #app[data-compact=false] #note-library .tabs { padding: 0; justify-content: flex-end; }
-  #app[data-compact=false]:not(.sidebar-collapsed) .library-tools { justify-content: flex-end; flex-wrap: nowrap; }
-  #app[data-compact=false]:not(.sidebar-collapsed) #notes { grid-column: 1 / -1; min-width: 0; align-self: stretch; padding: 8px 2px 4px; }
-  #app[data-compact=false][data-writing=false] #notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); align-content: start; gap: 14px; }
-  #app[data-compact=false][data-writing=false] #notes.grid { grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); }
-  /* 空列表占满网格剩余空间，写作中的横排列表保留固定高度。 */
-  #app[data-compact=false][data-writing=false] #notes:has(> .pk-empty-state) { display: block; }
-  #app[data-writing=false] #notes .note-row { min-height: 134px; padding: 16px; align-items: start; border-radius: 14px; }
-  #app[data-writing=false] #notes .note-title { font-size: 16px; }
-  #app[data-writing=false] #notes.grid .note-excerpt { -webkit-line-clamp: 6; }
-  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes {
-    display: flex;
-    overflow: auto hidden;
-    gap: 8px;
-    height: 82px;
-    padding-block: 4px;
-    scroll-snap-type: x proximity;
-  }
-  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes .note-row { flex: 0 0 244px; min-height: 0; padding: 7px 10px 7px 14px; scroll-snap-align: start; }
-  #app[data-compact=false][data-writing=true] #notes .note-excerpt { -webkit-line-clamp: 1; margin-block: 3px; }
-  #app[data-compact=false][data-writing=true] #notes .note-meta { display: none; }
-  #app[data-compact=false][data-writing=true] #notes > .pk-empty-state { padding: 4px; gap: 2px; overflow: auto; }
-  #app[data-compact=false] .library-head .search-wrap { max-width: 380px; }
+.library-filters { display: contents; }
+
+/* 浏览时将分类、标签和颜色放在左侧，笔记与筛选各自滚动。 */
+#app[data-compact=false][data-writing=false],
+#app[data-compact=false].sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+#app[data-compact=false][data-writing=false] #editor { display: none; }
+#app[data-compact=false][data-writing=false] #note-library {
+  display: grid;
+  grid-template-columns: clamp(160px, 19vw, 210px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px clamp(12px, 2vw, 24px);
+  padding: 6px;
 }
-@media (min-width: 581px) and (max-width: 800px) {
-  #app[data-compact=false]:not(.sidebar-collapsed) #note-library { padding: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  #app[data-compact=false] #note-library .library-tools { justify-content: start; overflow-x: auto; scrollbar-width: thin; }
-  #app[data-compact=false] #note-library .library-tools > * { flex: none; }
+#app[data-compact=false][data-writing=false] .library-head { grid-column: 2; padding: 4px 0 6px; }
+#app[data-compact=false][data-writing=false] .search-wrap { max-width: 380px; }
+#app[data-compact=false][data-writing=false] .library-filters {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  grid-row: 1 / -1;
+  gap: 18px;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 10px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border-radius: var(--glass-radius-sm);
+  scrollbar-width: thin;
 }
-@media (min-width: 581px) and (max-height: 500px) {
-  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #note-library { grid-template-rows: auto auto; padding: 6px 10px; gap: 4px; }
-  #app[data-compact=false][data-writing=true] #note-library :is(.color-filter, .library-tools, .note-excerpt) { display: none; }
-  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes { height: 42px; }
-  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes .note-row { padding-block: 0; }
+#app[data-compact=false][data-writing=false] #tabs { flex-direction: column; padding: 0; gap: 3px; }
+#app[data-compact=false][data-writing=false] #tabs button {
+  gap: 10px;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding-inline: 10px;
+  border-radius: var(--glass-radius-xs);
+  font-size: 14px;
 }
+#tabs button svg { display: block; }
+#app[data-compact=false][data-writing=false] .t-count { margin-left: auto; font-size: 12px; }
+#app[data-compact=false][data-writing=false] .color-filter {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px 14px;
+  justify-items: center;
+  border-top: 1px solid var(--glass-line);
+  padding: 20px 8px 16px;
+}
+#app[data-compact=false][data-writing=false] .color-filter button {
+  width: 28px;
+  height: 24px;
+  border-radius: 4px 4px 8px 4px;
+  font-size: 12px;
+}
+#app[data-compact=false][data-writing=false] .color-filter .dot .c-count {
+  right: auto;
+  border: 0;
+  background: none;
+}
+#app[data-compact=false][data-writing=false] .library-tools {
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  flex: none;
+}
+#app[data-compact=false][data-writing=false] .library-tools :is(.pk-select, .pk-select-trigger, #layout) {
+  max-width: none;
+  width: 100%;
+  min-height: 32px;
+}
+#app[data-compact=false][data-writing=false] #notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(390px, 100%), 1fr));
+  min-width: 0;
+  gap: 12px;
+  align-content: start;
+  padding: 2px;
+}
+#app[data-compact=false][data-writing=false] #notes.grid { grid-template-columns: repeat(auto-fill, minmax(min(235px, 100%), 1fr)); }
+#app[data-compact=false][data-writing=false] #notes:has(> :is(.pk-empty-state, .pk-loading-state)) { display: block; }
+#app[data-compact=false][data-writing=false] #notes .note-row { margin: 0; padding: 15px 16px; border-radius: 12px; }
+#app[data-compact=false][data-writing=false] #notes .note-title { font-size: 16px; }
+#app[data-compact=false][data-writing=false] #notes.grid .note-row { min-height: 175px; padding-top: 19px; }
+#app[data-compact=false][data-writing=false] #notes.grid .note-summary { flex: 1; }
+#app[data-compact=false][data-writing=false] #notes.grid .note-excerpt { -webkit-line-clamp: 6; }
+
+/* 写作时保留竖向列表，窗口变窄或用户折叠时让出正文空间。 */
+#app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) {
+  grid-template-columns: clamp(246px, 30vw, 350px) minmax(0, 1fr);
+}
+html[data-mode=shell] #app[data-writing=true] #note-library #notes.grid { grid-template-columns: minmax(0, 1fr); }
+html[data-mode=shell] #app[data-writing=true] .library-tools { gap: 4px; }
+html[data-mode=shell] #app[data-writing=true] .library-head { gap: 4px; padding-inline: 8px; }
+html[data-mode=shell] #app[data-writing=true] #note-library[data-peek=true] .library-collapse { visibility: hidden; }
+
+/* 筛选菜单使用弹层，窄窗的工具只占一行。 */
+#app .library-tools:has(.sn-filter-button) { flex-wrap: nowrap; gap: 5px; padding: 5px 8px; overflow: visible; }
+#app .library-tools:has(.sn-filter-button) > .pk-select { margin-left: auto; flex: none; }
+#app .library-tools:has(.sn-filter-button) #layout { flex: none; padding-inline: 6px; }
+#app .library-tools svg { display: block; }
+#app .library-tools .sn-filter-button { flex: 0 1 auto; min-width: 0; gap: 4px; }
+#app .library-tools .sn-filter-button[data-active=true] { color: var(--glass-accent-ink); background: var(--glass-row-selected); }
+.sn-filter-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sn-filter-dot { display: block; flex: none; width: 13px; height: 13px; border-radius: 4px; background: var(--swatch); }
+.pk-menu.sn-filter-menu { width: min(226px, 90vw); max-height: var(--radix-dropdown-menu-content-available-height); overflow: auto; }
+.sn-color-choices { display: flex; justify-content: space-evenly; gap: 3px; padding: 4px; }
+.sn-color-choices .pk-menu-item { display: grid; place-items: center; padding: 0; width: 28px; min-width: 0; min-height: 28px; }
+.sn-color-choices .pk-menu-check { display: none; }
+.sn-color-choices .pk-menu-item[data-state=checked] { box-shadow: inset 0 0 0 2px var(--glass-accent-ink); }
+.sn-color-choices .sn-filter-dot { width: 17px; height: 17px; }

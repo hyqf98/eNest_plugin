@@ -99,7 +99,7 @@ export function StatePanel({ detail, task, onDownload }: {
 
       {state === 'downloading' ? (
         <>
-          <Progress value={task ? (task.totalBytes > 0 ? (task.completedBytes / task.totalBytes) * 100 : 0) : 0} />
+          {task && <Progress task={task} />}
           <div className="gh-state-meta">
             {/* 总量未知（直链包站点不给大小，探测前为 0）时不显示百分比与"未知大小"，只报已下载多少 */}
             {task && task.totalBytes > 0 ? <span>{percent(task.completedBytes / task.totalBytes * 100)}</span> : null}
@@ -113,7 +113,7 @@ export function StatePanel({ detail, task, onDownload }: {
         </>
       ) : null}
 
-      {state === 'installing' ? <Spinner label="正在解压，请稍候…" /> : null}
+      {state === 'installing' ? <Spinner compact label="正在解压，请稍候…" /> : null}
 
       {state === 'install_failed' || state === 'failed' ? (
         <div className="gh-state-error" role="alert">
@@ -152,7 +152,7 @@ export function StatePanel({ detail, task, onDownload }: {
         ? <button type="button" className="pk-btn gh-icon-btn" onClick={close} disabled={busy !== ''} aria-label="关闭游戏" title="关闭游戏"><Glyph icon={X} size={14} /></button>
         : (
           <button type="button" className="pk-btn pk-btn-primary" onClick={launch} disabled={launching || busy !== ''} aria-busy={launching || undefined}>
-            <Glyph icon={Play} size={14} />
+            {launching || busy === 'launch' ? <span className="enest-runner" aria-hidden="true" /> : <Glyph icon={Play} size={14} />}
             <span>{launching || busy === 'launch' ? '启动中…' : isSoftware ? '打开' : '启动游戏'}</span>
           </button>
         )
@@ -172,16 +172,16 @@ export function StatePanel({ detail, task, onDownload }: {
         return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={resume}><Glyph icon={Play} size={14} /><span>继续</span></button>
       case 'queued':
       case 'resolving':
-        return <button type="button" className="pk-btn" disabled aria-busy="true"><span>{current === 'queued' ? '排队中…' : '启动中…'}</span></button>
+        return <button type="button" className="pk-btn" disabled aria-busy="true"><span className="enest-runner" aria-hidden="true" /><span>{current === 'queued' ? '排队中…' : '启动中…'}</span></button>
       case 'installing':
         return (
           <button type="button" className="pk-btn gh-icon-btn" disabled={busy !== ''} onClick={pause} aria-label="暂停" title="暂停"><Glyph icon={Pause} size={14} /></button>
         )
       case 'install_failed':
         if (!app.canInstall) return <button type="button" className="pk-btn" onClick={reveal}>打开目录</button>
-        return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={retryInstall}><span>{busy === 'retry' ? '重试中…' : '重试安装'}</span></button>
+        return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={retryInstall}>{busy === 'retry' && <span className="enest-runner" aria-hidden="true" />}<span>{busy === 'retry' ? '重试中…' : '重试安装'}</span></button>
       case 'failed':
-        return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={resume}><span>{busy === 'resume' ? '重试中…' : '重试'}</span></button>
+        return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={resume}>{busy === 'resume' && <span className="enest-runner" aria-hidden="true" />}<span>{busy === 'resume' ? '重试中…' : '重试'}</span></button>
       case 'login_expired':
         return <button type="button" className="pk-btn pk-btn-primary" onClick={() => app.setNav('settings')}>重新登录</button>
       case 'complete':

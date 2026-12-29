@@ -17,4 +17,5 @@ export const MAX_TREE_WIDTH = 398
 export const DEFAULT_TREE_WIDTH = 220
 export const clampTreeWidth = width => Math.min(MAX_TREE_WIDTH, Math.max(MIN_TREE_WIDTH, Math.round(width)))
 
-export const isCompact = () => nav.navigationMode === 'quick' || window.innerWidth < 720
+export const isHome = () => !!document.querySelector('.mw-connection-home:not([hidden])')
+export const isCompact = () => nav.navigationMode === 'quick' || window.innerWidth < 720 || isHome()

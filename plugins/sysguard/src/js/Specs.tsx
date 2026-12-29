@@ -16,7 +16,7 @@ export function Specs({ hardware }: SpecsProps) {
       <div className="tm-card" style={{ minHeight: 0 }}>
         <div className="tm-card-head"><span className="tm-card-title">本机配置</span></div>
         <div className="tm-card-body">
-          <div className="tm-empty"><span className="tm-empty-title">正在读取硬件信息…</span></div>
+          <div className="pk-loading-state" role="status">正在读取硬件信息…</div>
         </div>
       </div>
     )

@@ -1,10 +1,7 @@
 /**
  * 右栏：选中色卡的色值、和谐色、对比度、色盲模拟与导出。
  *
- * 三栏还是抽屉由 CSS 媒体查询决定（main.css 的 max-width: 1080px 分支），JS 不读断点。
- * opened 只表达「用户有没有点过卡片」：宽窗下它不产生任何视觉作用，详情始终是常驻第三栏；
- * 窄窗下未点开时由 CSS 把抽屉移出可视区（visibility:hidden 同时移出焦点序列与可达性树）。
- * 这样窗口在两档之间来回拉伸时，状态与布局始终一致。
+ * opened 控制详情可见性，样式按窗口宽度选择侧栏或抽屉。没有选中卡片时由列表统一提示。
  * 抽屉的遮罩是 App 里的独立元素 .cc-scrim，不在这里：抽屉带位移，放里面盖不住左侧网格。
  */
 import { useEffect, useMemo, useState } from 'react'
@@ -38,17 +35,22 @@ function Glyph({ path, size = 15 }) {
  * 反馈时长 1.2 秒，比读一个 HEX 短，比一次眨眼长，不会一直占着位置。
  */
 function SwatchRow({ color, onCopy }) {
-  const [copied, setCopied] = useState(false)
+  const [status, setStatus] = useState('idle')
+  const copied = status === 'copied'
   useEffect(() => {
     if (!copied) return undefined
-    const timer = setTimeout(() => setCopied(false), 1200)
+    const timer = setTimeout(() => setStatus('idle'), 1200)
     return () => clearTimeout(timer)
   }, [copied])
   return (
     <button
       type="button"
       className={`cc-swatch${copied ? ' is-copied' : ''}`}
-      onClick={() => { onCopy(color); setCopied(true) }}
+      disabled={status === 'pending'}
+      onClick={async () => {
+        setStatus('pending')
+        setStatus(await onCopy(color) ? 'copied' : 'idle')
+      }}
       title={`复制 ${color.toUpperCase()}`}
     >
       <span className="cc-swatch-chip" style={{ background: color }} aria-hidden="true" />
@@ -111,16 +113,7 @@ export function DetailPanel({
 
   const panelClass = `cc-detail${opened ? ' is-open' : ''}`
 
-  if (!card) {
-    return (
-      <aside className={panelClass} aria-label="色卡详情">
-        <div className="cc-detail-empty">
-          <p className="cc-detail-empty-title">选一张配色卡</p>
-          <p className="cc-detail-empty-body">点任意卡片，这里显示色值、和谐色与对比度检查。</p>
-        </div>
-      </aside>
-    )
-  }
+  if (!card) return null
 
   return (
     <aside className={panelClass} aria-label="色卡详情">
@@ -149,7 +142,7 @@ export function DetailPanel({
           {/* 单色卡只有一个色值，铺满整行，否则右半边空着。 */}
           <ul className={`cc-swatches${card.colors.length === 1 ? ' is-single' : ''}`}>
             {card.colors.map((color, index) => (
-              <li key={`${color}-${index}`}><SwatchRow color={color} onCopy={onCopy} /></li>
+              <li key={`${color}-${index}`}><SwatchRow key={card.id} color={color} onCopy={onCopy} /></li>
             ))}
           </ul>
           {card.kind === 'gradient' && card.gradient && (

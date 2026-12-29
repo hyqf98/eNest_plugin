@@ -197,7 +197,8 @@ export const rabbitmqDriver: MwDriver = {
       mwHttpJson<Record<string, any>>(`${r.base}/api/overview`, auth(h)),
       mwHttpJson<Array<Record<string, any>>>(`${r.base}/api/nodes`, auth(h))
     ])
-    const totals = ov.queue_totals?.[0] ?? {}
+    // Management API 的 queue_totals 是对象，旧代理可能额外包一层数组。
+    const totals = (Array.isArray(ov.queue_totals) ? ov.queue_totals[0] : ov.queue_totals) ?? {}
     const rates = ov.message_stats ?? {}
     return {
       kind: 'rabbitmq',
@@ -206,21 +207,21 @@ export const rabbitmqDriver: MwDriver = {
         id: String(n.name ?? ''),
         host: String(n.name ?? ''),
         roles: n.type === 'ram' ? 'ram' : 'disc',
-        alive: n.running === true,
+        alive: typeof n.running === 'boolean' ? n.running : undefined,
         extras: { memUsed: n.mem_used, diskFree: n.disk_free, uptime: n.uptime }
       })),
       metrics: {
         version: String(ov.rabbitmq_version ?? '—'),
-        exchanges: ov.object_totals?.exchanges ?? 0,
-        queues: ov.object_totals?.queues ?? 0,
-        connections: ov.object_totals?.connections ?? 0,
-        channels: ov.object_totals?.channels ?? 0,
-        consumers: ov.object_totals?.consumers ?? 0,
-        messages: totals.messages ?? 0,
-        messagesReady: totals.messages_ready ?? 0,
-        messagesUnacked: totals.messages_unacknowledged ?? 0,
-        publishRate: rates.publish_details?.rate ?? 0,
-        deliverRate: rates.deliver_details?.rate ?? 0
+        exchanges: ov.object_totals?.exchanges,
+        queues: ov.object_totals?.queues,
+        connections: ov.object_totals?.connections,
+        channels: ov.object_totals?.channels,
+        consumers: ov.object_totals?.consumers,
+        messages: totals.messages,
+        messagesReady: totals.messages_ready,
+        messagesUnacked: totals.messages_unacknowledged,
+        publishRate: rates.publish_details?.rate,
+        deliverRate: rates.deliver_get_details?.rate ?? rates.deliver_details?.rate
       },
       notes: ['实时监听经 amqp 直连（同主机 5672/5671 端口）']
     } as MwOverview
@@ -241,8 +242,8 @@ export const rabbitmqDriver: MwDriver = {
         type: String(q.arguments?.['x-queue-type'] ?? 'classic'),
         lag: q.messages_ready,
         extras: {
-          ready: Number(q.messages_ready ?? 0),
-          unacked: Number(q.messages_unacknowledged ?? 0),
+          ...(q.messages_ready != null ? { ready: Number(q.messages_ready) } : {}),
+          ...(q.messages_unacknowledged != null ? { unacked: Number(q.messages_unacknowledged) } : {}),
           node: String(q.node ?? ''),
           ...dlqExtras(q.arguments)
         }

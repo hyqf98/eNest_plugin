@@ -1,49 +1,98 @@
-/* 左侧切换市场和已安装，右侧提供原站与设置入口。 */
+/* 市场名称负责回到首页，搜索、排序和筛选共享一行，已安装是独立入口。 */
 #root .cp-nav {
   display: flex;
   flex: none;
-  justify-content: space-between;
-  gap: 10px;
+  gap: clamp(16px, 4vw, 68px);
   align-items: center;
-  min-height: 48px;
-  padding: 7px var(--shop-gutter);
-  background: var(--pk-glass-panel);
+  justify-content: space-between;
+  padding: 18px var(--shop-gutter) 10px;
 }
-#root .cp-nav-inner, #root .cp-nav-foot {
+#root .cp-home, #root .cp-nav-foot, #root .cp-nav-foot :is(button, a), #root .cp-toolbar {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-#root .cp-nav-inner { gap: 3px; }
-#root .cp-nav-foot { justify-content: flex-end; }
-#root .cp-nav :is(a, button) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 33px;
-  gap: 6px;
-  padding: 0 17px;
-  white-space: nowrap;
-  border: 0;
-  border-radius: 99px;
+#root .cp-home, #root .cp-nav-foot, #root .cp-toolbar > button { flex: none; }
+#root .cp-home, #root .cp-search-submit, #root .cp-reset, #root .cp-nav-foot :is(button, a) {
   color: var(--text-2);
+  border: none;
+  border-radius: 10px;
   background: transparent;
   cursor: pointer;
   text-decoration: none;
-  font: 550 13px/1 var(--font, system-ui);
+  font: inherit;
+  white-space: nowrap;
 }
-#root .cp-nav-foot :is(a, button) { padding: 0 9px; }
-#root .cp-nav-settings { width: 33px; }
+#root .cp-home {
+  padding: 0;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -.03em;
+  color: var(--text);
+  gap: 11px;
+}
+#root .cp-home img { transform: rotate(-9deg); }
+#root .cp-nav-foot { gap: 4px; }
+#root .cp-nav-foot :is(button, a), #root .cp-reset, #root .cp-search-submit {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  height: 34px;
+  min-width: 32px;
+  padding: 0 6px;
+  font-weight: 550;
+}
+#root .cp-nav-foot .cp-nav-btn { padding: 0 13px; margin-right: 5px; color: var(--text); background: var(--pk-glass-panel); }
+#root .cp-nav-foot .cp-nav-btn[aria-current] { color: var(--glass-accent-ink); background: var(--glass-row-selected); }
 #root .cp-nav svg { display: block; }
+#root .cp-toolbar {
+  flex: 1;
+  flex-direction: row;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 670px;
+  margin: 0;
+}
+#root .cp-toolbar:empty { display: none; }
+#root .cp-search { flex: 1; position: relative; margin-right: 8px; }
+#root .cp-nav .cp-search input { height: 38px; width: 100%; border-radius: 14px; padding: 0 12px 0 51px; }
+#root .cp-search-submit { position: absolute; inset: 2px auto 2px 3px; }
+#root .cp-toolbar .cp-btn {
+  min-height: 34px;
+  padding: 0 9px;
+  gap: 7px;
+  background: transparent;
+  border-radius: 10px;
+  color: var(--text-2);
+}
 #root .cp-nav :is(a, button):hover { color: var(--text); background: var(--glass-row-hover); }
-#root .cp-nav .cp-nav-btn[aria-current="page"] { background: var(--text); color: var(--surface); box-shadow: 0 2px 7px #1b253016; }
+#root .cp-nav .cp-home:hover { background: transparent; color: var(--glass-accent-ink); }
+#root #g-filters strong { color: var(--glass-accent-ink); font-size: 12px; }
 #root .cp :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-@media (max-width: 640px), (max-height: 460px) {
-  #root .cp-nav { min-height: 42px; padding-block: 5px; background: var(--pk-glass-panel); }
-  #root .cp-nav :is(a, button) { height: 28px; padding-inline: 11px; font-size: 12px; }
-  #root .cp-nav-foot { gap: 2px; }
-  #root .cp-nav-foot :is(a, button) { padding-inline: 7px; }
+@media (max-width: 900px), (max-height: 460px) {
+  #root .cp-nav { gap: 16px; padding-block: 10px 4px; }
+  #root .cp-home { font-size: 17px; gap: 8px; }
+  #root .cp-home img { width: 28px; height: 28px; }
+  #root .cp-toolbar, #root .cp-nav-foot { gap: 3px; }
+  #root .cp-search { margin: 0; }
+  #root .cp-toolbar .cp-btn, #root .cp-nav-foot .cp-nav-btn { padding-inline: 7px; gap: 5px; margin: 0; }
+  #root .cp-toolbar .cp-caret { display: none; }
 }
-@media (max-width: 520px) {
-  #root .cp-nav-origin span:last-child { display: none; }
+@media (max-width: 760px) {
+  #root .cp-nav { gap: 10px; }
+  #root .cp-home span { display: none; }
 }
+@media (max-width: 610px) {
+  #root .cp-nav { gap: 6px; }
+  #root #g-sort span { display: none; }
+  #root .cp-toolbar, #root .cp-nav-foot { gap: 1px; }
+}
+@media (max-width: 519px) {
+  #root .cp-nav { flex-wrap: wrap; }
+  #root .cp-home span, #root .cp-filter-label, #root .cp-nav-btn span:last-child { display: inline; }
+  #root .cp-toolbar { order: 1; flex: 1 0 100%; }
+}
+
+#root .cp-pager .cp-pager-btn { width: auto; padding-inline: 9px; white-space: nowrap; font-size: 12px; }
+html[data-mode="quick"] #root #g-filters { order: -1; }

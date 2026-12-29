@@ -1,43 +1,69 @@
-/* 页面底色由宿主统一提供，插件只控制工作区留白。 */
-#root { padding: var(--glass-frame-inset); }
-
-/* 草稿栏与状态栏透出宿主底色，纸张单独铺在绘图区。 */
-.db-app[data-paper-theme] {
-  overflow: hidden;
-  border-radius: var(--glass-radius);
+/* 草稿条、工具组和视图按钮浮在纸面边缘，只有控件本身拦截指针。 */
+#root { padding: 0; }
+.db-app[data-paper-theme] { position: relative; overflow: hidden; }
+.db-tabs, .db-status { position: absolute; inset-inline: 12px; z-index: 14; pointer-events: none; }
+.db-tabs { top: 12px; }
+.db-status { bottom: 12px; }
+.db-draft-tools, .db-status-tools, .db-status-zoom {
+  display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px;
+  pointer-events: auto; border-radius: 12px; border: 1px solid var(--dock-edge);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  box-shadow: var(--dock-shadow); backdrop-filter: var(--pk-glass-blur);
 }
-
-.db-tabs {
-  min-height: var(--glass-toolbar-h);
-  padding: var(--glass-space-2) var(--glass-space-3);
+.db-status-zoom { margin-left: auto; }
+.db-view-controls { display: flex; align-items: center; gap: 4px; }
+#root .db-app .pk-btn.db-action, #root .db-app .db-tab {
+  min-width: 0; height: 30px; min-height: 30px; padding: 0 8px;
+  color: var(--ink); background: var(--dock-surface); border: 1px solid var(--dock-edge);
+  border-radius: 8px; box-shadow: none; white-space: nowrap; font-family: var(--ui);
 }
-
-.db-status {
-  flex: none;
-  min-height: var(--glass-status-h);
-  padding: var(--glass-space-1) var(--glass-space-3);
-  font-size: var(--glass-text-sm);
+#root .db-app .pk-btn.db-action:is([aria-pressed='true'], [aria-expanded='true'], [data-state='open']), #root .db-app .db-tab.active {
+  color: var(--paper); background: var(--ink);
 }
-
-/* 面板覆盖画纸，悬浮时保持与应用主题一致。 */
+#root .db-app .pk-btn.db-action:hover:not(:disabled):not([aria-pressed='true']):not([aria-expanded='true']):not([data-state='open']) {
+  background: color-mix(in srgb, var(--ink) 12%, var(--paper));
+}
+.db-tab-strip { padding: 0; }
+.db-selection-count { flex: none; padding-inline: 4px; }
+.db-status-tools { position: relative; }
+.db-colordock { position: relative; inset: auto; padding: 0; border: 0; box-shadow: none; background: transparent; }
+.db-colordock::before { display: none; }
+.db-colordock-panel {
+  position: absolute; bottom: calc(100% + 8px); left: 0; width: max-content; max-width: calc(100vw - 100px);
+  border: 1px solid var(--dock-edge); border-radius: 8px; background: var(--paper); box-shadow: var(--dock-shadow);
+}
+.db-colordock-trigger:before {
+  content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--swatch); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 25%);
+}
+.db-app .db-tool-dock { top: 64px; translate: none; max-height: calc(100% - 128px); }
+.db-app .db-tool-dock .db-shapes { order: -1; }
 .db-aside {
-  border-radius: var(--glass-radius);
-  background: var(--pk-glass-popover);
-  box-shadow: var(--pk-glass-shadow);
-  backdrop-filter: var(--pk-glass-blur);
+  inset: 60px auto auto 12px; width: min(304px, calc(100% - 24px)); max-height: calc(100% - 120px);
+  border: 1px solid var(--pk-glass-edge); border-radius: var(--glass-radius); background: var(--pk-glass-popover);
+  box-shadow: var(--pk-glass-shadow); backdrop-filter: var(--pk-glass-blur);
 }
-
-/* 草稿页签、浮动工具和底部视图控件共同适配矮窗。 */
-#root .db-tab.active .db-tab-close { color: inherit; }
-#root .db-tab-rename { min-height: 21px; padding: 0 6px; }
-#root .db-fit-selection { width: auto; padding-inline: 8px; }
-#root .db-aside { width: clamp(190px, 23vw, 280px); min-height: 0; }
-@media (max-width: 670px), (max-height: 460px) {
-  html #root { padding: 5px; }
-  .db-app[data-paper-theme] { border-radius: var(--glass-radius-md); }
-  #root .db-tabs { min-height: 36px; padding: 4px 6px; gap: 6px; }
-  #root .db-status { min-height: 28px; padding: 3px 7px; }
-  #root .db-tool-dock { gap: 2px; padding: 4px; left: 6px; grid-template-columns: repeat(2, 28px); }
-  #root .db-tool-button.pk-btn { width: 28px; height: 28px; min-height: 28px; }
-  #root .db-aside { position: absolute; inset: 0 auto 0 0; z-index: 18; width: min(290px, 84vw); }
+.db-draft { gap: 8px; }
+.db-draft-name { min-width: 0; }
+.db-rename-form { display: flex; gap: 4px; align-items: center; width: 100%; }
+.db-rename-form .db-rename { min-width: 0; height: 28px; }
+.db-rename-form button { flex: none; }
+.db-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.db-confirm [role='alert'] { color: var(--danger, #b44c50); overflow-wrap: anywhere; }
+.db-zoom-value { text-align: center; }
+#root .db-app .db-narrow-control { display: none; }
+@media (max-width: 780px) {
+  #root .db-app .db-wide-control, #root .db-app .db-tab:not(.active), #root .db-app .db-tool-dock:not(.db-tool-dock-open) { display: none; }
+  #root .db-app .db-narrow-control { display: inline-flex; }
+  #root .db-app .db-tool-dock {
+    top: auto; bottom: 60px; left: 12px; display: flex; flex-wrap: wrap;
+    max-width: calc(100% - 24px); gap: 4px; padding: 8px;
+  }
+  #root .db-app .db-tool-dock > .db-view-controls { flex: 1 0 100%; flex-wrap: wrap; padding-top: 4px; }
+  .db-tab-name { max-width: 104px; }
+}
+@media (max-width: 400px) {
+  .db-tabs, .db-status { inset-inline: 8px; gap: 4px; }
+  .db-tab-name { max-width: 80px; }
+  .db-selection-count { display: none; }
 }

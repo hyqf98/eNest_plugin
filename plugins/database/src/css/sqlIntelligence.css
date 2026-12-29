@@ -58,7 +58,7 @@
 .app .sql-column-order li { display: flex; align-items: center; gap: 4px; padding: 4px 2px; }
 .app .sql-column-order li > span { flex: 1; min-width: 0; padding-inline: 4px; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono, ui-monospace, monospace); }
 .app .sql-column-order button { min-width: 28px; min-height: 26px; }
-.app .sql-empty { color: var(--text-2); }
+.app .sql-column-picker .pk-empty-state span { white-space: normal; }
 .app .sql-preview-results { margin-top: 10px; }
 .app .sql-preview-candidates { max-height: 270px; overflow: auto; }
 .app .sql-preview-candidates button { display: flex; align-items: baseline; gap: 12px; width: 100%; border: 0; border-radius: 6px; background: transparent; color: var(--text); padding: 7px 10px; text-align: left; font: inherit; cursor: pointer; }
@@ -140,7 +140,6 @@ body:has(.app) .monaco-editor .suggest-widget .highlight,
 .app .comp-label { white-space: nowrap; }
 .app .comp-type { margin-left: 8px; color: var(--text-2); font-size: .85em; }
 .app .comp-detail { max-width: 220px; color: var(--text-2); font: .85em/1.5 var(--font); }
-.app .comp-empty { text-align: left; padding: 7px 12px; color: var(--text-2); }
 @media (prefers-contrast: more) {
   body:has(.app) .monaco-editor .suggest-widget, .app .completion-popup { border-color: var(--text-2); box-shadow: none; }
   body:has(.app) .monaco-editor .suggest-widget .monaco-list-row.focused, .app .comp-item.active { outline: 1px solid var(--accent); outline-offset: -1px; }

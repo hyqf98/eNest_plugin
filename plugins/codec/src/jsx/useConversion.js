@@ -42,11 +42,11 @@ export function useConversion(kitRef) {
     return next
   }, [])
 
-  const change = useCallback((patch, typing = false) => {
+  const change = useCallback((patch, typing = false, force = false) => {
     const token = cancel()
     const { input, mode, direction, batch } = current.current
     const draft = { input, mode, direction, batch, ...patch }
-    if (!draft.input || draft.result) return publish(draft)
+    if (!draft.input || draft.result || (!force && kitRef.current?.settings.liveConversion === false)) return publish(draft)
     const execute = () => {
       if (token !== revision.current) return
       const strictUtf8 = kitRef.current.settings.strictUtf8 !== false
@@ -59,7 +59,7 @@ export function useConversion(kitRef) {
 
   const run = useCallback(() => {
     if (current.current.result?.imported) return current.current
-    return change({})
+    return change({}, false, true)
   }, [change])
 
   const pickMode = useCallback((mode, input) => {
@@ -105,5 +105,5 @@ export function useConversion(kitRef) {
     }
   }, [cancel, kitRef, publish])
 
-  return { view, change, pickMode, applyDefault, run, paste, importFile, cancel }
+  return { view, current, change, pickMode, applyDefault, run, paste, importFile, cancel }
 }

@@ -87,6 +87,7 @@ export function openProfileForm(profile, address = '') {
   updateProxyFields(p)
   $('f-tags').value = (p.tags || []).join(', ')
   $('f-favorite').checked = !!p.favorite
+  $('f-monitor').checked = store.state.ui.monitorOff?.[p.id] !== true
   $('f-jumps').value = (p.jumps || []).map(hop => store.state.profiles.find(x => x.host === hop.host && x.username === hop.username && Number(x.port || 22) === Number(hop.port || 22))?.name || `${hop.username}@${hop.host}:${hop.port || 22}`).join('\n')
   $('f-password').value = ''
   $('f-passphrase').value = ''
@@ -244,7 +245,7 @@ export async function testConnection() {
     status.textContent = '功能未就绪'
     return
   }
-  status.textContent = '测试中…'
+  status.innerHTML = '<span class="pk-loading-state is-compact">测试中…</span>'
   try {
     const mainSecret = draft.authType === 'key' ? $('f-passphrase').value : draft.authType === 'password' ? $('f-password').value : ''
     const payload = buildConnectPayload(draft)
@@ -322,8 +323,11 @@ export async function saveProfileForm() {
   }
 
   let connection
-  try { connection = readConnectionDraft(id, existing) }
-  catch (error) {
+  try {
+    connection = readConnectionDraft(id, existing)
+    const issue = store.profileEditIssue(connection)
+    if (issue) throw new Error(issue)
+  } catch (error) {
     errEl.textContent = err(error)
     errEl.classList.add('show')
     if (!$('f-port').validity.valid) $('f-port').focus()
@@ -391,9 +395,13 @@ export async function saveProfileForm() {
   delete profile.password
   delete profile.passphrase
 
+  const monitor = $('f-monitor').checked
   if (!await store.upsertProfile(profile)) return
+  const monitorOff = { ...store.state.ui.monitorOff }
+  if (monitor) delete monitorOff[id]
+  else monitorOff[id] = true
   closeProfileForm()
-  store.setUi({ selectedProfileId: id, selectedGroupId: groupId })
+  store.setUi({ selectedProfileId: id, selectedGroupId: groupId, monitorOff })
   renderLeft()
   renderTopStatus()
   updateFab()

@@ -1,6 +1,3 @@
-import { createHash } from 'node:crypto'
-import { readFile, unlink, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import vm from 'node:vm'
 import { parseHTML } from 'linkedom'
 import type {
@@ -14,16 +11,17 @@ import type {
 } from '@backend/contracts'
 import { MEDIA_TYPES } from '@backend/contracts'
 import { fetchJson, fetchText } from '@backend/net'
-import { ensurePluginPaths, pluginPaths } from '@backend/paths'
-import { resolveFileHandle, storageGet, storageSet } from '@backend/runtime'
-import { loadSettings, updateSettings } from '@backend/store'
-import { asRecord, errorMessage, fail, isHttpUrl, isSafeRelativePath, requireString, withTimeout } from '@backend/util'
-import { registerScriptAdapter, unregisterScriptAdapter } from '../sources/registry'
+import { ensurePluginPaths } from '@backend/paths'
+import { currentScope, logMessage, resolveFileHandle, storageCommit, storageGet } from '@backend/runtime'
+import { changeSettings } from '@backend/store'
+import { asRecord, errorMessage, fail, isHttpUrl, requireString, withTimeout } from '@backend/util'
+import { adapters, checkScriptId, setScriptAdapter } from '../sources/registry'
+import { MAX_SCRIPT_BYTES, readInstalledScript, readLegacyScript, readScript, removeScript, scriptFileName, validScriptFile, writeScript } from './files'
 import type { SourceAdapter, SourceContext } from '../sources/types'
 import { buildUrl, decodeEntities, stripHtml } from '../sources/types'
 
 const META_KEY = 'source.scripts'
-const MAX_SCRIPT_BYTES = 2 * 1024 * 1024
+const errors = new Map<string, string>()
 const SCRIPT_TIMEOUT_MS = 5_000
 const SEARCH_TIMEOUT_MS = 25_000
 
@@ -36,7 +34,7 @@ interface ScriptMeta {
   enabled: boolean
   installedAt: number
   file: string
-  error?: string
+  managed: boolean
 }
 
 interface ScriptModule {
@@ -54,33 +52,108 @@ interface ScriptModule {
   resolve?: unknown
 }
 
+let scriptChanges = Promise.resolve()
+
+function serial<T>(operation: () => Promise<T>): Promise<T> {
+  const job = scriptChanges.then(operation)
+  scriptChanges = job.then(() => {}, () => {})
+  return job
+}
+
+function needsConfirmation(entry: ScriptMeta): boolean {
+  return !!currentScope().context.pluginDataPath && !entry.managed
+}
+
+function scriptInfo(entry: ScriptMeta): SourceScriptInfo {
+  const { file, managed, ...info } = entry
+  const legacyPending = needsConfirmation(entry)
+  return { ...info, legacyPending, enabled: !legacyPending && entry.enabled, error: errors.get(entry.id) }
+}
+
 export async function listSourceScripts(): Promise<SourceScriptInfo[]> {
-  const meta = await loadMeta()
-  return meta.map(entry => ({
-    id: entry.id,
-    name: entry.name,
-    version: entry.version,
-    description: entry.description,
-    enabled: entry.enabled,
-    mediaTypes: entry.mediaTypes,
-    installedAt: entry.installedAt,
-    error: entry.error,
-  }))
+  await scriptChanges
+  return (await loadMeta()).map(scriptInfo)
 }
 
 export async function loadInstalledScripts(): Promise<void> {
   const meta = await loadMeta()
   for (const entry of meta) {
-    if (!entry.enabled) continue
+    if (!entry.enabled || needsConfirmation(entry)) continue
     try {
-      const code = await readFile(join(pluginPaths().scripts, entry.file), 'utf8')
-      const adapter = createAdapter(code, entry)
-      await registerScriptAdapter(adapter)
+      const code = await readInstalledScript(entry.file)
+      setScriptAdapter(entry.id, createAdapter(code, entry))
     } catch (error) {
-      entry.error = errorMessage(error)
+      errors.set(entry.id, errorMessage(error))
     }
   }
-  await saveMeta(meta)
+  await cleanRetired(meta, await retiredFiles())
+}
+
+// 清单和待清理文件名一起提交。卸载或覆盖时若遇到文件占用，下一次启动仍能继续清理。
+function retiredKey(): string {
+  return currentScope().context.pluginDataPath ? 'source.retired.private' : 'source.retired.legacy'
+}
+
+async function retiredFiles(): Promise<string[]> {
+  const raw = await storageGet(retiredKey())
+  if (raw == null) return []
+  if (!Array.isArray(raw) || raw.some(file => typeof file !== 'string')) fail('SCRIPT_INVALID', '源脚本清理记录格式异常')
+  return raw
+}
+
+async function cleanRetired(meta: ScriptMeta[], files: string[]): Promise<void> {
+  if (!files.length) return
+  const failed: string[] = []
+  for (const file of files) {
+    if (meta.some(entry => entry.file === file)) continue
+    try { await removeScript(file) }
+    catch (error) {
+      failed.push(file)
+      void logMessage('warn', 'source-scripts', '旧脚本清理失败：' + errorMessage(error))
+    }
+  }
+  await storageCommit([{ op: 'set', key: retiredKey(), value: failed }])
+  if (failed.length) fail('SCRIPT_FAILED', '来源列表已更新，旧脚本文件清理失败，下次启动会重试')
+}
+
+async function applyScript(meta: ScriptMeta[], id: string, next?: ScriptMeta, code?: string): Promise<string | undefined> {
+  checkScriptId(id)
+  const existing = meta.find(item => item.id === id)
+  const updated = meta.filter(item => item.id !== id)
+  if (next) updated.push(next)
+  const adapter = next?.enabled && code ? createAdapter(code, next) : undefined
+  const retired = new Set(await retiredFiles())
+  if (existing && !needsConfirmation(existing) && existing.file !== next?.file) retired.add(existing.file)
+  if (next) retired.delete(next.file)
+  const created = next && code && await writeScript(next.file, code)
+  let unusedKey: string | undefined
+  try {
+    await changeSettings(settings => {
+      const enabled = settings.enabledSources.length ? settings.enabledSources : adapters()
+        .filter(entry => entry.descriptor.enabledByDefault).map(entry => entry.descriptor.id)
+      settings.enabledSources = enabled.filter(sourceId => sourceId !== id)
+      if (next?.enabled) settings.enabledSources.push(id)
+      if (!next) {
+        const key = settings.sourceKeyRefs[id]
+        delete settings.sourceKeyRefs[id]
+        if (key && !Object.values(settings.sourceKeyRefs).includes(key)) unusedKey = key
+      }
+      return settings
+    }, [
+      { op: 'set', key: retiredKey(), value: [...retired] },
+      { op: 'set', key: META_KEY, value: updated },
+    ])
+  } catch (error) {
+    const saved = await loadMeta().catch(() => null)
+    if (created && next && saved && !saved.some(entry => entry.file === next.file && !needsConfirmation(entry))) {
+      await removeScript(next.file).catch(() => {})
+    }
+    throw error
+  }
+  errors.delete(id)
+  setScriptAdapter(id, adapter)
+  await cleanRetired(updated, [...retired])
+  return unusedKey
 }
 
 export async function installSourceScript(input: { source: 'file' | 'url'; handleId?: string; url?: string }): Promise<SourceScriptInfo> {
@@ -92,78 +165,57 @@ export async function installSourceScript(input: { source: 'file' | 'url'; handl
     code = await fetchText(url, { maxBytes: MAX_SCRIPT_BYTES, timeoutMs: 20_000 })
   } else {
     const handleId = requireString(input.handleId, 'handleId', 256)
-    const path = await resolveFileHandle(handleId, 'read')
-    code = await readFile(path, 'utf8')
+    code = await readScript(await resolveFileHandle(handleId, 'read'))
   }
   if (Buffer.byteLength(code, 'utf8') > MAX_SCRIPT_BYTES) fail('SCRIPT_INVALID', '源脚本超过 2MB')
   const parsed = parseScript(code)
   const id = requireString(parsed.id, 'id', 80)
   if (!/^[A-Za-z0-9._-]{2,80}$/.test(id)) fail('SCRIPT_INVALID', '源脚本 id 只能包含字母、数字、点、下划线与短横线')
-  const name = requireString(parsed.name, 'name', 120)
-  const version = typeof parsed.version === 'string' ? parsed.version.slice(0, 40) : '1.0.0'
-  const mediaTypes = validateMediaTypes(parsed.mediaTypes)
-  const meta = await loadMeta()
-  const existing = meta.find(entry => entry.id === id)
-  if (existing) await unregisterScriptAdapter(id)
-  const file = `${createHash('sha256').update(code).digest('hex').slice(0, 16)}-${id}.js`
-  await writeFile(join(pluginPaths().scripts, file), code, 'utf8')
   const next: ScriptMeta = {
     id,
-    name,
-    version,
+    name: requireString(parsed.name, 'name', 120),
+    version: typeof parsed.version === 'string' ? parsed.version.slice(0, 40) : '1.0.0',
     description: typeof parsed.description === 'string' ? parsed.description.slice(0, 500) : undefined,
-    mediaTypes,
+    mediaTypes: validateMediaTypes(parsed.mediaTypes),
     enabled: true,
     installedAt: Date.now(),
-    file,
+    file: scriptFileName(code, id),
+    managed: !!currentScope().context.pluginDataPath,
   }
-  const updated = [...meta.filter(entry => entry.id !== id), next]
-  await saveMeta(updated)
-  const adapter = createAdapter(code, next)
-  await registerScriptAdapter(adapter)
-  const settings = await loadSettings()
-  await updateSettings({ enabledSources: [...new Set([...settings.enabledSources, id])] })
-  return { id, name, version, description: next.description, enabled: true, mediaTypes, installedAt: next.installedAt }
+  return serial(async () => {
+    await applyScript(await loadMeta(), id, next, code)
+    return scriptInfo(next)
+  })
 }
 
-export async function uninstallSourceScript(id: string): Promise<void> {
-  const meta = await loadMeta()
-  const entry = meta.find(item => item.id === id)
-  if (!entry) return
-  await unregisterScriptAdapter(id)
-  await saveMeta(meta.filter(item => item.id !== id))
-  await unlink(join(pluginPaths().scripts, entry.file)).catch(() => {})
-  const settings = await loadSettings()
-  await updateSettings({ enabledSources: settings.enabledSources.filter(sourceId => sourceId !== id) })
+export function uninstallSourceScript(id: string): Promise<string | undefined> {
+  return serial(async () => {
+    const meta = await loadMeta()
+    if (!meta.some(item => item.id === id)) return undefined
+    return applyScript(meta, id)
+  })
 }
 
-export async function setSourceScriptEnabled(id: string, enabled: boolean): Promise<void> {
-  const meta = await loadMeta()
-  const entry = meta.find(item => item.id === id)
-  if (!entry) fail('SCRIPT_INVALID', '源脚本不存在')
-  entry.enabled = enabled
-  await saveMeta(meta)
-  const settings = await loadSettings()
-  const enabledSources = enabled
-    ? [...new Set([...settings.enabledSources, id])]
-    : settings.enabledSources.filter(sourceId => sourceId !== id)
-  await updateSettings({ enabledSources })
-  if (enabled) {
-    const code = await readFile(join(pluginPaths().scripts, entry.file), 'utf8')
-    try {
-      await registerScriptAdapter(createAdapter(code, entry))
-    } catch (error) {
-      entry.error = errorMessage(error)
-      await saveMeta(meta)
-      fail('SCRIPT_FAILED', entry.error)
+export function setSourceScriptEnabled(id: string, enabled: boolean): Promise<void> {
+  return serial(async () => {
+    const meta = await loadMeta()
+    const entry = meta.find(item => item.id === id)
+    if (!entry) fail('SCRIPT_INVALID', '源脚本不存在')
+    const next = { ...entry, enabled }
+    if (!enabled) {
+      await applyScript(meta, id, next)
+      return
     }
-  } else {
-    await unregisterScriptAdapter(id)
-  }
+    const code = needsConfirmation(entry) ? await readLegacyScript(entry) : await readInstalledScript(entry.file)
+    if (code === null) return
+    next.managed = !!currentScope().context.pluginDataPath
+    await applyScript(meta, id, next, code)
+  })
 }
 
 function createAdapter(code: string, meta: ScriptMeta): SourceAdapter {
   const module = parseScript(code)
+  if (module.id !== meta.id) fail('SCRIPT_INVALID', '脚本标识与安装记录不符，请重新导入')
   const descriptor: SourceDescriptor = {
     id: meta.id,
     name: meta.name,
@@ -388,30 +440,14 @@ function text(value: unknown, maxLength: number): string | undefined {
 }
 
 async function loadMeta(): Promise<ScriptMeta[]> {
-  try {
-    const raw = await storageGet(META_KEY)
-    if (!Array.isArray(raw)) return []
-    return raw.map(normalizeMeta).filter((entry): entry is ScriptMeta => Boolean(entry))
-  } catch {
-    return []
+  const raw = await storageGet(META_KEY)
+  if (raw == null) return []
+  if (!Array.isArray(raw)) fail('SCRIPT_INVALID', '源脚本列表读取失败，已停止写入')
+  const meta = raw.map(normalizeMeta).filter((entry): entry is ScriptMeta => Boolean(entry))
+  if (meta.length !== raw.length || new Set(meta.map(entry => entry.id)).size !== meta.length) {
+    fail('SCRIPT_INVALID', '源脚本记录异常，已停止写入')
   }
-}
-
-async function saveMeta(meta: ScriptMeta[]): Promise<void> {
-  await storageSet(META_KEY, meta.map(entry => {
-    const value: Record<string, unknown> = {
-      id: entry.id,
-      name: entry.name,
-      version: entry.version,
-      mediaTypes: entry.mediaTypes,
-      enabled: entry.enabled,
-      installedAt: entry.installedAt,
-      file: entry.file,
-    }
-    if (entry.description) value.description = entry.description
-    if (entry.error) value.error = entry.error
-    return value
-  }))
+  return meta
 }
 
 function normalizeMeta(value: unknown): ScriptMeta | null {
@@ -419,7 +455,7 @@ function normalizeMeta(value: unknown): ScriptMeta | null {
   if (!record) return null
   const id = typeof record.id === 'string' ? record.id : ''
   const file = typeof record.file === 'string' ? record.file : ''
-  if (!id || !file || !isSafeRelativePath(file)) return null
+  if (!validScriptFile(file, id)) return null
   return {
     id,
     name: typeof record.name === 'string' ? record.name : id,
@@ -429,6 +465,6 @@ function normalizeMeta(value: unknown): ScriptMeta | null {
     enabled: record.enabled !== false,
     installedAt: Number(record.installedAt) || Date.now(),
     file,
-    error: typeof record.error === 'string' ? record.error.slice(0, 500) : undefined,
+    managed: record.managed === true,
   }
 }

@@ -3,7 +3,7 @@
  * doQuery 带代次（queryGeneration）防止旧响应覆盖新查询；分区列表按 topic 懒加载且带独立代次。
  * 目标输入挂 attachSuggestions（本地建议 + 驱动 completionProvider）。
  */
-import { el } from '@mw/components.js'
+import { el, loadingBar } from '@mw/components.js'
 import { attachSuggestions } from '@mw/editorAssist.js'
 import { commands } from '@mw/commands.js'
 import { namedSuggestions } from '@mw/completionRules.js'
@@ -19,10 +19,11 @@ export function createFilters(s, { root, grid, viewer }) {
   const shortWindow = window.matchMedia('(max-height: 420px)')
   let optionsTouched = false
   const { filterBar, requestState, topicInput, seg, partsSel, offsetIn, timeIn, textIn, maxSel, queryButton, tailBtn, optionsButton, options } = createFilterElements(s, viewer.detailButton, shortWindow)
-  const loading = el('div', { class: 'loading-bar mw-hidden' })
+  const loading = loadingBar('读取消息')
+  loading.hidden = true
   const setPending = pending => {
     s.queryPending = pending
-    loading.classList.toggle('mw-hidden', !pending)
+    loading.hidden = !pending
     queryButton.disabled = pending
     tailBtn.disabled = pending || !!s.tail
   }
@@ -97,6 +98,7 @@ export function createFilters(s, { root, grid, viewer }) {
   }
 
   /* —— 查询 —— */
+  let lastRead = ''
   async function doQuery() {
     if (s.destroyed || s.queryPending || s.tail) return
     const topic = topicInput.value.trim()
@@ -124,6 +126,7 @@ export function createFilters(s, { root, grid, viewer }) {
       const res = await api.mw('messages.query', input)
       if (s.destroyed || generation !== s.queryGeneration) return
       const list = Array.isArray(res) ? res : (res?.messages ?? res?.items ?? [])
+      lastRead = topic + ' · ' + new Date().toLocaleTimeString()
       s.rows = stampRids(list.slice(0, MAX_ROWS))
       grid.update(s.rows, '没有符合条件的消息')
       requestState.textContent = s.rows.length ? `${topic} · 已读取 ${s.rows.length} 条` : ''
@@ -133,7 +136,8 @@ export function createFilters(s, { root, grid, viewer }) {
       else { s.selected = null; viewer.renderEmptyDetail() }
     } catch (e) {
       if (s.destroyed || generation !== s.queryGeneration) return
-      requestState.textContent = `读取失败：${e.message}。已有结果已保留，可重新查询。`
+      requestState.textContent = `读取失败：${e.message}。可重新拉取。`
+      if (lastRead) requestState.textContent += '上次读取 ' + lastRead
       requestState.dataset.state = 'error'
     } finally { if (generation === s.queryGeneration) setPending(false) }
   }

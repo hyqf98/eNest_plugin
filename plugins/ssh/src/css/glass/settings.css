@@ -79,8 +79,11 @@
 .app[data-workbench] .wb-settings-content { background: transparent; }
 @media (max-width: 760px), (max-height: 380px) {
   .app[data-workbench] .wb-settings-page > header { padding: 4px 8px; }
-  .app[data-workbench] .wb-settings-page .wb-settings-layout > nav { padding: 4px; border: 0; }
-  .app[data-workbench] .wb-settings-page .wb-settings-layout > nav > button { width: auto; margin: 0; }
+  .app[data-workbench] .wb-settings-page .wb-settings-layout > nav > button {
+    min-height: 28px;
+    margin: 0;
+    padding: 4px 8px;
+  }
   .app[data-workbench] .wb-settings-content { padding: 8px 10px; }
 }
 @media (max-height: 440px) {
@@ -92,7 +95,8 @@
   background: color-mix(in srgb, var(--text) 3%, transparent);
 }
 .app[data-workbench] .wb-settings-form { gap: 12px; padding: 14px 16px; }
-.app[data-workbench] .wb-settings-form label {
+/* 颜色选择器和效果预览用命令高亮页自己的布局。 */
+.app[data-workbench] .wb-settings-form label:where(:not(:has(> :is(input[type="color"], output)))) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -100,7 +104,7 @@
   color: var(--text-2, #586276);
   font-size: 13px;
 }
-.app[data-workbench] .wb-settings-form :is(input:not([type="checkbox"]), select, .pk-select-trigger) {
+.app[data-workbench] .wb-settings-form :is(input:not([type="checkbox"], [type="color"]), select, .pk-select-trigger) {
   min-width: 0;
   width: min(220px, 100%);
   min-height: 32px;

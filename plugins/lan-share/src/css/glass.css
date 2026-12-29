@@ -12,14 +12,15 @@
 
 /* 根节点已留边距，收发区只保留一层留白，短窗给队列和操作条留出完整的行高。 */
 #root .lan-app { padding: 0; }
-.mode-seg .mode-btn[aria-selected="true"] { background: var(--glass-row-selected); color: var(--glass-accent-ink); box-shadow: none; }
-#history-list > .pk-empty-state { padding: var(--glass-space-2); }
-.history-list > .pk-empty-state .pk-empty-title { color: var(--text-3); font-weight: 400; }
+.history-panel .panel-head { margin-bottom: 8px; }
+.history-panel .block-title { margin: 0; }
+.history-list > .pk-empty-state { font-size: 12px; }
+@media (max-height: 440px) {
+  .req-log .pk-empty-state { flex-direction: row; flex-wrap: wrap; }
+}
 @media (max-height: 480px) {
   #root { padding: 8px; }
   .lan-app { gap: 6px; }
-  .mode-seg { padding: 2px; }
-  .mode-btn { padding: 3px 14px; }
   .layout .panel { padding: 8px; }
   .has-queue .drop-zone { min-height: 38px; padding: 4px 8px; }
   .has-queue .picked-list { margin-top: 5px; gap: 3px; }

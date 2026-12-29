@@ -4,14 +4,14 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import type { I18nKey } from '../i18n'
 import type { GridItem } from './WallpaperCard'
 import { WallpaperCard } from './WallpaperCard'
-import { EmptyState, Spinner } from './common'
+import { EmptyState, Loading } from './common'
 
 interface GridProps {
   items: GridItem[]
   sourceNames: Record<string, string>
   t: (key: I18nKey) => string
   loading: boolean
-  error?: string
+  failure?: ReactNode
   hasMore: boolean
   onLoadMore: () => void
   onOpen: (entry: GridItem) => void
@@ -35,7 +35,7 @@ export function WallpaperGrid({
   sourceNames,
   t,
   loading,
-  error,
+  failure,
   hasMore,
   onLoadMore,
   onOpen,
@@ -59,7 +59,9 @@ export function WallpaperGrid({
     const element = parentRef.current
     if (!element) return
     const update = () => {
-      const nextWidth = Math.max(280, element.clientWidth)
+      // 发现页切到后台时不要用零宽度重新排版，否则回到网格时会丢失当前行。
+      const nextWidth = element.clientWidth
+      if (!nextWidth) return
       setWidth(nextWidth)
       setColumns(Math.max(1, Math.floor((nextWidth + GAP) / (minCardWidth + GAP))))
     }
@@ -90,21 +92,12 @@ export function WallpaperGrid({
     if (hasMore && !loading && element.scrollTop + element.clientHeight > element.scrollHeight - 700) onLoadMore()
   }
 
-  if (!items.length && loading) {
-    return (
-      <div className="wh-grid-scroll" ref={parentRef}>
-        <div className="wh-skeleton-grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-          {Array.from({ length: columns * 3 }, (_, index) => <div className="wh-skeleton-card" key={index} />)}
-        </div>
-        <Spinner label={t('state.loading')} />
-      </div>
-    )
-  }
-
   if (!items.length) {
     return (
       <div className="wh-grid-scroll" ref={parentRef}>
-        <EmptyState title={error ? t('state.error') : emptyTitle} body={error || emptyBody} action={emptyAction} error={Boolean(error)} />
+        {loading ? <Loading label={t('discover.loading')} /> : (
+          failure ?? <EmptyState title={emptyTitle} body={emptyBody} action={emptyAction} />
+        )}
       </div>
     )
   }
@@ -139,10 +132,7 @@ export function WallpaperGrid({
           )
         })}
       </div>
-      <div className="wh-grid-tail" aria-live="polite">
-        {loading ? <Spinner label={t('state.loading')} /> : !hasMore ? <span>{t('state.noMore')}</span> : null}
-        {error ? <span className="wh-grid-error">{error}</span> : null}
-      </div>
+      {!hasMore && <div className="wh-grid-tail">{t('state.noMore')}</div>}
     </div>
   )
 }

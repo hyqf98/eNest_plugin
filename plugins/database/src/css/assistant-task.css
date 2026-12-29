@@ -365,16 +365,7 @@
 }
 
 .db-assistant-session-empty {
-  flex: 1;
-  min-height: 180px;
-  padding: 28px 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
   color: var(--dbai-text-2);
-  text-align: center;
 }
 
 .db-assistant-session-empty > .nav-icon {
@@ -447,7 +438,6 @@
   overflow: hidden;
 }
 
-.db-assistant-loading,
 .db-assistant-load-error {
   flex: 1;
   display: flex;
@@ -460,17 +450,11 @@
   text-align: center;
 }
 
-.db-assistant-loading > .nav-icon {
-  color: var(--dbai-brand);
-}
-
-.db-assistant-loading strong,
 .db-assistant-load-error strong {
   color: var(--dbai-text);
   font-size: 14px;
 }
 
-.db-assistant-loading span,
 .db-assistant-load-error span {
   max-width: 42ch;
   font-size: 12px;
@@ -524,7 +508,7 @@
 .dbai-main-panel .dbai-empty {
   max-width: 560px;
   margin: auto;
-  padding: 40px 16px 52px;
+  padding: 12px;
 }
 
 .dbai-main-panel .dbai-suggest-chip {

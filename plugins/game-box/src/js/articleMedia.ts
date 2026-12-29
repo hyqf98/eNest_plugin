@@ -61,13 +61,16 @@ export async function resolveMediaHtml(html: string): Promise<string> {
   })
 }
 
-/** React 绑定：返回已解析的 HTML；解析完成前返回空串 */
-export function useResolvedHtml(html: string): string {
-  const [resolved, setResolved] = useState('')
+/** 解析完成前返回 undefined，解析后为空的正文不再显示加载动画。 */
+export function useResolvedHtml(html: string): string | undefined {
+  const [resolved, setResolved] = useState<string>()
   useEffect(() => {
     let alive = true
-    setResolved('')
-    void resolveMediaHtml(html).then(value => { if (alive) setResolved(value) })
+    setResolved(undefined)
+    void resolveMediaHtml(html).then(
+      value => { if (alive) setResolved(value) },
+      () => { if (alive) setResolved('') },
+    )
     return () => { alive = false }
   }, [html])
   return resolved

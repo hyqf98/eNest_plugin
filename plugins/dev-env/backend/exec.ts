@@ -97,7 +97,13 @@ export async function runVersion(bin: string, flag = '--version', timeoutMs = 10
     if (!result.ok) return null
     const line = result.stdout.trim() || result.stderr.trim()
     if (!line) return null
-    return line.split(/\r?\n/).filter(Boolean).pop()!.slice(0, 200)
+    const lines = line.split(/\r?\n/).filter(Boolean)
+    // Java 的版本号位于引号中，末行通常只有虚拟机架构和运行模式。
+    if (flag === '-version') {
+      const release = lines.find(value => /\bversion\s+"\d/i.test(value))
+      if (release) return release.slice(0, 200)
+    }
+    return lines.at(-1)?.slice(0, 200) ?? null
   } catch {
     return null
   }

@@ -78,8 +78,9 @@ export function App() {
   const cleanupFileInputRef = useRef(null)
 
   /* —— 哈希区状态 —— */
-  const [hashText, setHashText] = useState('')
-  const [hashValues, setHashValues] = useState(() => Object.fromEntries(HASH_ALGOS.map((a) => [a.id, { value: '', empty: true }])))
+  const [hashText, setText] = useState('')
+  const [textResult, setTextResult] = useState(null)
+  const [verifySource, setVerifySource] = useState('text')
   const [encoding, setEncoding] = useState('hex')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [mode, setMode] = useState(() =>
@@ -89,9 +90,12 @@ export function App() {
   const [tab, setTab] = useState('hash')
   const [fileResult, setFileResult] = useState(null) // { html } | { text } | null
   const [dropBusy, setDropBusy] = useState(false)
+  function setHashText(value) {
+    setText(value)
+    setVerifySource('text')
+  }
   const [dragover, setDragover] = useState(false)
-  const [progress, setProgress] = useState(null) // 0~1 | null
-  const [fileLabel, setFileLabel] = useState('拖入文件或点击选择 · 计算 SHA-256')
+  const [fileLabel, setFileLabel] = useState('选择文件或拖入文件')
   const [verifyInput, setVerifyInput] = useState('')
 
   /* —— 加密区状态 —— */
@@ -137,8 +141,7 @@ export function App() {
   /* —— ref 桥接的命令式状态（编码/文件摘要/输出暂存） —— */
   const encodingRef = useRef('hex')
   encodingRef.current = encoding
-  const fileDigestHexRef = useRef('') // 最近一次文件 SHA-256，供「校验对比」直连
-  const lastPrimaryHexRef = useRef('') // 文本输入的 SHA-256（hex 基准，供对比）
+  const fileJob = useRef(0)
   const lastOutputRef = useRef({ hmac: '', aes: '', rsa: '', random: '' })
   const rsaKeysRef = useRef(null)
   const lastSignatureB64Ref = useRef('')
@@ -155,8 +158,8 @@ export function App() {
     const current = tabs.indexOf(event.target.id.replace('tab-', ''))
     if (current < 0) return
     let next
-    if (event.key === 'ArrowRight') next = tabs[(current + 1) % tabs.length]
-    else if (event.key === 'ArrowLeft') next = tabs[(current + tabs.length - 1) % tabs.length]
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = tabs[(current + 1) % tabs.length]
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = tabs[(current + tabs.length - 1) % tabs.length]
     else if (event.key === 'Home') next = tabs[0]
     else if (event.key === 'End') next = tabs[tabs.length - 1]
     else return
@@ -166,9 +169,8 @@ export function App() {
   }, [pickTab])
 
   /* ── 哈希计算（等价原 computeHash/hexOf） ── */
-  const computeHash = useCallback(async (algo, text) => {
+  const computeHash = useCallback(async (algo, text, enc) => {
     if (!text) return null
-    const enc = encodingRef.current
     if (algo === 'MD5') return enc === 'hex' ? md5(text) : bytesToBase64(hexToBytes(md5(text)))
     try {
       const buf = await subtle.digest(algo, new TextEncoder().encode(text))
@@ -178,20 +180,13 @@ export function App() {
     }
   }, [])
 
-  const hexOf = useCallback(async (algo, text) => {
-    if (algo === 'MD5') return md5(text)
-    try {
-      const buf = await subtle.digest(algo, new TextEncoder().encode(text))
-      return bytesToHex(new Uint8Array(buf))
-    } catch {
-      return ''
-    }
-  }, [])
-
-  /* —— 校验对比（等价原 runVerify，输出 JSX 版 DOM 结构一致） —— */
+  // 复制和校验共用选定来源。输入变化后旧摘要立即失效。
+  const currentText = textResult?.text === hashText && textResult.encoding === encoding ? textResult : null
+  const hashValues = currentText?.values || {}
+  const verifiedHex = verifySource === 'file' ? fileResult?.html?.sha256 : currentText?.hex
   const verify = useCallback(() => {
     const expected = verifyInput.trim()
-    const lastPrimaryHex = lastPrimaryHexRef.current
+    const lastPrimaryHex = verifiedHex
     if (!expected || !lastPrimaryHex) return null
     const verdict = compareDigest(lastPrimaryHex, expected)
     if (verdict.invalid) {
@@ -208,7 +203,7 @@ export function App() {
         segments: segmentsOf(lastPrimaryHex, expected),
       },
     }
-  }, [verifyInput])
+  }, [verifyInput, verifiedHex])
   const verdict = verify()
 
   /* —— 输入即算：六算法并行 + 校验基准更新（等价原 renderHashes） —— */
@@ -218,23 +213,24 @@ export function App() {
       const text = hashText
       const next = {}
       for (const algo of HASH_ALGOS) {
-        const value = await computeHash(algo.id, text)
+        const value = await computeHash(algo.id, text, encoding)
         if (!alive) return
         next[algo.id] = { value: value || '—', empty: !value }
       }
-      setHashValues(next)
-      // 校验对比基准：文本输入时取 SHA-256 hex；文件哈希刚算完时保持 fileDigestHex
-      if (text) lastPrimaryHexRef.current = await hexOf('SHA-256', text)
-      else if (!fileDigestHexRef.current) lastPrimaryHexRef.current = ''
+      const sha = next['SHA-256']
+      const hex = sha.empty ? '' : encoding === 'hex' ? sha.value : bytesToHex(base64ToBytes(sha.value))
+      setTextResult({ text, encoding, values: next, hex })
     }, 150)
     return () => {
       alive = false
       clearTimeout(timer)
     }
-  }, [hashText, encoding, computeHash, hexOf])
+  }, [hashText, encoding, computeHash])
 
   /* ── 文件哈希：SHA-256 + SHA-1 + MD5 并行，进度反馈（等价原 hashFile） ── */
-  const hashFile = useCallback(async (file) => {
+  const hashFile = useCallback(async (file, job) => {
+    if (job !== fileJob.current) return
+    setVerifySource('file')
     if (file.size > 32 * 1024 * 1024) {
       setFileResult({ text: `${file.name} 超过 32MB，请取内容片段计算` })
       kitRef.current?.toast('文件超过 32MB', 'error')
@@ -243,12 +239,12 @@ export function App() {
     setDropBusy(true)
     setFileLabel(`正在读取 ${file.name}（${sizeLabel(file.size)}）…`)
     setFileResult(null)
-    setProgress(0.15)
     try {
-      // 读取分两段，给大文件一个可见的进行中状态，避免长任务无反馈
+      // 文件读取和摘要计算都没有连续进度，切换阶段后留出一次界面刷新。
       await frame()
       const buf = file.arrayBuffer ? await file.arrayBuffer() : await readAuthorizedBuffer(file)
-      setProgress(0.6)
+      if (job !== fileJob.current) return
+      setFileLabel(`正在计算 ${file.name} 的摘要…`)
       await frame()
       const bytes = new Uint8Array(buf)
       const [sha256, sha1, digest5] = await Promise.all([
@@ -256,9 +252,7 @@ export function App() {
         subtle.digest('SHA-1', bytes).catch(() => null),
         Promise.resolve(md5(bytes)),
       ])
-      setProgress(1)
-      fileDigestHexRef.current = sha256 ? bytesToHex(new Uint8Array(sha256)) : ''
-      lastPrimaryHexRef.current = fileDigestHexRef.current || lastPrimaryHexRef.current
+      if (job !== fileJob.current) return
       setFileResult({
         html: {
           name: file.name,
@@ -268,22 +262,13 @@ export function App() {
           md5: digest5,
         },
       })
-      if (fileDigestHexRef.current) {
-        // kit.copy 成功时自己会弹「已复制」，这里只处理失败：
-        // 之前无论成败都补一句「已算出并复制」，剪贴板被拒时用户会以为值在里面。
-        void Promise.resolve(kitRef.current?.copy(fileDigestHexRef.current)).catch((error) => {
-          kitRef.current?.toast('SHA-256 已算出，但复制失败，请手动选中摘要复制', 'warn')
-          try {
-            void window.enest?.log?.write?.({ level: 'debug', source: 'copy', message: `摘要复制失败：${error?.message || error}` })?.catch?.(() => {})
-          } catch { /* 旧宿主无日志桥 */ }
-        })
-      }
     } catch (e) {
-      setFileResult({ text: '读取失败：' + e.message })
+      if (job === fileJob.current) setFileResult({ text: '读取失败：' + e.message })
     } finally {
-      setDropBusy(false)
-      setProgress(null)
-      setFileLabel('拖入文件或点击选择 · 计算 SHA-256 / SHA-1 / MD5')
+      if (job === fileJob.current) {
+        setDropBusy(false)
+        setFileLabel('选择文件或拖入文件')
+      }
     }
   }, [])
 
@@ -378,7 +363,7 @@ export function App() {
 
   /* ── 宿主适配器：quick 查询 / 动作（latest-ref 桥接，PluginKit.create 仅一次） ── */
   const stateRef = useRef({})
-  stateRef.current = { setHashText: (v) => { setHashText(v) } }
+  stateRef.current = { onQuery: value => setHashText(String(value)), onClear: () => setHashText('') }
 
   useEffect(() => {
     const kit = PluginKit.create({
@@ -432,18 +417,13 @@ export function App() {
     return () => {
       alive = false
       offMode()
+      fileJob.current++
       cleanupFileInputRef.current?.()
       cleanupFileInputRef.current = null
       kit.destroy()
       if (kitRef.current === kit) kitRef.current = null
     }
   }, [restoreRsaKeys])
-
-  /* onQuery/onAction 实际行为挂到 latest ref（设置 hashText 并触发重算） */
-  useEffect(() => {
-    stateRef.current.onQuery = (value) => setHashText(String(value))
-    stateRef.current.onClear = () => setHashText('')
-  })
 
   /* ── quick 高度自适应（等价原 reportHeight + ResizeObserver） ── */
   const lastHeightRef = useRef(0)
@@ -583,8 +563,8 @@ export function App() {
   }
 
   /* —— 渲染辅助 —— */
-  const sha256Value = hashValues['SHA-256']?.value
-  const verifyCopyDisabled = !lastPrimaryHexRef.current
+  const availableHashes = HASH_ALGOS.filter(({ id }) => hashValues[id]?.value && !hashValues[id].empty)
+  const verifyLabel = verifySource === 'file' ? '文件' : '文本'
   const hmacCopyDisabled = !hmacOut
   const randomCopyDisabled = !randomOut
 
@@ -596,12 +576,20 @@ export function App() {
     }
   }
 
+  function beginFileSelection() {
+    setVerifySource('file')
+    setFileResult(null)
+    return ++fileJob.current
+  }
+
   const onDrop = async (e) => {
     setDragover(false)
     e.preventDefault()
+    if (dropBusy) return
+    const job = beginFileSelection()
     try {
       const [file] = await readDroppedFiles(e.dataTransfer?.files, { api })
-      if (file) await hashFile(file)
+      if (file) await hashFile(file, job)
     } catch (error) {
       toast(error.message, 'error')
     }
@@ -610,10 +598,17 @@ export function App() {
   return (
     <main className="hash-app">
       <header className="topbar">
-        <nav className="tabs" role="tablist" aria-label="功能区" onKeyDown={onTabKeyDown}>
-          <button type="button" role="tab" id="tab-hash" aria-controls="page-hash" aria-selected={tab === 'hash'} tabIndex={tab === 'hash' ? 0 : -1} onClick={() => pickTab('hash')}>哈希</button>
-          <button type="button" role="tab" id="tab-crypto" aria-controls="page-crypto" aria-selected={tab === 'crypto'} tabIndex={tab === 'crypto' ? 0 : -1} hidden={mode === 'quick'} onClick={() => pickTab('crypto')}>加密</button>
-          <button type="button" role="tab" id="tab-jwt" aria-controls="page-jwt" aria-selected={tab === 'jwt'} tabIndex={tab === 'jwt' ? 0 : -1} onClick={() => pickTab('jwt')}>JWT</button>
+        <nav className="tabs" role="tablist" aria-label="功能区" aria-orientation="vertical" onKeyDown={onTabKeyDown}>
+          {TABS.map(id => (
+            <button key={id} type="button" role="tab" id={'tab-' + id} aria-controls={'page-' + id}
+              aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} hidden={mode === 'quick' && id === 'crypto'}
+              onClick={() => pickTab(id)}>
+              {id === 'hash' ? <span aria-hidden="true">#</span> : (
+                <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(id === 'jwt' ? 'code' : 'lock', 18) }} />
+              )}
+              {{ hash: '哈希', crypto: '加密', jwt: 'JWT' }[id]}
+            </button>
+          ))}
         </nav>
         <div className="spacer"></div>
         <div className="encoding segmented" id="encoding-row" role="group" aria-label="输出编码" hidden={tab === 'jwt'}>
@@ -640,15 +635,8 @@ export function App() {
           <div className="field-head">
             <label htmlFor="hash-input">输入内容</label>
             <span className="field-actions">
-              <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制全部摘要" title="复制算法名和摘要"
-                disabled={!HASH_ALGOS.some(({ id }) => hashValues[id]?.value && !hashValues[id].empty)}
-                onClick={() => copy(HASH_ALGOS.filter(({ id }) => hashValues[id]?.value && !hashValues[id].empty)
-                  .map(({ label, id }) => label + '  ' + hashValues[id].value).join('\n'))}
-                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
-              <button id="hash-paste" onClick={pasteHash}>粘贴</button>
-              <button id="hash-clear" className="pk-iconbtn pk-iconbtn--sm" aria-label="清空" title="清空"
-                onClick={() => setHashText('')}
-                dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+              <UI.Button size="sm" id="hash-paste" onClick={pasteHash}>粘贴</UI.Button>
+              <UI.Button size="sm" id="hash-clear" disabled={!hashText} onClick={() => setHashText('')}>清空</UI.Button>
             </span>
           </div>
           <textarea
@@ -662,8 +650,8 @@ export function App() {
         <section className="hash-file">
           <div
             className={'dropzone' + (dragover ? ' dragover' : '') + (dropBusy ? ' busy' : '')}
-            id="hash-drop" tabIndex={0} role="button" aria-label="选择或拖入文件计算 SHA-256"
-            onClick={() => fileInputRef.current?.click()}
+            id="hash-drop" tabIndex={0} role="button" aria-disabled={dropBusy} aria-label={dropBusy ? fileLabel : '选择或拖入文件计算 SHA-256'}
+            onClick={() => { if (!dropBusy) fileInputRef.current?.click() }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault()
@@ -679,15 +667,18 @@ export function App() {
             onDragLeave={() => setDragover(false)}
             onDrop={onDrop}
           >
-            <input id="hash-file" type="file" hidden ref={fileInputRef}
+            <input id="hash-file" type="file" hidden disabled={dropBusy} ref={fileInputRef}
+              onClickCapture={() => { pickerJob.current = beginFileSelection() }}
               onChange={() => {
                 const file = fileInputRef.current?.files?.[0]
-                if (file) void hashFile(file)
+                if (file) void hashFile(file, pickerJob.current)
               }} />
-            <span id="hash-file-label">{fileLabel}</span>
-            <div className="progress" id="hash-progress" hidden={progress == null}>
-              <div className="bar" id="hash-progress-bar" style={progress == null ? undefined : { width: Math.round(progress * 100) + '%' }}></div>
-            </div>
+            <span id="hash-file-label">
+              {!dropBusy && <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('upload', 22) }} />}
+              {fileLabel}
+            </span>
+            {dropBusy && <div className="enest-progress" id="hash-progress" role="progressbar"
+              aria-labelledby="hash-file-label" data-indeterminate="true" />}
           </div>
           <div className="file-result" id="hash-file-result" hidden={!fileResult}>
             {fileResult?.text != null && fileResult.text}
@@ -702,12 +693,20 @@ export function App() {
           </div>
         </section>
 
-        <ul className="hash-grid" id="hash-list">
-          {HASH_ALGOS.map((a) => (
+        <div className="field-head hash-results-head" hidden={!availableHashes.length}>
+          <strong>文本摘要</strong>
+          <UI.Button size="sm" onClick={() => copy(availableHashes.map(({ label, id }) => label + '  ' + hashValues[id].value).join('\n'))}>
+            复制全部文本摘要
+          </UI.Button>
+        </div>
+        <ul className="hash-grid" id="hash-list" hidden={!availableHashes.length && !!fileResult}>
+          {!availableHashes.length ? (
+            <li className="pk-empty-state is-compact"><span>输入内容后显示摘要</span></li>
+          ) : HASH_ALGOS.map((a) => (
             <li
               key={a.id}
               className="hash-card"
-              title={a.js ? '纯 JS 实现（WebCrypto 不提供 MD5）' : a.id === 'SHA-224' ? '部分平台 WebCrypto 不支持 SHA-224，缺失时显示 —' : ''}
+              title={a.js ? '纯 JS 实现（WebCrypto 不提供 MD5）' : a.id === 'SHA-224' ? '部分平台不支持 SHA-224' : ''}
             >
               <div className="card-head">
                 <span className="algo">{a.label}</span>
@@ -727,7 +726,7 @@ export function App() {
                 </span>
               </div>
               <span className={'value' + (hashValues[a.id]?.empty ? ' empty' : '')} data-algo={a.id}>
-                {hashValues[a.id]?.value || '—'}
+                {hashValues[a.id]?.empty ? '当前平台暂不可用' : hashValues[a.id]?.value}
               </span>
             </li>
           ))}
@@ -735,8 +734,9 @@ export function App() {
 
         <section className="verify">
           <div className="verify-head">
-            <label htmlFor="verify-input">校验对比</label>
-            <span className="hint">粘贴期望的哈希值</span>
+            <label htmlFor="verify-input">校验 {verifyLabel} SHA-256（十六进制）</label>
+            <UI.Segmented ariaLabel="校验来源" value={verifySource} onChange={setVerifySource}
+              options={[{ value: 'text', label: '文本' }, { value: 'file', label: '文件' }]} />
           </div>
           <div className="verify-row">
             <input
@@ -745,14 +745,9 @@ export function App() {
               value={verifyInput}
               onChange={(e) => setVerifyInput(e.target.value)}
             />
-            <button
-              id="verify-copy" className="pk-iconbtn pk-iconbtn--sm" disabled={verifyCopyDisabled} aria-label="复制结果" title="复制当前首个结果"
-              onClick={() => {
-                const value = sha256Value
-                if (value && value !== '—') copy(value)
-              }}
-              dangerouslySetInnerHTML={{ __html: pkIcon('copy') }}
-            />
+            <UI.Button id="verify-copy" size="sm" disabled={!verifiedHex} onClick={() => verifiedHex && copy(verifiedHex)}>
+              复制{verifyLabel} SHA-256
+            </UI.Button>
           </div>
           <p id="verify-out" className="verify-out" hidden={!verdict}>
             {verdict && (
@@ -856,7 +851,7 @@ export function App() {
           <summary>RSA-OAEP / RSA-PSS <span className="hint">2048 位密钥对，签名验签</span></summary>
           <div className="block-body">
             <div className="result-row">
-              <span className="hint" id="rsa-status">{rsaStatus}</span>
+              <span className="hint" id="rsa-status">{rsaStatus === '生成中…' && <span className="enest-runner" aria-hidden="true" />}{rsaStatus}</span>
               <span className="spacer"></span>
               <button id="rsa-gen" onClick={rsaGen}>生成密钥对（2048）</button>
             </div>

@@ -7,7 +7,7 @@ html[data-pk-glass] .main {
 html[data-pk-glass] .page-head {
   min-height: var(--glass-toolbar-h);
   gap: var(--glass-space-2);
-  padding: var(--glass-space-1) var(--glass-space-4);
+  padding: var(--glass-space-1) var(--cc-gutter);
 }
 
 html[data-pk-glass] .page-sub {
@@ -21,7 +21,7 @@ html[data-pk-glass] .page-sub {
 html[data-pk-glass] .toolbar {
   flex: none;
   gap: var(--glass-space-3);
-  padding: var(--glass-space-2) var(--glass-space-4);
+  padding: var(--glass-space-2) var(--cc-gutter);
 }
 
 html[data-pk-glass] .toolbar input[type="search"] {
@@ -30,10 +30,15 @@ html[data-pk-glass] .toolbar input[type="search"] {
   max-width: none;
 }
 
-/* 筛选芯片吃掉剩余宽度：窄的时候自动换行，宽的时候左对齐不铺满。 */
-html[data-pk-glass] .toolbar .chips {
-  flex: 1;
-  min-width: 0;
+/* 标签数量随自建供应商增多，筛选器和搜索框始终共用一行。 */
+#root .toolbar { flex-wrap: nowrap; }
+#root .toolbar input[type="search"] { flex: 1; min-width: 0; max-width: 500px; }
+#root .cc-group { width: clamp(110px, 24vw, 180px); min-width: 0; }
+#root #modal-presets .modal-head { flex-wrap: wrap; gap: 8px; }
+#root #preset-search { min-width: 100px; }
+@media (max-width: 454px) {
+  #root #modal-presets .modal-title { display: none; }
+  #root #preset-search { min-width: 40px; }
 }
 
 html[data-pk-glass] .page-head > #session-search {
@@ -43,7 +48,7 @@ html[data-pk-glass] .page-head > #session-search {
 /* ── 内容滚动区 ──────────────────────────────────────────────── */
 
 html[data-pk-glass] .content {
-  padding: var(--glass-space-3) var(--glass-space-4);
+  padding: var(--glass-space-3) var(--cc-gutter);
 }
 
 html[data-pk-glass] .content.usage {
@@ -52,29 +57,50 @@ html[data-pk-glass] .content.usage {
 
 /* 供应商按浅底分组，生效状态由强调色和“当前使用”标识共同表达。 */
 html[data-pk-glass] .grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(272px, 100%), 1fr));
-  gap: var(--glass-space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(318px, 100%), 1fr));
+  gap: 16px;
 }
 
 html[data-pk-glass] .card {
   min-width: 0;
   gap: var(--glass-space-2);
-  padding: var(--glass-space-3);
+  padding: 18px;
   border: 0;
-  border-radius: var(--glass-radius-md);
+  border-radius: 15px;
   background: var(--pk-glass-panel);
   box-shadow: none;
   opacity: 1;
   transition: background-color var(--dur) var(--ease), opacity var(--dur) var(--ease);
 }
 
+html[data-pk-glass] .card.provider-card {
+  background: color-mix(in srgb, var(--text) 4%, var(--pk-glass-panel));
+}
 html[data-pk-glass] .provider-card:not(.is-live):not(.current):hover {
-  background: color-mix(in srgb, var(--accent) 5%, var(--pk-glass-field));
+  background: color-mix(in srgb, var(--accent) 8%, var(--pk-glass-field));
 }
 
 html[data-pk-glass] .card.current {
-  background: color-mix(in srgb, var(--accent) 10%, var(--pk-glass-field));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--pk-glass-field)), var(--pk-glass-panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
 }
+
+html[data-pk-glass] .provider-card > .card-row:first-child { flex-wrap: wrap; margin-bottom: 6px; }
+html[data-pk-glass] .provider-card .card-row .name { font-size: 16px; }
+html[data-pk-glass] .provider-card .drag-handle {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text-2);
+}
+html[data-pk-glass] .provider-card.is-live .drag-handle { cursor: default; }
+html[data-pk-glass] .provider-card.current .drag-handle { background: var(--accent); color: var(--accent-contrast); }
+html[data-pk-glass] .provider-card .card-actions .pk-btn { background: var(--pk-glass-field); gap: 6px; }
+html[data-pk-glass] .provider-card .card-actions .pk-btn:hover { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+html[data-pk-glass] .provider-card .card-actions svg { display: block; }
+html[data-pk-glass] .provider-card .tag { max-width: 100%; }
+html[data-pk-glass] .provider-card .badge { margin-inline-start: auto; }
 
 html[data-pk-glass] .card:focus-visible {
   box-shadow: var(--glass-field-ring);
@@ -222,3 +248,10 @@ html[data-pk-glass] .mcp-card .pk-row-actions .pk-iconbtn {
   min-height: 26px;
 }
 
+
+/* 供应商卡片选中后提供独立的切换按钮。 */
+#root .provider-card.is-selected { outline: 1px solid var(--accent); outline-offset: -1px; }
+#root .provider-card .card-actions .pk-btn { min-height: 30px; }
+#root .provider-card .card-actions .pk-btn-primary { margin-left: auto; background: var(--accent); color: var(--accent-contrast); }
+.cc-quick-preview { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; margin-bottom: 8px; border: 1px solid var(--pk-glass-edge); border-radius: 12px; }
+.cc-quick-preview > div { display: flex; flex: 1 1 200px; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }

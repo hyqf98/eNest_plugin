@@ -1,6 +1,6 @@
 # 插件工程、加载与发行契约
 
-本契约区分源码和发行包；不支持旧根目录 `assets/js`、`logo` 或任意包路径。Schema 见 [plugin-manifest.schema.json](plugin-manifest.schema.json)，开发操作见 [debug.md](developer/debug.md)。
+本页以官方仓工程为例。独立网页和自定义构建工程见[工程与发布格式](developer/structure.md)。[清单格式](plugin-manifest.schema.json)
 
 ## 源码工程
 
@@ -26,17 +26,9 @@ plugins/calculator/       # 目录短名等于 manifest.id 的末段
 
 官方插件使用 npm workspaces。`@enest/plugin-kit` 是仓库内部共享包，通过依赖与 import 引入；需要复制到独立仓库时也应作为合法 npm/file 依赖管理，不能写跨插件相对路径。业务自己的源码、样式、图片均可从 `src/` import，由构建器输出到 `assets/app/`；`public/` 只放不经编译的 `assets/market` 与 `assets/vendor`。
 
-## 三种加载情况
+## 加载与调试
 
-| 情况 | 壳子读取的入口 | 编译与更新责任 |
-| --- | --- | --- |
-| 原生静态源码 | 根 `plugin.json`、`index.html`；`/src/*` 映射 `src/*`，`/assets/*` 映射 `public/assets/*` | 页面只使用浏览器可执行代码；壳子监听文件变更自动重载 |
-| Vite / React / Vue / TS 开发 | 选择同一个源码根，`development.main`（或 `enest.dev.url`）指向 HTTP(S) 开发服务 | 壳子按 package.json 解析启动命令自动拉起（已运行则复用），框架服务负责编译与 HMR |
-| prod（正式包）模式 | `enest.output`（缺省 `dist`）产物，标准产物路径 + 生产 CSP | 产物缺失/版本落后时壳子自动执行解析出的构建命令；「重新构建」手动重跑 |
-
-选择文件夹后直接在该目录启动，不安装到源码仓库，也不复制到 `~/.eNest/plugins/`。声明的开发服务未运行时，壳子按插件 `package.json` 解析出的启动命令拉起并等待就绪（进程由壳子管理，忘记插件/退出时回收；端口被占时自动改用空闲端口）。命令解析零预设：包管理器按锁文件检测（pnpm/yarn/bun/npm）或 `enest.dev.manager` 显式声明，脚本按 `scripts.dev` → `scripts.start` 回退，非 node 工具链可写 `enest.dev.command` 原始命令逃生舱。无 `development` 声明且无可用脚本的纯静态插件直接预览源码并监听变更自动重载。含裸 npm import、Vue SFC 或 TypeScript 的源码必须走开发服务方式，壳子不代替框架编译。
-
-`development.main` 是完整 URL，例如 `http://192.168.1.20:5173/`，保持 `main: "index.html"` 不变。端口须与该插件启动脚本一致且全仓唯一（新增插件时取当前最大端口号加一，先确认未被占用；清单校验只检查 URL 合法性，不比对端口重复），加载时若端口被其它进程占用，壳子会自动换用空闲端口，无需手工避让。不能将磁盘路径放进 `development.main`，不能添加 `development.mode` 或 `development.url`（URL 覆盖写 `package.json` 的 `enest.dev.url`）。生产清单由构建脚本自动移除 development，发行检查拒绝它。
+在「设置 → 开发者」点击「＋」登记插件目录，再点「启动调试」。官方仓 `plugins/` 下的工程使用上面的目录结构，每个插件单独配置开发服务端口。静态网页可直接从 [便笺模板](../templates/notes/) 起步。独立工程支持自行启动服务或使用 `enest.dev.json` 指定命令。入口选择、资源映射和构建预览见[开发加载](developer/debug.md)。
 
 ## 构建与框架
 
@@ -47,6 +39,8 @@ node scripts/pack-plugin.mjs calculator
 # 完整 ID 与目录短名解析到同一源码及产物
 node scripts/build-plugin.mjs com.github.eNest.calculator
 node scripts/pack-plugin.mjs com.github.eNest.calculator --no-build
+# 独立工程从已有发布目录校验和打包
+node scripts/pack-plugin.mjs --from=/path/to/notes/dist
 ```
 
 构建与打包共用标识解析器：只接受已存在的目录短名或大小写完全一致的 manifest.id，不按官方前缀剥离或仅按末段猜测；未知、重复或与其它目录冲突的标识均拒绝。完整 ID 始终保留为安装和数据归属身份，产物目录与归档文件名仍用源码短名；`--target`、`--no-build` 和 `--platform-variants` 也遵守相同规则。

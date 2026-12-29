@@ -287,18 +287,6 @@
 .mb-main > .pk-empty-state .pk-empty-hint { color: var(--text-2); font-size: var(--glass-text-base); }
 .mb-empty-glyph { display: grid; place-items: center; margin-bottom: var(--glass-space-1); color: var(--glass-accent-ink); }
 
-.mb-loading {
-  right: var(--glass-space-4);
-  bottom: var(--glass-space-3);
-  padding: 4px 11px;
-  border-color: var(--glass-border);
-  border-radius: var(--glass-radius-pill);
-  background: var(--pk-glass-popover);
-  box-shadow: var(--glass-shadow-soft);
-  color: var(--text-2);
-  font-size: var(--glass-text-xs);
-}
-
 /* ── 预览浮层 ─────────────────────────────────────────────── */
 
 /* 大图预览覆盖通用对话框的宽度和内边距。 */

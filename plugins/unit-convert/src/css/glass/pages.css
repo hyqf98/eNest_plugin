@@ -63,7 +63,7 @@ html[data-pk-glass] .fx .rows {
   gap: 2px var(--glass-space-5);
   max-width: 920px;
 }
-html[data-pk-glass] .fx .rows:has(> .pk-empty-state) {
+html[data-pk-glass] .fx .rows:has(> :is(.pk-empty-state, .pk-loading-state)) {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
@@ -75,6 +75,7 @@ html[data-pk-glass] .fx-row.row {
   padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
   cursor: pointer;
 }
+html[data-pk-glass] .fx-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 html[data-pk-glass] .fx-row:hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-color: color-mix(in srgb, var(--accent) 24%, transparent);
@@ -156,10 +157,10 @@ html[data-pk-glass] .rmb-results {
 }
 html[data-pk-glass] .rmb-row {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) var(--glass-control-md);
+  grid-template-columns: 72px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--glass-space-3);
-  height: var(--glass-row-h-roomy);
+  height: auto;
   min-height: var(--glass-row-h-roomy);
   padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
   border: 1px solid transparent;
@@ -186,9 +187,9 @@ html[data-pk-glass] .rmb-row .mono {
   overflow-wrap: anywhere;
 }
 
-/* ── Quick 小窗：单列、无卡头 ──────────────────────────────── */
+/* ── Quick 小窗：保留类目入口 ──────────────────────────────── */
 
-:root[data-mode="quick"] .uc-head { display: none; }
+
 :root[data-mode="quick"] .uc { padding: var(--glass-space-2); }
 :root[data-mode="quick"] .uc-content { border-radius: var(--glass-radius-md); }
 :root[data-mode="quick"] .pane { padding: var(--glass-space-3); gap: var(--glass-space-2); }
@@ -197,42 +198,19 @@ html[data-pk-glass] .rmb-row .mono {
 :root[data-mode="quick"] .display-bar { display: none; }
 :root[data-mode="quick"] .row { height: var(--glass-row-h); min-height: var(--glass-row-h); }
 
-/* ── 窄屏：分段控件换行、换算区单列 ────────────────────────── */
-
 @media (max-width: 900px) {
   html[data-pk-glass] .fx .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 720px), (max-height: 430px) {
+  html[data-pk-glass] #root .uc { flex-direction: column; gap: 4px; padding: var(--glass-space-2); }
+  html[data-pk-glass] .uc .uc-head { width: auto; flex-direction: row; justify-content: space-between; padding: 0; }
+  html[data-pk-glass] .uc-head .pk-float-tools { flex-direction: row; }
+  #root .uc-head .uc-picker { background: var(--glass-row-selected); color: var(--glass-accent-ink); border-color: transparent; }
+}
 @media (max-width: 620px) {
-  html[data-pk-glass] .uc { padding: var(--glass-space-2); }
-  /* 窄屏：类目可横向滚动，复制和设置一直在右边。 */
-  html[data-pk-glass] .uc-head {
-    height: auto;
-    flex-wrap: nowrap;
-    gap: var(--glass-space-2);
-    padding: var(--glass-space-2) var(--glass-space-3);
-  }
-  html[data-pk-glass] .uc-head .pk-float-tools {
-    order: 2;
-    margin-left: 0;
-  }
-  html[data-pk-glass] .tabs {
-    order: 1;
-    width: 100%;
-    height: 34px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-  html[data-pk-glass] .chip {
-    flex: 0 0 auto;
-    height: 30px;
-    min-height: 30px;
-    padding: 0 var(--glass-space-2);
-    font-size: var(--glass-text-sm);
-  }
   html[data-pk-glass] .rows { grid-template-columns: minmax(0, 1fr); }
   html[data-pk-glass] .display-bar { height: auto; min-height: 38px; padding: var(--glass-space-2) var(--glass-space-3); }
-  html[data-pk-glass] .formula { display: none; }
+
   html[data-pk-glass] .fx .rows { grid-template-columns: minmax(0, 1fr); }
   html[data-pk-glass] #fx-state { flex-basis: 100%; margin-left: 0; }
 }
@@ -241,12 +219,47 @@ html[data-pk-glass] .rmb-row .mono {
 @media (max-height: 520px) {
   html[data-pk-glass] .pane { gap: var(--glass-space-2); }
   html[data-pk-glass] .uc-convert { padding: 6px 8px; }
-  html[data-pk-glass] .uc-head { padding: 4px 8px; }
   html[data-pk-glass] .pane { padding: 6px; }
   html[data-pk-glass] .uc-field { gap: 4px; }
   html[data-pk-glass] .uc-value { font-size: 17px; min-height: 34px; height: 36px; }
 }
-@media (max-width: 399px) {
-  html[data-pk-glass] .uc-convert { grid-template-columns: minmax(0, 1fr); }
-  html[data-pk-glass] .uc-swap { justify-self: center; rotate: 90deg; }
+
+/* 类目和操作在小窗共用顶栏，结果随可用宽度换列。 */
+.uc-tools, .uc-results-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.uc-tools { justify-content: center; }
+.uc-results-bar { justify-content: space-between; flex: none; }
+.uc-results-bar button { margin-left: auto; }
+html[data-pk-glass] .uc-results-bar .formula { white-space: normal; text-align: left; }
+html[data-pk-glass] .uc-head .uc-picker { min-width: 120px; width: auto; }
+@media (max-width: 720px), (max-height: 430px) {
+  html[data-pk-glass] .uc-head { align-items: center; flex-wrap: wrap; }
+}
+html[data-pk-glass] .uc .tabs { width: 100%; grid-auto-rows: 54px; flex: 0 1 auto; }
+html[data-pk-glass] .uc-content { container-type: inline-size; }
+html[data-pk-glass] .uc-convert { flex: none; }
+html[data-pk-glass] .uc-value { text-align: right; }
+html[data-pk-glass] .uc #rows,
+html[data-pk-glass] .uc #fx-rows { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 0 16px; }
+html[data-pk-glass] .uc #rows:has(.radix-row) { grid-template-columns: 1fr; }
+html[data-pk-glass] #root .uc .rows .row {
+  grid-template-columns: auto minmax(70px, max-content) minmax(0, 1fr) auto;
+  min-height: 44px;
+  height: auto;
+  padding: 6px;
+  border-bottom-color: var(--glass-line);
+  background: transparent;
+}
+html[data-pk-glass] #root .uc .rows :is(.radix-row, .fx-row) {
+  grid-template-columns: minmax(68px, max-content) minmax(0, 1fr) auto;
+  cursor: default;
+}
+html[data-pk-glass] #root .uc .rows .radix-row input { text-align: left; }
+html[data-pk-glass] #root .uc .rows input { background: var(--glass-field-bg); border-color: var(--glass-field-border); }
+html[data-pk-glass] #root .uc .rows input:focus { border-color: var(--accent); }
+.uc .rows .uc-pin { min-height: 28px; padding: 0 7px; }
+.uc-pin[aria-pressed=true] { color: var(--glass-accent-ink); background: var(--glass-row-selected); }
+html[data-pk-glass] .uc-content .rmb { max-width: none; border-top: 1px solid var(--glass-line); }
+html[data-pk-glass] .uc-content .rmb-head { flex-wrap: wrap; }
+@container (max-width: 527px) {
+  html[data-pk-glass] .uc-content .uc-convert { grid-template-columns: minmax(0, 1fr); }
 }

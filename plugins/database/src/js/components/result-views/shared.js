@@ -292,8 +292,10 @@ export function appendJsonTree(host, value) {
     const entries = Array.isArray(value) ? value.map((child, index) => [String(index), child]) : Object.entries(value)
     if (!entries.length) {
       const empty = document.createElement('p')
-      empty.className = 'rv-empty-inline'
-      empty.textContent = Array.isArray(value) ? '空数组' : '空对象'
+      empty.className = 'pk-empty-state is-compact'
+      const hint = document.createElement('span')
+      hint.textContent = Array.isArray(value) ? '空数组' : '空对象'
+      empty.append(hint)
       host.append(empty)
     } else {
       let offset = 0

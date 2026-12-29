@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { createRoot } from 'react-dom/client'
 import * as ToggleGroup from '@radix-ui/react-toggle-group'
 import { createDialog } from '@enest/plugin-kit/workbench'
+import { releaseHandles } from '@enest/plugin-kit/file-inputs'
 import { driverIdentity } from './driverIdentity.js'
 import { catalogEntries, catalogFailureSource, driverBadge, readPackageFolder } from './catalog.js'
 import './style.css'
@@ -15,7 +16,7 @@ const driverResource = id => `driver:${id.toLowerCase()}`
 const sourceResource = source => `source:${source.toLowerCase()}`
 const permissionDenied = error => ['permission-denied', 'interaction-required'].includes(error?.code) || /^permission denied(?::|$)/i.test(errorText(error))
 const backendUnavailable = error => (permissionDenied(error) && /\bbackend\.node\b/i.test(errorText(error))) || /^(?:plugin (?:runtime is closing or stale|backend (?:closed|exited|failed|replaced|initialization failed|request timed out))|previous plugin backend is still retiring|extension runtime is disposed)$/i.test(errorText(error)) || /^(?:当前宿主不支持驱动扩展|插件缺少本机后端|插件「[^」]+」(?:缺少本机后端入口|的本机后端尚未构建))/.test(errorText(error))
-const marketAuthority = () => ({ ready: false, reading: false, refreshing: false, local: null, remote: new Set(), reconciled: Promise.resolve() })
+const marketAuthority = () => ({ ready: false, reading: false, refreshing: false, local: null, remote: new Set(), reconciled: Promise.resolve(), files: [] })
 const listOf = (value, valid) => Array.isArray(value) && value.every(valid)
 const isText = value => typeof value === 'string'
 const isDriver = item => item && [item.id, item.name, item.version, item.source].every(value => isText(value) && value.length)
@@ -77,6 +78,17 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
   const active = scope => !!scope && authority.current === scope
   const showBusy = scope => setBusy({ local: scope.local, remote: [...scope.remote] })
 
+  // 关闭市场时保留用户选择的目录用于下次刷新。导入中的子项等后端结束再释放。
+  function releaseFolder(scope, forget) {
+    if (!scope) return
+    if (forget) {
+      const id = folderHandles.get(target)
+      if (id) scope.files.push({ id })
+      folderHandles.delete(target)
+    }
+    if (scope.local?.action !== 'importLocal') void releaseHandles(window.enest.localFiles, scope.files.splice(0))
+  }
+
   async function reportReadStatus(scope, issue) {
     try { await onReadStatus?.(issue) }
     catch (error) { if (!issue && active(scope)) setMessage(errorText(error)) }
@@ -85,7 +97,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
   function invalidate(scope, error) {
     if (!active(scope)) return
     authority.current = marketAuthority()
-    folderHandles.delete(target)
+    releaseFolder(scope, true)
     const issue = { denied: permissionDenied(error), code: error?.code, detail: errorText(error) }
     setSnapshot({ state: null, problem: issue })
     setFolder(null); setFolderError(''); setRefreshError(''); setMessage('')
@@ -131,6 +143,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
       if (remote) scope.remote.delete(resource)
       else scope.local = null
       if (active(scope)) showBusy(scope)
+      else releaseFolder(scope, false)
     }
   }
 
@@ -210,6 +223,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
     try { unsubscribe = host?.on?.('backend.event', onBackendEvent) } catch {}
     void loadState()
     return () => {
+      releaseFolder(authority.current, false)
       authority.current = null
       try {
         if (typeof unsubscribe === 'function') unsubscribe()
@@ -220,27 +234,32 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
 
   function importZip() {
     return perform('importLocal', '', async scope => {
-      const [file] = await window.enest.localFiles.pick({ kind: 'file', access: 'read', multiple: false })
-      if (!active(scope) || !file) return
-      if (!/\.zip$/i.test(file.name)) throw new Error('请选择标准驱动 ZIP，不是源码包或 .enestplugin。')
-      await mutate(scope, 'importLocal', { handleId: file.id }, { changed: true, note: '已导入驱动' })
+      const files = window.enest.localFiles
+      const picked = await files.pick({ kind: 'file', access: 'read', multiple: false })
+      try {
+        const file = picked[0]
+        if (!active(scope) || !file) return
+        if (!/\.zip$/i.test(file.name)) throw new Error('请选择标准驱动 ZIP，不是源码包或 .enestplugin。')
+        await mutate(scope, 'importLocal', { handleId: file.id }, { changed: true, note: '已导入驱动' })
+      } finally { await releaseHandles(files, picked) }
     })
   }
 
   function failFolder(scope, error) {
     if (!active(scope)) return
-    folderHandles.delete(target)
+    releaseFolder(scope, true)
     setFolder(null)
     setFolderError(errorText(error))
   }
 
   async function readFolder(scope, handleId) {
     if (!active(scope)) return
+    releaseFolder(scope, false)
     setFolder(null); setFolderError('')
     try {
       const next = await readPackageFolder(target, handleId, window.enest.localFiles)
-      if (!active(scope)) return
-      folderHandles.set(target, next.id)
+      scope.files = next.packages.map(item => ({ id: item.handleId }))
+      if (!active(scope)) { releaseFolder(scope, false); return }
       setFolder(next); setFolderError('')
       return next
     } catch (error) { failFolder(scope, error) }
@@ -251,8 +270,10 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
       let selected
       try { [selected] = await window.enest.localFiles.pick({ kind: 'directory', access: 'read', multiple: false }) }
       catch (error) { failFolder(scope, error); return }
-      if (!active(scope) || !selected) return
-      folderHandles.delete(target)
+      if (!selected) return
+      if (!active(scope)) { await releaseHandles(window.enest.localFiles, [selected]); return }
+      releaseFolder(scope, true)
+      folderHandles.set(target, selected.id)
       const next = await readFolder(scope, selected.id)
       if (!next || !active(scope)) return
       if (next.packages.length) { setTab('catalog'); setSearch('') }
@@ -263,7 +284,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
   function removeFolder() {
     const scope = authority.current
     if (!scope?.ready || scope.local) return
-    folderHandles.delete(target)
+    releaseFolder(scope, true)
     setFolder(null); setFolderError(''); setMessage('')
   }
 
@@ -367,7 +388,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
         </form>
         <div className="dm-folder"><div><strong>本地包目录</strong>{folder && <small>{folder.name} · {folder.packages.length} 个包</small>}</div><div className="dm-actions"><Button disabled={!!busy.local} onClick={chooseFolder}>{folder ? '更换目录' : '选择目录'}</Button>{folder && <Button disabled={!!busy.local} onClick={removeFolder}>移除来源</Button>}</div></div>
       </> : rows.length ? <ul className={`dm-list${tab === 'catalog' ? ' dm-catalog' : ''}`} aria-label={tab === 'installed' ? '已安装驱动' : '驱动目录'}>{rows.map(driverRow)}</ul> : emptyCatalog ? (
-        <div className="dm-catalog-empty" role="status">
+        <div className="dm-catalog-empty pk-empty-state" role="status" aria-busy={refreshing}>
           {refreshing ? <strong>正在读取驱动目录…</strong> : <>
             <strong>{onlineErrors.length || refreshError ? '请检查网络和代理设置后重试' : '当前没有可安装的驱动'}</strong>
             {state.sources.filter(source => !failed(source)).map(source => (
@@ -377,7 +398,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
             <Button onClick={() => { setTab('sources'); setMessage('') }}>管理来源</Button>
           </>}
         </div>
-      ) : <p className="dm-empty">{query ? '没有匹配的驱动' : '暂无已安装驱动'}</p>}
+      ) : <p className="dm-empty pk-empty-state">{query ? '没有匹配的驱动' : '暂无已安装驱动'}</p>}
     </div>
   </section>
 }

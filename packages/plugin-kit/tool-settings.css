@@ -55,6 +55,7 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+.pk-tool-settings-body > .pk-loading-state { min-block-size: min(160px, 40dvh); }
 .pk-tool-settings .pk-set-group + .pk-set-group {
   margin-block-start: 9px;
   padding-block-start: 11px;
@@ -99,12 +100,13 @@
 }
 .pk-tool-settings .pk-tool-settings-status[role="alert"] { color: var(--danger, var(--text, CanvasText)); }
 
-body:has(.pk-tool-settings) :is(.pk-select-pop, .pk-menu-radix) { z-index: 72; overflow-y: auto; }
+/* 选择器已有独立滚动区，沿用控件按完整行计算的高度。 */
+body:has(.pk-tool-settings) :is(.pk-select-pop, .pk-menu-radix) { z-index: 72; }
 body:has(.pk-tool-settings) .pk-select-pop {
   max-inline-size: var(--radix-select-content-available-width, calc(100vw - 24px));
-  max-block-size: min(280px, var(--radix-select-content-available-height, calc(100dvh - 24px)));
 }
 body:has(.pk-tool-settings) .pk-menu-radix {
+  overflow-y: auto;
   max-block-size: min(280px, var(--radix-dropdown-menu-content-available-height, calc(100dvh - 24px)));
 }
 /* 设置弹框里的控件已有自己的焦点表达（.pk-input / .pk-select-trigger 的柔光环、

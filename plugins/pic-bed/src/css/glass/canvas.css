@@ -1,8 +1,9 @@
 /* 图床导航和相册共用宿主背景，各个视图独立滚动。 */
 html[data-pk-glass] .pb-app {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: 76px minmax(0, 1fr);
+  padding-inline-start: clamp(10px, 1.4vw, 22px);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 html[data-pk-glass] .pb-main {
@@ -21,18 +22,3 @@ html[data-pk-glass] .pb-upload,
 html[data-pk-glass] .pb-settings {
   padding: var(--glass-space-4) var(--glass-space-5) var(--glass-space-5);
 }
-
-/* 上传和相册共用空态的字号与间距。 */
-html[data-pk-glass] .pb-empty-icon { color: var(--glass-accent-ink); }
-html[data-pk-glass] .pb-empty-title {
-  margin: 0 0 var(--glass-space-2);
-  font-size: var(--glass-text-md);
-  font-weight: var(--glass-weight-semibold);
-  letter-spacing: -0.02em;
-}
-html[data-pk-glass] .pb-empty-body {
-  margin: 0;
-  font-size: var(--glass-text-base);
-  line-height: 1.55;
-}
-html[data-pk-glass] .pb-empty-action { margin-top: var(--glass-space-4); }

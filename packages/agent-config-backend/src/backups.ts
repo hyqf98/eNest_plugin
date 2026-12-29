@@ -21,13 +21,21 @@ export interface BackupFsDeps {
 
 export function createBackupStore(
   appDataPath: string,
-  fs: BackupFsDeps
+  fs: BackupFsDeps,
+  managedRoot?: string
 ) {
-  const backupRoot = (): string => join(join(appDataPath, '..'), 'agent-config-backups')
+  const sharedRoot = join(appDataPath, '..', 'agent-config-backups')
+  const backupRoot = (): string => managedRoot || sharedRoot
   const backupDir = (app: string): string => join(backupRoot(), app)
 
-  function listBackupIds(app: string): string[] {
-    const dir = backupDir(app)
+  /** 旧版两个插件共用的目录仅供列举与用户主动恢复，清理只处理本插件新写的快照。 */
+  function locateBackup(app: string, id: string): string {
+    const target = join(backupDir(app), id)
+    return fs.existsSync(target) ? target : join(sharedRoot, app, id)
+  }
+
+  function listBackupIds(app: string, root = backupRoot()): string[] {
+    const dir = join(root, app)
     if (!fs.existsSync(dir)) return []
     try {
       return fs.readdirSync(dir, { withFileTypes: true })
@@ -60,14 +68,14 @@ export function createBackupStore(
   function agentBackups(adapters: AgentAdapter[], _pluginId: string, app: string): AgentBackupEntry[] {
     const adapter = adapters.find(a => a.app === app)
     if (!adapter) throw new Error(`unknown app "${app}"`)
-    const dir = backupDir(adapter.app)
-    const ids = listBackupIds(adapter.app)
+    const legacy = backupRoot() === sharedRoot ? [] : listBackupIds(adapter.app, sharedRoot)
+    const ids = [...new Set([...listBackupIds(adapter.app), ...legacy])].sort().reverse()
     return ids.map(id => {
       let files: string[] = []
-      try { files = fs.readdirSync(join(dir, id)) } catch { /* 忽略 */ }
+      try { files = fs.readdirSync(locateBackup(adapter.app, id)) } catch { /* 忽略 */ }
       return { id, app: adapter.app, createdAt: Date.parse(id.replace(/-[a-f0-9]{8}$/, '').replace(/T(\d{2})\.(\d{2})\.(\d{2})\./, 'T$1:$2:$3.')) || 0, files }
     })
   }
 
-  return { backupRoot, backupDir, listBackupIds, pruneBackups, createBackup, agentBackups, newBackupId, backupIdPattern, BACKUP_KEEP }
+  return { backupRoot, backupDir, locateBackup, listBackupIds, pruneBackups, createBackup, agentBackups, newBackupId, backupIdPattern, BACKUP_KEEP }
 }

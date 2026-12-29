@@ -121,6 +121,8 @@ html[data-pk-glass] .header-actions { gap: var(--glass-space-1); }
 /* ── 表格 ─────────────────────────────────────────────────── */
 
 /* 长变量名和路径留在工作区宽度内。 */
+#root .table-col :is(.table-head, .row-line, .scope-hint) { padding-inline: 12px; }
+#root .table-col :is(.table-head, .row) { margin-inline: 0; }
 html[data-pk-glass] .table-wrap {
   width: 100%;
   min-width: 0;
@@ -129,8 +131,9 @@ html[data-pk-glass] .table-wrap {
 
 html[data-pk-glass] :is(.table-head, .row-line) {
   box-sizing: border-box;
-  width: 100%;
+  width: auto;
   min-width: 0;
+  gap: var(--glass-space-4);
 }
 
 /* 范围说明与表格同宽。 */
@@ -157,7 +160,6 @@ html[data-pk-glass] .table-head {
 
 html[data-pk-glass] .row-line {
   padding: 0 var(--glass-space-5);
-  gap: var(--glass-space-4);
 }
 
 html[data-pk-glass] .table-body {
@@ -217,12 +219,12 @@ html[data-pk-glass] .row-detail dd {
 }
 
 /* 变量筛选和路径列表的空态按各自可用区域居中。 */
-html[data-pk-glass] .table-body:has(> .pk-empty-state) {
+html[data-pk-glass] .table-body:has(> :is(.pk-empty-state, .pk-loading-state)) {
   display: flex;
   flex-direction: column;
   padding-block: 0;
 }
-.path-rows:has(> .pk-empty-state) { flex: 1 0 auto; }
+.path-rows:has(> .pk-empty-state) { flex: none; }
 
 /* ── 状态条 ───────────────────────────────────────────────── */
 
@@ -503,19 +505,27 @@ html[data-anim="low"] .app * { transition-duration: 0.01ms !important; }
 
 /* ── 窄窗收缩 ─────────────────────────────────────────────── */
 
-/* 全宽变量表保留长值。范围在表格上方切换，新增按钮仅进入可编辑范围后出现。 */
-#root .scope-item { flex: none; width: auto; min-height: 44px; gap: 10px; padding: 6px 14px; }
-#root .scope-item .scope-line { gap: 10px; }
-#root .scope-create { flex: none; margin-left: auto; white-space: nowrap; }
+/* 在变量表旁标出写入范围和目标。小窗改用选择器，给长路径保留宽度。 */
+#root .scope-create { flex: none; white-space: nowrap; }
+#root .scope-picker { display: none; }
+@media (min-width: 820px) {
+  #root .workspace { grid-template: minmax(0, 1fr) / clamp(194px, 20vw, 236px) minmax(0, 1fr); gap: 16px; }
+  #root .scopes { flex-direction: column; align-items: stretch; overflow: hidden auto; gap: 6px; padding: 0; }
+  #root .scope-item { flex: none; min-height: 58px; padding: 9px 10px; gap: 8px; }
+  #root .scope-item .scope-line { gap: 4px; }
+  #root .scope-item .scope-copy { gap: 4px; }
+  #root .scope-item .scope-label { white-space: normal; line-height: 1.4; }
+  #root .scope-item .scope-icon { align-self: start; padding-top: 3px; }
+  #root .scope-create { margin-top: 8px; min-height: 34px; }
+}
+@media (max-width: 819px) {
+  #root .scopes { justify-content: space-between; padding: 2px 0; }
+  #root .scope-item { display: none; }
+  #root .scope-picker { display: inline-flex; min-width: 0; max-width: calc(100% - 108px); }
+}
 #root .table-col .row-detail dl { margin: 0; grid-template-columns: max-content minmax(0, 1fr); }
 #root .variable-value { white-space: pre-wrap; user-select: text; max-height: 24vh; overflow-y: auto; overflow-wrap: anywhere; }
 #root .row-detail { margin-bottom: 6px; }
-@media (max-width: 860px) {
-  #root .scope-item { min-height: 32px; padding: 4px 8px; }
-  html[data-pk-glass] .scope-copy { gap: 0; }
-  html[data-pk-glass] .scope-hint { display: none; }
-}
-
 html[data-pk-glass] #root .header-search #query { padding-left: 32px; min-width: 0; }
 html[data-pk-glass] .app[data-wrap-values] .row .col-value { white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -524,11 +534,9 @@ html[data-pk-glass] .app[data-wrap-values] .row .col-value { white-space: pre-wr
   html[data-pk-glass] .header-actions { flex: none; }
   html[data-pk-glass] .app > .status { min-height: 24px; padding: 4px 10px; }
   html[data-pk-glass] .scopes { padding: 4px; }
-  html[data-pk-glass] .scope-item { min-height: 30px; padding: 3px 8px; gap: 6px; }
   html[data-pk-glass] .table-head { min-height: 30px; }
 }
 @media (max-width: 540px) {
-  html[data-pk-glass] .scope-icon, #root .scope-count { display: none; }
   #root .scope-create { padding-inline: 8px; }
   #root .scopes { gap: 3px; }
   html[data-pk-glass] .row-detail { padding: 6px 10px; }

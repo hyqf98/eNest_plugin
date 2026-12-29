@@ -119,18 +119,22 @@ driver.isolatedReadOnly = true
 driver.clientTransport = 'client pool'
 const inspections: Partial<Record<string, string>> = {
   sessions: 'SHOW FULL PROCESSLIST',
-  resources: "SHOW GLOBAL STATUS WHERE Variable_name IN ('Threads_connected','Threads_running','Connections','Questions','Bytes_received','Bytes_sent','Uptime','Innodb_buffer_pool_bytes_data')",
+  resources: "SHOW GLOBAL STATUS WHERE Variable_name IN ('Threads_connected','Threads_running','Connections','Questions','Bytes_received','Bytes_sent','Uptime','Innodb_buffer_pool_bytes_data','Slow_queries','Innodb_buffer_pool_reads','Innodb_buffer_pool_read_requests')",
   locks: 'SELECT * FROM performance_schema.data_lock_waits LIMIT 200',
   queries: 'SELECT DIGEST_TEXT, COUNT_STAR, SUM_TIMER_WAIT, SUM_ROWS_EXAMINED FROM performance_schema.events_statements_summary_by_digest ORDER BY SUM_TIMER_WAIT DESC LIMIT 100'
 }
-const resourceUnits: Record<string, string> = { threads_connected: 'connections', threads_running: 'threads', connections: 'connections (cumulative)', questions: 'queries', bytes_received: 'bytes', bytes_sent: 'bytes', uptime: 's', innodb_buffer_pool_bytes_data: 'bytes' }
+const resourceUnits: Record<string, string> = { threads_connected: 'connections', threads_running: 'threads', connections: 'connections (cumulative)', questions: 'queries', bytes_received: 'bytes', bytes_sent: 'bytes', uptime: 's', innodb_buffer_pool_bytes_data: 'bytes', slow_queries: 'queries', innodb_buffer_pool_reads: 'reads', innodb_buffer_pool_read_requests: 'requests' }
+const additionalMetrics = new Set(['slow_queries', 'innodb_buffer_pool_reads', 'innodb_buffer_pool_read_requests'])
 const queryUnits: Record<string, string> = { count_star: 'count', sum_timer_wait: 'ps', sum_rows_examined: 'rows' }
 driver.inspect = async (handle, kind, signal) => {
   if (!inspections[kind]) return undefined
   const result = await driver.execute(handle, inspections[kind]!, { signal, maxRows: 500 })
   if (kind === 'resources' && result.columns.length === 2) {
+    // 右侧性能面板只画前八项，新增计数放在原有指标之后。
+    const rows = result.rows.map(row => [...row, resourceUnits[String(row[0]).toLowerCase()] || 'unit unavailable'])
+    rows.sort((a, b) => Number(additionalMetrics.has(String(a[0]).toLowerCase())) - Number(additionalMetrics.has(String(b[0]).toLowerCase())))
     return { ...result, columns: [{ ...result.columns[0]!, unit: 'label' }, { ...result.columns[1]!, unit: 'see unit column' }, { name: 'unit' }],
-      rows: result.rows.map(row => [...row, resourceUnits[String(row[0]).toLowerCase()] || 'unit unavailable']) }
+      rows }
   }
   return { ...result, columns: result.columns.map(column => ({ ...column, unit: queryUnits[column.name.toLowerCase()] })) }
 }

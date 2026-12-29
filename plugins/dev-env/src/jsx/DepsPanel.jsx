@@ -37,13 +37,13 @@ export function DepsPanel({ selected, cap, search, say }) {
     finally { setBusy(false) }
   }, [family, pending, say, selected.id])
 
-  if (!cap.deps) return <div className="empty">该环境不支持全局依赖管理</div>
-  if (deps === null) return <div className="empty">正在加载依赖…</div>
+  if (!cap.deps) return <div className="pk-empty-state is-compact"><span>该环境不支持全局依赖管理</span></div>
+  if (deps === null) return <div className="pk-loading-state" role="status">正在加载依赖…</div>
 
   const query = (search ?? '').trim().toLowerCase()
   const visible = query ? deps.filter(dep => dep.name.toLowerCase().includes(query) || (dep.version ?? '').toLowerCase().includes(query)) : deps
 
-  if (visible.length === 0) return <div className="empty">{query ? '没有匹配的依赖' : '没有全局依赖'}</div>
+  if (visible.length === 0) return <div className="pk-empty-state is-compact"><span>{query ? '没有匹配的依赖' : '没有全局依赖'}</span></div>
 
   return (
     <div className="table" role="table" aria-label="全局依赖">

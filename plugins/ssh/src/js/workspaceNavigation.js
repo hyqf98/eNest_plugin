@@ -20,7 +20,7 @@ export function createWorkspaceNavigation({ app, bridge, changeView, closeToolVi
   rail.innerHTML = primary.map(railButton).join('') + `
     <div class="rail-spacer"></div>
     ${railButton(['history', '历史与常用'])}
-    <button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false">${iconFilled('more')}</button>
+    <button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false">${iconFilled('more')}<span class="rail-name">更多操作</span></button>
     <div class="rail-divider"></div>
     ${railButton(['settings', '设置'])}
     <button type="button" class="rail-btn rail-collapse" data-collapse aria-controls="side-body">${icon('chevronRight')}</button>`

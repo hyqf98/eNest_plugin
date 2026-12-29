@@ -1,7 +1,7 @@
 /*
  * 素描本 · 页面基础层
  *
- * 只做四件事：重置盒模型、把宿主外观快照铺到根节点、给出首帧兜底色、统一滚动条。
+ * 统一盒模型、宿主外观、加载过渡和滚动条。
  * 纸张与控件在 lib/paper.css、lib/paper-ui.css，由各 HTML 入口直接 link 引入
  * （不用 @import：源码直读时它会被当成跨目录 URL，构建产物里也难以校验引用）。
  * 颜色一律走语义 token，不在这里新增调色板。
@@ -79,6 +79,17 @@ body {
 }
 
 #root, #home-root, #quick-root { width: 100%; height: 100%; }
+
+/* 图标立即反馈，等待内容的提示稍后淡入，快速切换时避免闪动。 */
+:is(#home-root, #quick-root) .pk-loading-state:where(:not(.is-compact), .skq-plugin-status),
+#quick-root > .pk-loading-state {
+  animation: sk-loading-in 220ms ease-in-out 180ms backwards;
+}
+@keyframes sk-loading-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(#home-root, #quick-root) .pk-loading-state { animation-duration: 0s; }
+}
+:root:is([data-sk-visible='false'], [data-home-visible='false']) .enest-launching::after { animation-play-state: paused; }
 
 button, input, textarea, select { font: inherit; color: inherit; }
 button { -webkit-tap-highlight-color: transparent; }

@@ -11,7 +11,12 @@
 .diff-row.change { background: color-mix(in srgb, var(--warn, var(--warning)) 10%, transparent); }
 
 /* 只给输入区铺一层浅底，结果区和空提示直接使用页面背景。 */
-.editor { background: var(--glass-surface-1); border-radius: var(--glass-radius-sm); }
+#root .diff-app .editor { gap: 0; }
+@media (min-width: 461px) {
+  #root .diff-app .editor { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+#root .diff-app .editor :is(.pane, .editor-wrap, .editor-wrap textarea) { border-radius: 0; }
+.editor { overflow: hidden; background: var(--glass-surface-1); border-radius: var(--glass-radius-sm); }
 
 /* 内容与工具分层，短窗口可以把差异结果放大到完整工作区。 */
 html[data-mode] .diff-app[data-focus-result] { grid-template-rows: minmax(0, 1fr); }
@@ -21,6 +26,8 @@ html[data-mode] .diff-app[data-focus-result] { grid-template-rows: minmax(0, 1fr
 .diff-app .result-head { gap: 4px; }
 .diff-app .result-tools { gap: 2px; }
 @media (max-width: 720px), (max-height: 480px) {
+  /* 上下分栏时给图标和两行提示留出完整一行的高度。 */
+  .diff-view > .pk-empty-state { --pk-empty-icon-size: 20px; gap: 4px; padding-block: 6px; }
   .diff-app .result-context { gap: 4px; }
   .diff-app .change-tools { gap: 0; padding: 0; }
   .diff-app .pane-head { padding: 3px 6px; }

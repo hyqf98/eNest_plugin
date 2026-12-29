@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Button, Segmented } from '@dsh/ui/index.jsx'
-import { IconArchive } from './icons.jsx'
 import { EmptyState, Facts, InlineMessage, LoadingBlock, Panel, SectionHeading } from './SettingsPrimitives.jsx'
 import { formatBytes, formatTime, listData, sourceLabel } from './SettingsController.jsx'
 
 export function SettingsMaintenance({ state, controller }) {
-  const { resources, pending, call, run, ask, requireLoad } = controller
+  const { resources, pending, apply, run, ask, requireLoad } = controller
   const [showDanger, setShowDanger] = useState(false)
   const [backupScope, setBackupScope] = useState('all')
   const backups = listData(resources.backups.data)
+  const legacy = listData(resources.legacy.data)
   const filteredBackups = backupScope === 'all' ? backups : backups.filter((entry) => entry.scope === backupScope)
   const home = state.runtime?.dshHome || state.status?.runtime?.dshHome
   const blocked = Boolean(pending)
@@ -17,11 +17,23 @@ export function SettingsMaintenance({ state, controller }) {
     description: '为保证快照一致，宿主会先停止 Web 与 SDK，正在进行的对话可能中断。备份包括凭据与会话，仅存本机。',
     label: '停止并备份', operation: '创建全量备份',
     task: async () => {
-      await call('backup.create', { label: `手动备份 ${new Date().toLocaleString()}` })
+      await apply('backup.create', { label: `手动备份 ${new Date().toLocaleString()}` })
       await controller.refreshHost()
       await requireLoad(controller.loadBackups())
     },
     success: '全量备份已保存到本机，进程保持停止。备份可能含有 API 凭据，请妥善保管。',
+  })
+  const importLegacy = (source) => ask({
+    title: '将旧版数据复制为本机备份？',
+    description: '请确认下方目录来自你使用过的 DSH。备份可能包含凭据和对话。导入后，可在本机备份中选择恢复。原目录和当前配置会保留。',
+    detail: source.path,
+    label: '复制为备份', operation: '导入旧版数据',
+    task: async () => {
+      await apply('backup.legacy.import', { id: source.id })
+      setBackupScope('all')
+      await requireLoad(controller.loadBackups())
+    },
+    success: '旧版数据已复制为本机备份。选中备份并点「恢复」即可使用。',
   })
   const restoreBackup = (entry) => ask({
     title: `恢复${entry.scope === 'profile' ? ' Profile' : '全量'}备份？`,
@@ -31,9 +43,10 @@ export function SettingsMaintenance({ state, controller }) {
     detail: `${entry.name || entry.backupId}\n${formatTime(entry.createdAt)}\n目标：${home || '未探测'}`,
     label: '备份当前并恢复', danger: true,
     task: async () => {
-      await call('backup.restore', { backupId: entry.backupId })
-      await controller.refreshHost({ detect: true, sessions: true, settings: true })
+      await apply('backup.restore', { backupId: entry.backupId })
       await Promise.all([
+        entry.scope === 'home' && window.DshState.clearSessions(),
+        controller.refreshHost({ detect: true, sessions: true, settings: true }),
         requireLoad(controller.loadBackups()), requireLoad(controller.loadProfiles()), requireLoad(controller.loadSettings()),
       ])
     },
@@ -45,7 +58,7 @@ export function SettingsMaintenance({ state, controller }) {
     detail: `${entry.name || entry.backupId}\n${formatTime(entry.createdAt)} / ${formatBytes(entry.sizeBytes)}`,
     label: '删除备份', danger: true,
     task: async () => {
-      await call('backup.delete', { backupId: entry.backupId })
+      await apply('backup.delete', { backupId: entry.backupId })
       await requireLoad(controller.loadBackups())
     },
     success: '备份已删除，当前运行数据未更改。',
@@ -60,13 +73,10 @@ export function SettingsMaintenance({ state, controller }) {
     label: scope === 'config' ? '备份并清空配置' : '备份并重置全部',
     danger: true, operation: scope === 'config' ? '清空配置' : '重置 DSH_HOME',
     task: async () => {
-      await call('environment.reset', { scope, backup: true, confirmation: scope === 'config' ? 'RESET CONFIG' : 'RESET HOME' })
-      if (scope === 'home') {
-        window.DshState.commit({ currentSessionId: null, events: [], sessions: [], liveStatus: {}, prefs: { ...window.DshState.state.prefs, quickSessionId: null } })
-        await window.DshApi.setPref('quickSessionId', null)
-      }
-      await controller.refreshHost({ detect: true, sessions: true, settings: true })
+      await apply('environment.reset', { scope, backup: true, confirmation: scope === 'config' ? 'RESET CONFIG' : 'RESET HOME' })
       await Promise.all([
+        scope === 'home' && window.DshState.clearSessions(),
+        controller.refreshHost({ detect: true, sessions: true, settings: true }),
         requireLoad(controller.loadBackups()), requireLoad(controller.loadProfiles()), requireLoad(controller.loadSettings()),
       ])
     },
@@ -82,25 +92,45 @@ export function SettingsMaintenance({ state, controller }) {
           <Panel
             title="本机备份"
             description="全量快照包括配置、凭据与会话，排除可再生成的依赖目录。备份可能含密钥，仅存本机。"
-            actions={<Button variant="primary" disabled={blocked || !home} onClick={() => void createBackup()}><span className="dsh-settings-icon" aria-hidden="true"><IconArchive /></span>创建全量备份</Button>}
+            actions={<Button variant="primary" disabled={blocked || !home} onClick={() => void createBackup()}>创建全量备份</Button>}
           >
             <div className="dsh-settings-backup-toolbar">
               <Segmented value={backupScope} onChange={setBackupScope} ariaLabel="备份范围筛选" options={[{ value: 'all', label: '全部' }, { value: 'home', label: '全量' }, { value: 'profile', label: 'Profile' }]} disabled={blocked} />
-              <Button variant="ghost" disabled={blocked || resources.backups.loading} onClick={() => void run('读取备份', () => requireLoad(controller.loadBackups()))}>刷新</Button>
+              <Button variant="ghost" disabled={blocked || resources.backups.loading} onClick={() => void run('读取备份', () => requireLoad(controller.loadBackups()))}>刷新备份</Button>
             </div>
             <InlineMessage>{resources.backups.error}</InlineMessage>
             {resources.backups.loading && !resources.backups.loaded ? <LoadingBlock label="正在读取本机备份…" /> : filteredBackups.length ? <div className="dsh-settings-backup-list">
               {filteredBackups.map((entry) => (
                 <article className="dsh-settings-backup" key={entry.backupId}>
-                  <div className="dsh-settings-backup-copy"><h4>{entry.name || entry.backupId}</h4><p>{formatTime(entry.createdAt)}</p><span>{entry.scope === 'home' ? 'DSH_HOME 全量' : `Profile ${entry.target || ''}`}</span><span className="dsh-settings-mono">{formatBytes(entry.sizeBytes)}</span></div>
+                  <div className="dsh-settings-backup-copy">
+                    <h4>{entry.automatic ? `${entry.target} 修改前自动备份` : entry.name || entry.target || entry.backupId}</h4>
+                    <p>{formatTime(entry.createdAt)}</p>
+                    <span>{entry.scope === 'home' ? '全量备份' : entry.automatic ? '随方案删除' : '独立方案备份'}</span>
+                    <span className="dsh-settings-mono">{formatBytes(entry.sizeBytes)}</span>
+                  </div>
                   <div className="dsh-settings-actions"><Button disabled={blocked || !home} onClick={() => restoreBackup(entry)}>恢复</Button><Button variant="danger" disabled={blocked} onClick={() => deleteBackup(entry)}>删除</Button></div>
                 </article>
               ))}
             </div> : !resources.backups.error && <EmptyState title={backups.length ? '此范围内没有备份' : '还没有本机备份'}>{backups.length ? '选择其他范围查看。' : '在修改内核或配置之前，建议先创建一次全量快照。'}</EmptyState>}
           </Panel>
+          <InlineMessage>{resources.legacy.error ? '旧版数据读取失败。' + resources.legacy.error : ''}</InlineMessage>
+          {legacy.length > 0 && <Panel title="旧版数据" description="逐份复制旧版配置、会话或备份。旧版内核请在「内核版本」中重新安装。">
+            <div className="dsh-settings-backup-list">
+              {legacy.map((source) => (
+                <article key={source.id} className="dsh-settings-backup">
+                  <div className="dsh-settings-backup-copy">
+                    <h4>{source.id === 'home' ? '旧版配置与会话' : source.target ? '旧版方案 ' + source.target : '旧版全量备份'}</h4>
+                    {source.createdAt && <p>{formatTime(source.createdAt)}</p>}
+                    <span className="dsh-settings-mono">{source.path}</span>
+                  </div>
+                  <Button disabled={blocked || resources.legacy.loading} onClick={() => importLegacy(source)}>导入</Button>
+                </article>
+              ))}
+            </div>
+          </Panel>}
         </div>
         <div className="dsh-settings-stack">
-          <Panel title="运行详情" className="dsh-settings-quiet-panel" actions={<Button variant="ghost" disabled={blocked} onClick={() => void controller.refreshRuntime()}>刷新</Button>}>
+          <Panel title="运行详情" className="dsh-settings-quiet-panel" actions={<Button variant="ghost" disabled={blocked} onClick={() => void controller.refreshRuntime()}>刷新状态</Button>}>
             <Facts items={[
               ['内核版本', state.runtime?.version ? `v${state.runtime.version}` : '未探测'],
               ['来源', sourceLabel(state.runtime?.source)],

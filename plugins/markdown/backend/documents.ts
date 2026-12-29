@@ -5,7 +5,7 @@ import { link, open, rename, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 type ResolveFile = (handleId: unknown, access: 'read' | 'write') => Promise<string>
-type WatchEntry = { path: string; changed: () => void }
+type OpenDocument = { path: string; changed?: () => void }
 const versionOf = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 
 async function snapshot(path: string) {
@@ -28,39 +28,52 @@ async function targetSnapshot(path: string) {
 }
 
 export function documentMethods(resolveFile: ResolveFile, changed: (handleId: string) => void, recent: (path: string) => Promise<void>) {
-  const watches = new Map<string, WatchEntry>()
+  const documents = new Map<string, OpenDocument>()
   const writing = new Set<string>()
 
   function unwatch(handleId: string) {
-    const entry = watches.get(handleId)
+    const entry = documents.get(handleId)
     if (!entry) return
-    unwatchFile(entry.path, entry.changed)
-    watches.delete(handleId)
+    if (entry.changed) unwatchFile(entry.path, entry.changed)
+    documents.delete(handleId)
   }
 
-  function observe(handleId: string, path: string) {
-    if (watches.get(handleId)?.path === path) return
+  // 文稿绑定和监听分开。新版由宿主监听单文件，后台只校验打开时的路径及内容版本。
+  function bind(handleId: string, path: string) {
+    if (documents.get(handleId)?.path === path) return
     unwatch(handleId)
-    const listener = () => changed(handleId)
-    watchFile(path, { persistent: false, interval: 750 }, listener)
-    watches.set(handleId, { path, changed: listener })
+    documents.set(handleId, { path })
     void recent(path).catch(() => {})
   }
 
-  async function read(handleId: string, opening: boolean) {
+  // 旧宿主只支持目录。切换文件或关闭页面后，过期的授权查询不能重新启动轮询。
+  async function watchLegacy(handleId: string) {
+    const entry = documents.get(handleId)
     const path = await resolveFile(handleId, 'read')
-    if (!opening && watches.get(handleId)?.path !== path) throw new Error('请重新打开文件')
+    if (!entry || entry !== documents.get(handleId) || entry.path !== path) throw new Error('请重新打开文件')
+    if (!entry.changed) {
+      const listener = () => changed(handleId)
+      watchFile(path, { persistent: false, interval: 750 }, listener)
+      entry.changed = listener
+    }
+    return { ok: true }
+  }
+
+  async function read(handleId: string, opening: boolean, expected?: unknown) {
+    const path = await resolveFile(handleId, 'read')
+    if (!opening && documents.get(handleId)?.path !== path) throw new Error('请重新打开文件')
     const { bytes, version } = await snapshot(path)
+    if (!opening && expected === version) return { version }
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
     if (Buffer.byteLength(JSON.stringify(text)) > 8 * 1024 * 1024 - 1024) throw new Error('文稿过大')
-    if (opening) observe(handleId, path)
+    if (opening) bind(handleId, path)
     return { text, version }
   }
 
   async function save(handleId: string, text: unknown, expected: unknown, copy: boolean) {
     if (typeof text !== 'string' || (!copy && typeof expected !== 'string')) throw new Error('请重新打开文稿')
     const path = await resolveFile(handleId, 'write')
-    if (!copy && watches.get(handleId)?.path !== path) throw new Error('请重新打开文件')
+    if (!copy && documents.get(handleId)?.path !== path) throw new Error('请重新打开文件')
     if (writing.has(path)) throw new Error('正在保存，请稍后重试')
     writing.add(path)
     const temporary = join(dirname(path), `.md-${randomUUID()}.tmp`)
@@ -82,7 +95,7 @@ export function documentMethods(resolveFile: ResolveFile, changed: (handleId: st
       } else {
         await link(temporary, path)
       }
-      observe(handleId, path)
+      if (copy) bind(handleId, path)
       return { version: versionOf(bytes) }
     } finally {
       writing.delete(path)
@@ -92,7 +105,8 @@ export function documentMethods(resolveFile: ResolveFile, changed: (handleId: st
 
   return {
     'doc.open': async ([id]: unknown[]) => read(String(id), true),
-    'doc.read': async ([id]: unknown[]) => read(String(id), false),
+    'doc.read': async ([id, expected]: unknown[]) => read(String(id), false, expected),
+    'doc.watchLegacy': async ([id]: unknown[]) => watchLegacy(String(id)),
     'doc.save': async ([id, text, expected]: unknown[]) => save(String(id), text, expected, false),
     'doc.saveAs': async ([id, text, expected]: unknown[]) => save(String(id), text, expected, true),
     'doc.unwatch': async ([id]: unknown[]) => { unwatch(String(id)); return { ok: true } },

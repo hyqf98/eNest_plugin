@@ -1,5 +1,5 @@
 /**
- * 工作区连接环境标签、编辑器与保存确认。
+ * 工作区连接环境列表、编辑器与保存确认。
  *
  * 查看项（selected）和生效环境（switchedTo）是两件事：点左栏只换查看项，
  * 只有确认覆盖才会申请写入系统文件。
@@ -24,6 +24,13 @@ const editorDefaults = { wrap: true, fontSize: 13 }
 const fontSizes = [12, 13, 14, 16, 18]
 const CREATE = Symbol('create')
 const api = () => window.enest || window.zapi
+function mappingChanges(before, after) {
+  const lines = text => new Set(text.split('\n').map(line => line.split('#')[0].trim().split(/\s+/).join(' ')).filter(Boolean))
+  const existing = lines(before)
+  const incoming = lines(after)
+  return { added: [...incoming].filter(line => !existing.has(line)), removed: [...existing].filter(line => !incoming.has(line)) }
+}
+
 const normalized = text => text.replace(/\r\n/g, '\n').trimEnd()
 
 export function App() {
@@ -41,6 +48,8 @@ export function App() {
   const [system, setSystem] = useState({ content: '', path: '', readError: '', loaded: false })
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
+  const operationBusy = useRef(false)
+  const [verifyWrite, setVerifyWrite] = useState(null)
   const [askName, setAskName] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [pendingSelect, setPendingSelect] = useState(null)
@@ -65,7 +74,7 @@ export function App() {
       const result = await backend.snapshot()
       if (typeof result.content !== 'string' || result.readError) throw new Error(result.readError || '没有读取到文件内容')
       setSystem({ content: result.content, path: result.path ?? '', readError: '', loaded: true })
-      return true
+      return result
     } catch (error) {
       setSystem(current => ({ ...current, loaded: false, readError: error.message }))
       return false
@@ -121,23 +130,26 @@ export function App() {
   }
 
   const saveLocal = async operation => {
-    if (busy) return
+    if (operationBusy.current) return false
+    operationBusy.current = true
     setBusy(true)
     try {
       await operation()
       setFailure('')
+      return true
     } catch (error) {
       report(`保存失败：${error.message}。请重试。`)
-    } finally { setBusy(false) }
+      return false
+    } finally { operationBusy.current = false; setBusy(false) }
   }
 
   const save = next => {
     if (busy) return
     setPendingSelect(null)
     if (selected === SYSTEM_ID || !dirty) {
-      if (!system.loaded) return
+      if (!system.loaded || verifyWrite) return
       const content = selected === SYSTEM_ID ? draft : store.contentFor(selected)
-      setWriteRequest({ id: selected, content, next })
+      setWriteRequest({ id: selected, content, next, expected: system.content })
       return
     }
     void saveLocal(async () => {
@@ -146,34 +158,84 @@ export function App() {
     })
   }
 
+  const verifySystemWrite = async (request) => {
+    const fresh = await refreshSystem()
+    if (!fresh) {
+      setVerifyWrite(request)
+      report('系统文件已写入，回读失败。请先重新核对系统内容。')
+      return
+    }
+    setVerifyWrite(null)
+    if (normalized(fresh.content) !== normalized(request.content)) {
+      report('系统文件回读与写入内容不同，请查看系统当前内容并核对。')
+      return
+    }
+    setFailure('')
+    if (request.id === SYSTEM_ID) {
+      if (latest.current.selected === SYSTEM_ID && latest.current.draft === request.content) proceed(request.next)
+    } else await store.markSwitched(request.id).catch(error => report('系统文件已核对，环境标记保存失败：' + error.message))
+  }
+
   const confirmWrite = async () => {
-    if (busy || !writeRequest || !system.loaded) return
-    const { id, content, next } = writeRequest
-    const manual = id === SYSTEM_ID
-    setWriteRequest(null)
+    if (operationBusy.current || !writeRequest || !system.loaded || verifyWrite) return
+    const request = writeRequest
+    operationBusy.current = true
     setBusy(true)
     setFailure('')
     try {
-      const result = manual ? await backend.saveSystem(content) : await backend.apply(content)
-      if (result.cancelled) return
+      const write = request.id === SYSTEM_ID ? backend.saveSystem : backend.apply
+      const result = await write(request.content, request.expected)
+      if (result.cancelled) { setWriteRequest(null); return }
+      if (result.stale) { setWriteRequest(null); await refreshSystem(); report(result.message); return }
+      if (result.unverified || result.mismatch) {
+        setWriteRequest(null)
+        setVerifyWrite(request)
+        setSystem(current => ({ ...current, loaded: false }))
+        report(result.message)
+        return
+      }
       if (!result.ok) { report(result.message || '写入失败，请重试。'); return }
-      if (!await refreshSystem()) return
-      if (manual) proceed(next)
-      else await store.markSwitched(id).catch(error => report(`系统文件已写入，但环境标记保存失败：${error.message}`))
+      setWriteRequest(null)
+      await verifySystemWrite(request)
     } catch (error) {
-      report(error.message)
-    } finally { setBusy(false) }
+      // 请求中断时可能已经完成写入，需要核对文件后才能重试。
+      setWriteRequest(null)
+      setVerifyWrite(request)
+      setSystem(current => ({ ...current, loaded: false }))
+      report('未确认写入结果，请核对系统内容。' + error.message)
+    } finally { operationBusy.current = false; setBusy(false) }
   }
 
-  if (!ready) return <div className="hm-app hm-loading">正在读取…</div>
-  if (store.blocked) return <div className="hm-app hm-loading"><p role="alert">读取本地数据失败，已停止写入。请重新打开插件。</p></div>
+  const recheckSystem = async () => {
+    if (operationBusy.current) return
+    operationBusy.current = true
+    setBusy(true)
+    try {
+      if (verifyWrite) await verifySystemWrite(verifyWrite)
+      else if (await refreshSystem()) setFailure('')
+    } finally { operationBusy.current = false; setBusy(false) }
+  }
+
+  if (!ready) return <div className="hm-app hm-loading"><div className="pk-loading-state" role="status">正在读取…</div></div>
+  if (store.blocked) return <div className="hm-app hm-loading"><p className="pk-empty-state" role="alert"><span>读取本地数据失败，已停止写入。请重新打开插件。</span></p></div>
 
   const fab = fabAction({ selected, dirty, switchedTo })
   const manual = writeRequest?.id === SYSTEM_ID
+  const applied = data.environments.find(item => item.id === data.switchedTo)
+  const inUse = Boolean(applied && (selected === COMMON_ID || selected === applied.id))
+  const plannedText = selected === SYSTEM_ID ? draft : inUse
+    ? composeContent(selected === COMMON_ID ? draft ?? savedText : data.common,
+      selected === COMMON_ID ? applied.content : draft ?? savedText)
+    : null
+  const changed = system.loaded && plannedText !== null && normalized(plannedText) !== normalized(system.content)
+  const changedLines = writeRequest ? mappingChanges(writeRequest.expected, writeRequest.content) : null
 
   return (
     <div className="hm-app">
       <EnvironmentTabs
+        common={data.common}
+        system={system}
+        draft={draft}
         environments={data.environments}
         selected={selected}
         switchedTo={switchedTo}
@@ -187,7 +249,7 @@ export function App() {
         preferences={editor.value}
         onSettings={() => setSettingsOpen(true)}
         action={fab}
-        actionDisabled={busy || (fab?.action !== 'save' && !system.loaded)}
+        actionDisabled={busy || (fab?.action !== 'save' && (!system.loaded || Boolean(verifyWrite)))}
         onSave={() => save(null)}
         selected={selected}
         environments={data.environments}
@@ -196,10 +258,12 @@ export function App() {
         readOnly={busy || (selected === SYSTEM_ID && !system.loaded)}
         dirty={dirty}
         systemPath={system.path}
+        verifyNeeded={Boolean(verifyWrite || system.readError)} onRecheck={() => void recheckSystem()}
+        pendingChanges={changed}
         onChange={value => setDraft(value === savedText ? null : value)}
       />
 
-      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Hosts 管理设置" status={editor.status}>
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Hosts 管理设置" closeLabel="关闭" status={editor.status}>
         <SettingsGroup title="编辑器">
           <SettingsSelect label="字号" choices={fontSizes.map(size => [size, `${size} 像素`])}
             value={editor.value.fontSize} disabled={!editor.ready}
@@ -212,23 +276,23 @@ export function App() {
       {failure && (
         <p className="hm-notice is-error" role="alert">
           <span>{failure}</span>
-          <button type="button" className="hm-notice-close" aria-label="关闭提示" onClick={() => setFailure('')}>×</button>
+          <UI.Button size="sm" onClick={() => setFailure('')}>关闭</UI.Button>
         </p>
       )}
-      {!failure && system.readError && <p className="hm-notice is-error" role="alert">读取系统 hosts 失败：{system.readError}。请重新打开插件。</p>}
+      {!failure && system.readError && <p className="hm-notice is-error" role="alert">读取系统 hosts 失败：{system.readError}。</p>}
 
       {askName && <AskNameDialog
         request={askName}
         onCancel={() => setAskName(null)}
-        onSubmit={value => {
+        onSubmit={async value => {
           const request = askName
-          setAskName(null)
-          void saveLocal(async () => {
+          if (!await saveLocal(async () => {
             if (request.mode === 'create') {
               const environment = await store.createEnvironment(value)
               proceed(environment.id)
             } else await store.renameEnvironment(request.id, value)
-          })
+          })) throw new Error('保存失败，请核对名称后重试。')
+          setAskName(null)
         }}
       />}
       <ConfirmDialog
@@ -250,12 +314,17 @@ export function App() {
       <ConfirmDialog
         open={Boolean(writeRequest)}
         title={manual ? '保存到系统？' : `切换到「${nameOf(writeRequest?.id)}」？`}
-        confirmLabel={manual ? '确认写入' : '确认切换'}
+        confirmLabel={manual ? '确认写入' : '确认应用'}
+        busy={busy}
         onCancel={() => setWriteRequest(null)}
         onConfirm={confirmWrite}
       >
-        {manual ? '编辑后的内容' : '公共内容和所选环境'}将完整覆盖系统 hosts 文件，不会自动备份。
-        {writeRequest?.content.trim() ? '未包含的条目会丢失。' : '本次内容为空，会清空系统文件。'}
+        <span>{manual ? '编辑后的内容' : '公共规则和环境模板'}将完整覆盖 {system.path || '系统 hosts 文件'}。</span>
+        {changedLines && <span className="hm-diff-summary">
+          新增 {changedLines.added.length} 行映射，移除 {changedLines.removed.length} 行映射。
+          {[...changedLines.added.slice(0, 3).map(line => '+ ' + line), ...changedLines.removed.slice(0, 3).map(line => '− ' + line)]
+            .map((line, index) => <code key={index}>{line}</code>)}
+        </span>}
       </ConfirmDialog>
       <UnsavedDialog
         open={Boolean(pendingSelect)}

@@ -35,13 +35,13 @@
 
 .mw-shortcut-row strong, .mw-rule-item strong { display: block; color: inherit; font-weight: 600; overflow-wrap: anywhere; }
 .mw-shortcut-row small, .mw-rule-item small { display: block; color: var(--text-2); font-size: .87em; line-height: 1.4; overflow-wrap: anywhere; }
-.mw-shortcut-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(88px, max-content); align-items: center; gap: 6px; min-inline-size: 0; }
+.mw-shortcut-controls { display: grid; grid-template-columns: minmax(0, var(--wb-prefs-field, 252px)) minmax(88px, max-content); justify-content: end; align-items: center; gap: 6px; min-inline-size: 0; }
 .mw-settings-body .mw-shortcut-controls input { inline-size: 100%; min-inline-size: 0; max-inline-size: var(--wb-prefs-field, 252px); padding-inline: 5px; cursor: pointer; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: center; }
 .mw-shortcut-actions { display: flex; justify-content: flex-end; gap: 2px; }
 .mw-settings-body .mw-shortcut-actions .btn { min-block-size: 28px; padding-inline: 5px; }
 
-.mw-completion-option { cursor: pointer; }
-.mw-completion-option input { justify-self: start; }
+.mw-settings-body .mw-completion-option { grid-template-columns: minmax(0, 1fr) auto; cursor: pointer; }
+.mw-completion-option input { justify-self: end; margin: 0; }
 .mw-rules-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px; }
 .mw-rule-list { display: grid; align-content: start; gap: 2px; min-inline-size: 0; max-block-size: min(28rem, max(8rem, 54dvh)); overflow: auto; overscroll-behavior: contain; }
 .mw-rule-item { display: block; inline-size: 100%; min-inline-size: 0; padding: 5px 7px; border-radius: 5px; text-align: start; }

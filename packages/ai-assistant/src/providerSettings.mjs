@@ -41,7 +41,7 @@ function listMarkup(providers) {
     <p class="dbai-provider-help">接口需兼容 OpenAI Chat Completions。服务地址缺少协议或版本路径时默认补全 HTTPS 和 /v1；API Key 只存本机凭据库，由宿主注入鉴权。</p>
     ${providers.length
       ? `<ul class="dbai-provider-list">${providers.map(rowMarkup).join('')}</ul>`
-      : '<p class="dbai-provider-empty">尚未添加可供助手使用的模型供应商。</p>'}
+      : '<p class="dbai-provider-empty pk-empty-state is-compact">尚未添加可供助手使用的模型供应商。</p>'}
     <p class="dbai-provider-status" data-role="status" role="status" aria-live="polite"></p>`
 }
 
@@ -132,8 +132,9 @@ export async function mountProviderSettings(root, { requestDialog, notify } = {}
     dialog.addEventListener('keydown', (event) => event.stopPropagation())
     const opened = dialog
     dialog.addEventListener('close', () => {
-      dialog.remove()
-      if (dialog === opened) dialog = null
+      opened.remove()
+      if (dialog !== opened) return
+      dialog = null
       // 焦点还给打开它的那个按钮；列表已重画、那个按钮没了，就退到「添加供应商」
       if (opener?.isConnected && root.contains(opener)) opener.focus({ preventScroll: true })
       else root.querySelector('[data-act=add]')?.focus({ preventScroll: true })
@@ -153,11 +154,15 @@ export async function mountProviderSettings(root, { requestDialog, notify } = {}
       isDefault: get('isDefault').checked
     })
 
-    body.querySelector('[data-act=close]').onclick = () => dialog.close()
-    body.querySelector('[data-act=cancel]').onclick = () => dialog.close()
+    opened.querySelector('[data-act=close]').onclick = () => opened.close()
+    body.querySelector('[data-act=cancel]').onclick = () => opened.close()
     body.querySelector('[data-act=fetch]').onclick = async (event) => {
       const button = event.currentTarget
-      button.disabled = true; hint.textContent = '正在拉取模型…'
+      button.disabled = true
+      const loading = document.createElement('span')
+      loading.className = 'pk-loading-state is-compact'
+      loading.textContent = '正在拉取模型…'
+      hint.replaceChildren(loading)
       try {
         const models = await fetchModels(draft())
         body.querySelector('#dbai-provider-models').innerHTML = models.map((model) => `<option value="${esc(model)}"></option>`).join('')
@@ -173,7 +178,7 @@ export async function mountProviderSettings(root, { requestDialog, notify } = {}
       button.disabled = true
       try {
         await saveProvider(draft())
-        dialog.close()
+        opened.close()
         notify?.('供应商已保存')
         await refresh()
       } catch (error) {

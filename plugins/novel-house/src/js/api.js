@@ -66,6 +66,15 @@ export function clearHistory() {
   return queueHistoryWrite(() => call('history.clear'))
 }
 
+/** 删除来源前等阅读进度和收藏提交，避免旧列表在清理完成后覆盖新记录。 */
+export function removeSource(key) {
+  return queueHistoryWrite(async () => {
+    const result = await call('sources.remove', [key])
+    dropCoverCache()
+    return result
+  })
+}
+
 /* ---------------- 阅读进度（单独 KV，按书记录章节与滚动偏移） ---------------- */
 const PROGRESS_KEY = 'reading.progress'
 async function loadProgressAll() {
@@ -148,30 +157,34 @@ const FAVORITES_MAX = 500
 export async function loadFavorites() {
   const enest = window.enest || window.zapi
   if (!enest?.storage?.get) return []
-  const value = await enest.storage.get(FAVORITES_KEY).catch(() => null)
+  const value = await enest.storage.get(FAVORITES_KEY)
   return Array.isArray(value) ? value : []
 }
 export async function isFavorited(sourceKey, bookId) {
   const list = await loadFavorites()
   return list.some(f => f.sourceKey === sourceKey && f.bookId === bookId)
 }
-export async function toggleFavorite(item) {
-  const enest = window.enest || window.zapi
-  if (!enest?.storage?.commit) return false
-  const list = await loadFavorites()
-  const id = `${item.sourceKey}::${item.bookId}`
-  const exists = list.some(f => `${f.sourceKey}::${f.bookId}` === id)
-  const next = exists
-    ? list.filter(f => `${f.sourceKey}::${f.bookId}` !== id)
-    : [{ ...item, at: Date.now() }, ...list].slice(0, FAVORITES_MAX)
-  await enest.storage.commit([{ op: 'set', key: FAVORITES_KEY, value: next }])
-  return !exists
+export function toggleFavorite(item) {
+  return queueHistoryWrite(async () => {
+    const enest = window.enest || window.zapi
+    if (!enest?.storage?.commit) return false
+    const list = await loadFavorites()
+    const id = `${item.sourceKey}::${item.bookId}`
+    const exists = list.some(f => `${f.sourceKey}::${f.bookId}` === id)
+    const next = exists
+      ? list.filter(f => `${f.sourceKey}::${f.bookId}` !== id)
+      : [{ ...item, at: Date.now() }, ...list].slice(0, FAVORITES_MAX)
+    await enest.storage.commit([{ op: 'set', key: FAVORITES_KEY, value: next }])
+    return !exists
+  })
 }
-export async function removeFavorite(sourceKey, bookId) {
-  const enest = window.enest || window.zapi
-  if (!enest?.storage?.commit) return
-  const list = await loadFavorites()
-  await enest.storage.commit([{ op: 'set', key: FAVORITES_KEY, value: list.filter(f => !(f.sourceKey === sourceKey && f.bookId === bookId)) }])
+export function removeFavorite(sourceKey, bookId) {
+  return queueHistoryWrite(async () => {
+    const enest = window.enest || window.zapi
+    if (!enest?.storage?.commit) return
+    const list = await loadFavorites()
+    await enest.storage.commit([{ op: 'set', key: FAVORITES_KEY, value: list.filter(f => !(f.sourceKey === sourceKey && f.bookId === bookId)) }])
+  })
 }
 
 /* ---------------- 封面加载（LRU dataUrl 缓存） ---------------- */

@@ -1,4 +1,5 @@
 /** 托盘命令只读本地任务。打开清单或调用工具时才装载界面和编辑逻辑。 */
+import '@enest/plugin-kit/loading.css'
 import { registerTodosMcp } from './js/mcp.mjs'
 import { readTodos } from './js/tasks.js'
 import { todoCard } from './tray.mjs'
@@ -13,7 +14,7 @@ function loadView() {
   if (disposed) return Promise.resolve(null)
   if (view) return view
   const root = document.getElementById('root')
-  root.textContent = '正在读取清单…'
+  root.innerHTML = '<div class="pk-loading-state is-overlay" role="status">正在读取清单…</div>'
   view = import('./view.js').then(({ mount }) => {
     if (disposed) return null
     return new Promise(onReady => {

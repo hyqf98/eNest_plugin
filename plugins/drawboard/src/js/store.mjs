@@ -148,7 +148,17 @@ export function createPersistence(kit) {
     if (kit.api?.storage?.flush) await kit.flush()
   }
 
-  return { loadData, loadSettings, saveData, saveSettings, flush }
+  async function commitData(data) {
+    const storage = kit.api?.storage
+    if (!storage?.commit) throw new Error('当前宿主不支持确认删除，请升级 eNest')
+    if (timer) clearTimeout(timer)
+    timer = null
+    await writePendingData()
+    const value = { ...data, drafts: data.drafts.map(serializeDraft) }
+    await storage.commit([{ op: 'set', key: DATA_KEY, value }])
+  }
+
+  return { loadData, loadSettings, saveData, saveSettings, flush, commitData }
 }
 
 /** 只在没有宿主图片存储时内联；写入失败交给界面报错，不能塞回有大小上限的 KV。 */

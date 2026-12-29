@@ -4,7 +4,6 @@
  */
 /* ── 页签胶囊 ─────────────────────────────────────────────── */
 
-.ch-browse-tabs { padding: 0 0 var(--glass-space-4); gap: var(--glass-space-2); }
 #root .ch-app .ch-seg {
   min-height: 30px;
   padding: var(--glass-space-1) var(--glass-space-3);
@@ -20,12 +19,7 @@
 #root .ch-app .ch-seg:hover { color: var(--text); background: var(--pk-action-hover); }
 #root .ch-app .ch-seg.pk-active { color: var(--glass-accent-ink); background: var(--glass-row-selected); font-weight: var(--glass-weight-semibold); }
 #root .ch-app .ch-seg:active:not(:disabled) { transform: scale(0.96); }
-.ch-filterbar { padding: 0 0 var(--glass-space-4); margin: 0 0 var(--glass-space-4); border-bottom-color: var(--glass-line); }
-.ch-filter-sources { padding-bottom: var(--glass-space-2); border-bottom: 0; }
-.ch-filter-terms + .ch-filter-terms { padding-top: var(--glass-space-2); border-top-color: var(--glass-line); }
-.ch-filter-source { font-size: var(--glass-text-sm); }
-
-/* ── 搜索框（侧栏内）：去掉旧的胶囊描边，改用玻璃输入材质 ──── */
+/* ── 搜索框（画廊上方）：去掉旧的胶囊描边，改用玻璃输入材质 ──── */
 
 .ch-searchbox {
   height: 32px;
@@ -99,7 +93,6 @@
 }
 .ch-searchbox-item-del svg { width: 11px; height: 11px; }
 #root .ch-app .ch-searchbox-item-del:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
-.ch-searchbox-spin { width: 11px; height: 11px; border-width: 2px; border-radius: 50%; }
 
 /* ── 封面网格：玻璃卡片 + 同心圆角 ────────────────────────── */
 
@@ -188,7 +181,6 @@
 .ch-timeline-count { margin-left: var(--glass-space-2); font-size: var(--glass-text-sm); font-weight: var(--glass-weight-regular); }
 .ch-hot { padding-bottom: var(--glass-space-5); margin-bottom: var(--glass-space-5); border-bottom-color: var(--glass-line); }
 .ch-parts { gap: var(--glass-space-5); }
-.ch-skeleton-hint { padding: var(--glass-space-4) 0 var(--glass-space-3); font-size: var(--glass-text-base); color: var(--text-2); }
 
 /* 收藏页删除按钮 */
 .ch-mine-remove {

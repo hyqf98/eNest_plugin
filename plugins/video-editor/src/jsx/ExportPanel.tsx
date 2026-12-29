@@ -4,7 +4,7 @@
  * 面板不关心走哪条引擎，由上层决定；它只负责收集参数和展示进度。
  */
 
-import { memo } from 'react'
+import { type CSSProperties, memo } from 'react'
 import { DownloadSimple, X } from '@phosphor-icons/react'
 import { Button, Segmented, Select, Switch } from '../ui/index'
 import type { ExportQuality, ExportResolution, ExportSettings, SystemStatus } from '../shared/contracts'
@@ -25,7 +25,7 @@ export interface ExportPanelProps {
   /** 导出中显示的阶段说明 */
   stage: string | null
   onStart: () => void
-  onCancel: () => void
+  onCancel?: () => void
   onClose: () => void
 }
 
@@ -53,6 +53,7 @@ export const ExportPanel = memo(function ExportPanel(props: ExportPanelProps) {
   const { settings, onSettings, status, canEncodeVideo, duration, fastCopy, busy, progress, stage, onStart, onCancel, onClose } = props
   const patch = (extra: Partial<ExportSettings>) => onSettings({ ...settings, ...extra })
 
+  const percent = progress === null ? undefined : Math.round(progress * 100)
   const videoSupported = status.ffmpeg || canEncodeVideo
   const audioOnly = settings.format === 'mp3'
   // 快速复制只在「不改分辨率帧率、导出视频」时成立
@@ -113,12 +114,14 @@ export const ExportPanel = memo(function ExportPanel(props: ExportPanelProps) {
 
       {busy ? (
         <div className="ve-export-progress">
-          <div className="ve-progress-bar" role="progressbar" aria-label="导出进度" aria-valuenow={Math.round((progress ?? 0) * 100)}><div className="ve-progress-fill" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} /></div>
+          <div className="enest-progress" role="progressbar" aria-label="导出进度"
+            aria-valuenow={percent} data-indeterminate={percent === undefined}
+            style={{ '--enest-progress': `${percent ?? 0}%` } as CSSProperties} />
           <div className="ve-progress-text">
             <span>{stage ?? '正在准备…'}</span>
-            <span>{Math.round((progress ?? 0) * 100)}%</span>
+            {percent !== undefined && <span>{percent}%</span>}
           </div>
-          <Button variant="ghost" onClick={onCancel}>取消</Button>
+          {onCancel && <Button variant="ghost" onClick={onCancel}>取消</Button>}
         </div>
       ) : (
         <Button variant="primary" className="ve-export-start" onClick={onStart} disabled={duration <= 0}>

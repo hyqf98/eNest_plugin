@@ -4,10 +4,10 @@
  * 1. 目标目录只能是主副本目录或已知的工具目录，页面传来的路径必须落在其中之一；
  * 2. 技能目录名只允许小写字母、数字、连字符，不能跳出；
  * 3. 同名不覆盖：后来者写成 <名称>.<来源>；
- * 4. 卸载和更新前先整个备份到 ~/.enest/skill-backup/<时间>-<名称>/；
+ * 4. 卸载和更新前先整个备份到插件私有目录；
  * 5. 删除和搬迁前用宿主的原生确认框，页面传来的 confirmed 字段不起作用。
  */
-import { lstat, mkdir, readdir, rename, rm, symlink, unlink, writeFile, realpath, copyFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readdir, rename, rm, symlink, unlink, writeFile, realpath, copyFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { assertDirName, assertRelativePath } from './skills.ts'
@@ -28,7 +28,9 @@ export interface LinkResult {
 
 function errorText(error: unknown): string { return error instanceof Error ? error.message : String(error) }
 
-function backupRoot(): string { return join(homedir(), '.enest', 'skill-backup') }
+function backupRoot(pluginDataPath?: string): string {
+  return pluginDataPath ? join(pluginDataPath, 'skill-backup') : join(homedir(), '.enest', 'skill-backup')
+}
 
 /** 主副本目录：设置里的 mainPath，必须是绝对路径。 */
 export function mainDir(mainPath: string): string { return resolve(mainPath) }
@@ -102,13 +104,14 @@ const BACKUP_MAX_DEPTH = 16
  * 备份不成一定抛错：卸载和更新都靠它兜底，悄悄返回空会让调用方在没备份的情况下照删不误。
  * 技能里的软链不复制（只备份数据本身）。
  */
-export async function backupSkill(skillDir: string): Promise<string> {
+export async function backupSkill(skillDir: string, pluginDataPath?: string): Promise<string> {
   const name = skillDir.split(sep).pop() ?? 'skill'
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-  const dest = join(backupRoot(), `${stamp}-${name}`)
+  const root = backupRoot(pluginDataPath)
+  await mkdir(root, { recursive: true, mode: 0o700 })
+  if (!(await lstat(root)).isDirectory()) throw new Error('技能备份目录不可用')
+  const dest = await mkdtemp(join(root, stamp + '-' + name + '-'))
   try {
-    await mkdir(dirname(dest), { recursive: true, mode: 0o700 })
-    await mkdir(dest, { recursive: true, mode: 0o700 })
     let count = 0
     const walk = async (from: string, to: string, depth: number): Promise<void> => {
       if (depth > BACKUP_MAX_DEPTH) throw new Error(`目录嵌套超过 ${BACKUP_MAX_DEPTH} 层`)
@@ -141,8 +144,10 @@ export async function linkSkill(tool: ToolDef, skillDir: string, force = false):
   const target = join(dir, name)
   try {
     const info = await lstat(target)
+    const existing = await realpath(target).catch(() => null)
+    if (existing && existing === await realpath(skillDir)) return { toolId: tool.id, mode: 'symlink', ok: true }
     if (info.isSymbolicLink()) {
-      if (!force) return { toolId: tool.id, mode: 'symlink', ok: true }
+      if (!force) return { toolId: tool.id, mode: 'symlink', ok: false, error: '同名软链指向其他位置，请核对目录' }
       // 只替换软链本身，不递归进去
       await unlink(target)
     } else {
@@ -168,18 +173,24 @@ export async function linkSkill(tool: ToolDef, skillDir: string, force = false):
 async function copySkill(from: string, to: string, toolId: string): Promise<LinkResult> {
   try {
     try { await lstat(to); return { toolId, mode: 'copy', ok: false, error: `目标「${to.split(sep).pop()}」已存在，没有覆盖` } } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
-    await mkdir(to, { recursive: true, mode: 0o755 })
+    const temp = await mkdtemp(join(dirname(to), '.skill-copy-'))
     let count = 0
     const walk = async (f: string, t: string): Promise<void> => {
       for (const entry of await readdir(f, { withFileTypes: true })) {
-        if (++count > 5000) return
+        if (++count > 5000) throw new Error('文件超过 5000 个')
         const src = join(f, entry.name), dst = join(t, entry.name)
         if (entry.isSymbolicLink()) continue
         if (entry.isDirectory()) { await mkdir(dst, { recursive: true }); await walk(src, dst) }
         else if (entry.isFile()) await copyFile(src, dst)
       }
     }
-    await walk(from, to)
+    try {
+      await walk(from, temp)
+      await rename(temp, to)
+    } catch (error) {
+      await rm(temp, { recursive: true, force: true }).catch(() => {})
+      throw error
+    }
     return { toolId, mode: 'copy', ok: true }
   } catch (error) { return { toolId, mode: 'copy', ok: false, error: errorText(error) } }
 }
@@ -218,8 +229,8 @@ export async function installCopies(tools: ToolDef[], name: string, files: Downl
   for (const tool of tools) {
     const dir = await toolDir(tool)
     if (!dir) { out.push({ toolId: tool.id, mode: 'copy', ok: false, error: '本机没有这个工具的目录' }); continue }
-    const picked = await freeDirName(dir, name, tool.id)
     try {
+      const picked = await freeDirName(dir, name, tool.id)
       await writeSkillFiles(dir, picked.dir, files)
       out.push({ toolId: tool.id, mode: 'copy', ok: true, dirName: picked.dir, renamed: picked.renamed })
     } catch (error) { out.push({ toolId: tool.id, mode: 'copy', ok: false, error: errorText(error) }) }

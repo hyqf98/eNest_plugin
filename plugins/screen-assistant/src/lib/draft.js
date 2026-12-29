@@ -3,13 +3,19 @@ import { host } from './env.js'
 
 const KEY = 'sa.drafts.v2'
 let cache = null
+let loading = null
 let queue = Promise.resolve()
 
 async function ensure() {
   if (cache) return cache
-  const stored = await host.storage.get(KEY).catch(() => null)
-  cache = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}
-  return cache
+  if (!loading) {
+    loading = host.storage.get(KEY).then(stored => {
+      if (stored != null && (typeof stored !== 'object' || Array.isArray(stored))) throw new Error('标注草稿格式异常')
+      cache = stored ?? {}
+      return cache
+    }).finally(() => { loading = null })
+  }
+  return loading
 }
 
 export async function loadDrafts() {

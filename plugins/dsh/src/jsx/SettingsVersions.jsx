@@ -6,7 +6,7 @@ import { useKernelInstall } from './useKernelInstall.js'
 
 export function SettingsVersions({ state, controller }) {
   const installVersion = useKernelInstall()
-  const { resources, pending, call, run, ask, requireLoad, refreshHost } = controller
+  const { resources, pending, apply, run, ask, requireLoad, refreshHost } = controller
   const installed = listData(resources.versions.data)
   const remote = listData(resources.remote.data)
   const hasBundled = installed.some((item) => (item.channel || item.source) === 'bundled')
@@ -15,8 +15,7 @@ export function SettingsVersions({ state, controller }) {
   const refreshLocal = () => run('读取本地内核', () => requireLoad(controller.loadVersions()))
   const refreshRemote = () => run('获取远程版本', () => requireLoad(controller.loadRemote()))
   const refreshAfterChange = async () => {
-    await refreshHost({ detect: true, settings: true })
-    await requireLoad(controller.loadVersions())
+    await Promise.all([refreshHost({ detect: true, settings: true }), requireLoad(controller.loadVersions())])
   }
   const activate = (version) => ask({
     title: `切换到 v${version.version}？`,
@@ -25,34 +24,43 @@ export function SettingsVersions({ state, controller }) {
     label: '切换内核',
     operation: '切换内核',
     task: async () => {
-      await call('runtime.activate', { version: version.version, source: version.channel || version.source })
+      await apply('runtime.activate', { version: version.version, source: version.channel || version.source })
       await refreshAfterChange()
     },
     success: '内核已切换。Web 与 SDK 保持停止，可在「运行状态」中手动启动。',
   })
   const remove = (version) => ask({
-    title: `移除 v${version.version} 的本地安装？`,
-    description: '宿主会先停止 Web 与 SDK，再删除此内核安装。Profile、凭据、会话与备份保留。当前使用版本不可移除。',
-    label: '移除安装', danger: true,
+    title: `卸载${version.active ? '当前' : '本地'}内核 v${version.version}？`,
+    description: version.active
+      ? '将停止使用此版本的工作区和快速对话，删除安装文件。配置方案、凭据、会话和备份会保留。其他本地版本需手动切换。'
+      : '只删除此版本的安装文件。其他版本的工作区和快速对话会继续运行。',
+    detail: version.path,
+    label: '卸载内核', operation: '卸载内核', danger: true,
     task: async () => {
-      await call('runtime.remove', { version: version.version })
-      await refreshHost()
-      await requireLoad(controller.loadVersions())
+      const { cleared } = await apply('runtime.remove', { version: version.version, expectedActive: version.active })
+      window.DshState.commit({
+        upgrading: null,
+        ...(cleared?.web && { webBooting: false, webTail: '' }),
+        ...(cleared?.sdk && { sdkError: null, liveStatus: {} }),
+      })
+      await refreshAfterChange()
     },
-    success: '本地安装已移除，用户数据保留。',
+    success: `本地内核 v${version.version} 已卸载。`,
   })
   const download = (version) => run(`下载 v${version.version}`, async () => {
     await installVersion('runtime.download', version.version)
+    controller.markApplied()
     await requireLoad(controller.loadVersions())
   }, '下载与校验已完成。尚未切换正在使用的内核。')
   const upgrade = (version) => ask({
     title: firstInstall ? '安装并使用 v' + version.version + '？' : `升级到 v${version.version}？`,
-    description: firstInstall ? '插件会备份本地数据，下载并安装所选内核。安装完成后，可返回工作区启动服务。' : '安装前会停止服务并备份本地数据。请先结束正在进行的对话。安装失败时会尝试回滚。',
+    description: firstInstall ? '如有本地数据，插件会先创建备份。安装完成后，可返回工作区启动服务。' : '安装前会停止服务并备份已有数据。请先结束正在进行的对话。安装失败时会尝试回滚。',
     detail: state.runtime?.dshHome || 'DSH_HOME 尚未探测',
     label: firstInstall ? '安装并使用' : '备份并升级',
     operation: `升级 v${version.version}`,
     task: async () => {
       await installVersion('upgrade.oneClick', version.version)
+      controller.markApplied()
       await refreshAfterChange()
       await requireLoad(controller.loadBackups())
     },
@@ -88,7 +96,7 @@ export function SettingsVersions({ state, controller }) {
                       {(version.path || version.installedAt) && <p className="dsh-settings-version-path">{version.path || formatTime(version.installedAt)}</p>}
                       <div className="dsh-settings-actions">
                         {!version.active && <Button disabled={blocked} onClick={() => activate(version)}>{source === 'bundled' ? '回退到内置版' : '切换到此版本'}</Button>}
-                        {source === 'data' && !version.active && <Button variant="danger" disabled={blocked} onClick={() => remove(version)}>移除</Button>}
+                        {source === 'data' && <Button variant="danger" disabled={blocked || resources.versions.loading} onClick={() => remove(version)}>卸载</Button>}
                         {version.active && <span className="dsh-settings-help">运行设置与会话独立于内核安装。</span>}
                       </div>
                     </article>

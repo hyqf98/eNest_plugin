@@ -11,11 +11,11 @@ import type { CustomEnv, EnvAdapter, EnvDetail, EnvInstance } from '../types'
 const SDKMAN_JAVA = joinHome('.sdkman', 'candidates', 'java')
 
 /** mac：/usr/libexec/java_home -V 的版本列表输出在 stderr。 */
-function parseJavaHomeList(output: string): { version: string; path: string }[] {
-  const result: { version: string; path: string }[] = []
+function parseJavaHomeList(output: string): { version: string; path: string; arch?: string }[] {
+  const result: { version: string; path: string; arch?: string }[] = []
   for (const line of output.split(/\r?\n/)) {
     const match = /^\s*(\d[^\s,]*(?:[^\s]*)?)[^/]*((?:\/|\\)\S+),?\s*$/.exec(line)
-    if (match && path.isAbsolute(match[2])) result.push({ version: match[1].replace(/,$/, ''), path: match[2].replace(/,$/, '') })
+    if (match && path.isAbsolute(match[2])) result.push({ arch: line.match(/\(([\w-]+)\)/)?.[1], version: match[1].replace(/,$/, ''), path: match[2].replace(/,$/, '') })
   }
   return result
 }
@@ -39,7 +39,7 @@ export const javaAdapter: EnvAdapter = {
       try {
         const result = await run('/usr/libexec/java_home', ['-V'], { timeoutMs: 15_000 })
         for (const item of parseJavaHomeList(result.stderr + result.stdout)) {
-          instances.push({ id: `java:home:${item.path}`, family: 'java', label: `java_home · ${item.version}`, version: item.version, rootPath: item.path, note: '/usr/libexec/java_home -V' })
+          instances.push({ id: `java:home:${item.path}`, family: 'java', label: `java_home · ${item.version}`, version: item.version, arch: item.arch, rootPath: item.path, note: '/usr/libexec/java_home -V' })
         }
       } catch { /* java_home missing */ }
     }

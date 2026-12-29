@@ -1,21 +1,6 @@
 /*
- * pages.css — 详情页、已安装页、筛选弹窗、工具栏与窄窗。
+ * pages.css — 详情页、已安装页、筛选弹窗与窄窗。
  */
-
-/* ── 工具栏 ───────────────────────────────────────────────── */
-
-html[data-pk-glass] .cp-toolbar {
-  gap: var(--glass-space-3);
-  margin-bottom: var(--glass-space-3);
-}
-
-html[data-pk-glass] .cp-filters-row { gap: var(--glass-space-2); }
-
-html[data-pk-glass] .cp-meta {
-  margin-left: var(--glass-space-2);
-  color: var(--text-2);
-  font-size: var(--glass-text-sm);
-}
 
 /* ── 详情页：两张玻璃卡并排 ───────────────────────────────── */
 
@@ -116,18 +101,13 @@ html[data-pk-glass] .cp-stage-frame {
 
 html[data-pk-glass] .cp-tabs { gap: var(--glass-space-1); }
 
-/* 图集加载失败：舞台里给出文字占位，不留一块空底。 */
+/* 图集加载失败后，在舞台原位显示提示，去掉图集的底色与边框。 */
+html[data-pk-glass] .cp-stage-frame.is-unavailable { border: 0; background: transparent; }
 html[data-pk-glass] .cp-stage-frame.is-unavailable .sprite { display: none; }
 
 html[data-pk-glass] .cp-stage-empty {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: var(--glass-space-4);
-  color: var(--text-3);
-  font-size: var(--glass-text-sm);
-  text-align: center;
 }
 
 /* 动画状态页签：装进浅底胶囊，选中项浮起。 */
@@ -296,3 +276,9 @@ html[data-pk-glass] .cp-filter-actions { gap: var(--glass-space-2); }
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
 }
+
+/* 关键词和筛选条件独立滚动，清除与确认保持可用。 */
+#root .cp-filters-body { box-sizing: border-box; max-height: calc(100dvh - 28px); }
+.cp-filter-scroll { min-height: 0; overflow-y: auto; display: grid; gap: 16px; }
+#root .cp-filter-actions [data-clear] { margin-right: auto; }
+#root :is(.cp-cmd-head, .cp-detail-share) { flex-wrap: wrap; }

@@ -35,12 +35,14 @@ export function renderObjectBar(wb) {
     if (!policy.browse) return
     // 数据视图且尚无结果：对象条下方给一张空态卡（有结果时数据在底部工具窗口里）
     if (tab.view !== 'structure' && !hasData) {
-      const empty = document.createElement('div'); empty.className = 'wb-object-state pk-empty-state'; empty.setAttribute('role', 'status')
+      const empty = document.createElement('div')
+      empty.className = results?.loading ? 'wb-object-state pk-loading-state' : 'wb-object-state pk-empty-state'
+      empty.setAttribute('role', 'status')
       const error = results?.error?.message || results?.error
       empty.innerHTML = objectStateMarkup({ loading: results?.loading, error })
       bar.after(empty)
       // 首次打开对象页自动读取：单击树节点只开标签页不拉数据，用户会一直看到「尚未读取数据」
-      if (!results?.loading && !error && !empty.dataset.autoLoaded) {
+      if (!quick && !results?.loading && !error && !empty.dataset.autoLoaded) {
         empty.dataset.autoLoaded = '1'
         queueMicrotask(() => { if (activeWorkspaceTab()?.id === tab.id) void wb.ctx.browse({ name: tab.objectName, type: tab.objectType, origin: tab.origin, database: tab.database, schema: tab.schema }, conn, 'data', false) })
       }
@@ -61,26 +63,39 @@ export function renderObjectBar(wb) {
 
 /** 欢迎页：无 Tab 时占满编辑区。最近连接 + 新建查询 / 新建连接 + 快捷键提示 */
 export function renderEmpty(wb) {
+  if (wb.mode === 'shell') return wb.dashboard.show(wb.pageRoot)
   const hasConnections = state.connections.length > 0
   // 保存、移动和删除连接后列表会被替换，首页只在列表变更时重建。
   wb.welcomeConnections = state.connections
   wb.welcomeDrivers = state.runtime.dialects
-  const recent = [...state.connections].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0) || (a.name || '').localeCompare(b.name || '')).slice(0, 6)
-  const history = [...state.queryHistory].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 4)
+  const lastConnection = conn => conn.lastConnectedAt || conn.lastUsedAt || 0
+  const recent = [...state.connections].sort((a, b) =>
+    Number(!!b.favorite) - Number(!!a.favorite) || lastConnection(b) - lastConnection(a) || (a.name || '').localeCompare(b.name || '')
+  ).slice(0, 8)
+  const history = [...state.queryHistory].sort((a, b) => (b.ts || b.createdAt || 0) - (a.ts || a.createdAt || 0)).slice(0, 8)
   wb.pageRoot.innerHTML = welcomeMarkup({
     hasConnections,
     drivers: state.runtime.dialects,
-    recent: recent.map(conn => ({ ...conn, groupName: getConnectionGroup(conn.groupId)?.name, driverLabel: driverLabel(conn.driver) })),
+    recent: recent.map(conn => ({ ...conn, lastConnectedAt: lastConnection(conn), groupName: getConnectionGroup(conn.groupId)?.name, driverLabel: driverLabel(conn.driver) })),
     history: history.map((item) => ({
       ...item,
       title: (item.sql || '').trim().split('\n')[0]?.slice(0, 72) || '未命名查询',
       connectionName: getConnection(item.connectionId)?.name,
-      dateLabel: item.ts ? new Date(item.ts).toLocaleString() : '',
+      dateLabel: item.ts || item.createdAt ? new Date(item.ts || item.createdAt).toLocaleString() : '',
     })),
     mode: wb.mode,
   })
-  wb.pageRoot.querySelectorAll('[data-start-driver]').forEach(button => {
-    button.onclick = () => wb.newConnection(null, { driver: button.dataset.startDriver })
+  // 主按钮直接打开连接表单，多个驱动时可从旁边的菜单预选类型。
+  const chooseDriver = wb.pageRoot.querySelector('[data-home-drivers]')
+  chooseDriver?.addEventListener('click', () => {
+    const rect = chooseDriver.getBoundingClientRect()
+    const options = state.runtime.dialects.map(driver => {
+      const detail = driver.defaultPort ? '端口 ' + driver.defaultPort : driver.transport === 'file' ? '本地文件' : ''
+      return [driver.id, [driver.label || driver.id, detail].filter(Boolean).join(' · '), { icon: 'connection' }]
+    })
+    const menu = openCtxMenu({ target: chooseDriver, clientX: rect.left, clientY: rect.bottom + 4 }, options,
+      driver => wb.newConnection(null, { driver }))
+    menu.classList.add('ide-home-driver-menu')
   })
   wb.pageRoot.querySelector('[data-documents]')?.addEventListener('click', () => wb.navigate('documents'))
   wb.pageRoot.querySelector('[data-driver-settings]')?.addEventListener('click', () => wb.navigate('settings'))
@@ -90,8 +105,6 @@ export function renderEmpty(wb) {
   if (driverMarket) driverMarket.onclick = () => void rt.ui.showDriverMarket()
   const query = wb.pageRoot.querySelector('[data-empty-query]')
   if (query) query.onclick = () => void wb.ctx.newQuery()
-  const library = wb.pageRoot.querySelector('[data-empty-library]')
-  if (library) library.onclick = () => wb.navigate('history')
   const importButton = wb.pageRoot.querySelector('[data-empty-import]')
   if (importButton) importButton.onclick = () => rt.ui.openImportWizard?.()
   wb.pageRoot.querySelector('[data-empty-sync]')?.addEventListener('click', () => wb.openSync())
@@ -152,8 +165,8 @@ export function renderLibrary(wb, kind, host = wb.pageRoot) {
           ? { target: row, clientX: rect.left + 24, clientY: rect.top + Math.min(36, rect.height) }
           : event
         const itemsMenu = sub === 'documents'
-          ? [['open', '打开查询文档'], ['copy', '复制 SQL'], ['ai', '发送到 AI 助手']]
-          : [['open', '重新打开并带入草稿'], ['copy', '复制 SQL'], ['ai', '发送到 AI 助手'], 'sep', ['export', '导出这条历史']]
+          ? [['open', '打开原标签'], ['copy', '复制 SQL'], ['ai', '发送到 AI 助手']]
+          : [['open', '带入草稿'], ['copy', '复制 SQL'], ['ai', '发送到 AI 助手'], 'sep', ['export', '导出这条历史']]
         openCtxMenu(menuEvent, itemsMenu, async (action) => {
           if (action === 'open') {
             if (sub === 'documents') await wb.ctx.openDocument?.(item.session.id, item.id)

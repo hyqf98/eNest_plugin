@@ -1,159 +1,135 @@
-/*
- * glass/shell.css — 导航、主区、顶栏与来源切换。
- * 由 glass.css 聚合，级联顺序不可调换。
- */
-
-/* ── 应用外壳：画布留白 + 两栏 ───────────────────────────── */
+/* 首屏之后的工作区始终采用左侧导航，收起后给壁纸网格让出宽度。 */
 .wh-app {
-  padding: var(--glass-frame-inset);
-  gap: var(--glass-frame-gap);
-  box-sizing: border-box;
+  --wh-gutter: clamp(12px, 1.8vw, 26px);
+  --wh-rail-width: clamp(148px, 15vw, 186px);
+  --wh-rail-compact: 58px;
 }
-
-/* ── 侧栏导航 ───────────────────────────── */
-.wh-rail {
-  flex: 0 0 clamp(146px, 15vw, 186px);
-  width: clamp(146px, 15vw, 186px);
-  min-width: 0;
-  gap: var(--glass-space-2);
-  padding: 12px 10px;
-  box-sizing: border-box;
-  overflow: hidden auto;
-  scrollbar-width: none;
-  border: 0;
-  background: transparent;
-}
-.wh-rail::-webkit-scrollbar { display: none; }
-
-/* 收起态：只留 56px 的图标条，悬停展开。原规则把展开宽度写成 208px，与新的 clamp(146px, 15vw, 186px) 不符。 */
-.wh-app.rail-collapsed .wh-rail { flex-basis: 56px; width: 56px; align-items: center; padding-inline: 8px; }
-.wh-app.rail-collapsed .wh-rail:hover { flex-basis: clamp(146px, 15vw, 186px); width: clamp(146px, 15vw, 186px); align-items: stretch; padding-inline: 10px; }
-
-.wh-rail-nav { display: flex; flex-direction: column; gap: 2px; }
-
-/* 导航项。kit 的通用 button 规则特异性是 (0,5,0)，会把圆角设成空的 --appearance-control-radius
-   导致归零，这里带 #root 抬特异性。 */
-#root .wh-app .wh-rail-item {
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-2);
-  width: 100%;
-  min-height: 34px;
-  padding: var(--glass-space-1) var(--glass-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-xs);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-regular);
-  line-height: 1.3;
-  white-space: nowrap;
-  text-align: start;
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-#root .wh-app .wh-rail-item:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 54%, transparent); }
-#root .wh-app .wh-rail-item.active {
-  color: var(--glass-accent-ink);
-  background: var(--glass-row-selected);
-  font-weight: var(--glass-weight-semibold);
-}
-#root .wh-app .wh-rail-item:active:not(:disabled) { transform: scale(0.97); }
-#root .wh-app .wh-rail-item.active::before { content: none; }
-#root .wh-app .wh-rail-item.active svg { color: var(--glass-accent-ink); }
-.wh-rail-item svg { display: block; flex: none; width: 16px; height: 16px; }
-.wh-rail-item span { overflow: hidden; text-overflow: ellipsis; }
-
-/* 收起态隐藏文字标签，悬停展开后恢复 */
-.wh-app.rail-collapsed .wh-rail:not(:hover) .wh-rail-item { justify-content: center; padding-inline: 0; }
-.wh-app.rail-collapsed .wh-rail:not(:hover) .wh-rail-item span { display: none; }
-
-.wh-rail-foot {
-  margin-top: auto;
-  padding-top: var(--glass-space-2);
-}
-.wh-rail-actions { display: flex; align-items: center; justify-content: flex-start; gap: var(--glass-space-1); padding: 0 var(--glass-space-2); }
-.wh-rail-action {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-xs);
-  background: transparent;
-  color: var(--text-3);
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-.wh-rail-action:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
-.wh-rail-action:active:not(:disabled) { transform: scale(0.94); }
-.wh-rail-action svg { display: block; }
-
-/* 主区和导航共用画布，各自控制滚动。 */
-.wh-main {
-  flex: 1 1 auto;
-  min-width: 0;
+.wh-sidebar {
+  flex: none;
+  width: var(--wh-rail-width);
   min-height: 0;
+  transition: width 180ms ease;
+}
+.wh-sidebar:is([data-collapsed="true"], [data-narrow="true"]) { width: var(--wh-rail-compact); }
+.wh-rail {
   display: flex;
   flex-direction: column;
+  height: 100%;
+  gap: 4px;
+  padding: 14px 10px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border-right: 1px solid var(--glass-border);
+  background: var(--glass-surface-1);
+  backdrop-filter: var(--glass-blur);
+}
+.wh-rail-nav { display: flex; flex-direction: column; gap: 4px; flex: 1 0 auto; }
+#root .wh-app .wh-rail-item {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  width: 100%;
+  min-height: 39px;
+  padding: 0 12px;
   overflow: hidden;
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  border: 0;
+  border-radius: var(--glass-radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  box-shadow: none;
+  white-space: nowrap;
+}
+#root .wh-app .wh-rail-item svg { width: 18px; height: 18px; flex: none; }
+#root .wh-app .wh-rail-item:hover { background: var(--glass-row-hover); color: var(--text); }
+#root .wh-app .wh-rail-item[aria-current] {
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  font-weight: var(--glass-weight-semibold);
+}
+#root .wh-app .wh-rail-home { color: var(--text); font-weight: var(--glass-weight-semibold); }
+#root .wh-app .wh-rail-home svg { color: var(--glass-accent-ink); }
+.wh-rail-nav [data-nav="favorites"] { margin-bottom: auto; }
+.wh-rail-nav [data-nav="favorites"] + * { margin-top: 12px; }
+#root .wh-app .wh-rail-collapse { color: var(--text-3); font-size: var(--glass-text-sm); }
+#root .wh-sidebar[data-collapsed="true"] .wh-rail-item { justify-content: center; padding-inline: 0; }
+.wh-sidebar[data-collapsed="true"] .wh-rail-item span { display: none; }
+.wh-rail-scrim { position: absolute; inset: 0; z-index: 2; background: rgb(8 14 26 / 16%); }
+.wh-sidebar[data-narrow="true"][data-collapsed="false"] .wh-rail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 3;
+  width: 170px;
+  background: var(--glass-surface-strong);
+  box-shadow: var(--glass-shadow);
 }
 
+/* 与结果网格共用左右边距，来源、搜索与筛选仅占一行。 */
+.wh-main, .wh-main-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.wh-main { overflow: hidden; container-type: inline-size; }
 .wh-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex: none;
-  min-height: 54px;
-  gap: var(--glass-space-3);
-  padding: var(--glass-space-2) var(--glass-space-4);
-  border: 0;
+  gap: 16px;
+  padding: 18px var(--wh-gutter) 8px;
 }
 .wh-page-title {
+  flex: none;
   margin: 0;
   font-size: var(--glass-text-lg);
   font-weight: var(--glass-weight-bold);
-  letter-spacing: -0.03em;
+  letter-spacing: -.025em;
 }
-.wh-topbar-actions { display: flex; align-items: center; gap: var(--glass-space-2); flex: 0 0 auto; }
-
-/* ── 来源条：玻璃胶囊分段控件 ─────────────────────────────── */
-.wh-source-bar {
-  flex: none;
-  flex-wrap: nowrap;
-  gap: 2px;
-  padding: var(--glass-space-2) var(--glass-space-4) 0;
-  border-bottom: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+.wh-topbar-actions { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; }
+.wh-topbar-actions:has(.wh-search) { flex: 0 1 760px; }
+#root .wh-app .wh-topbar :is(.wh-source-picker, .wh-filter-toggle, .wh-refresh, .wh-search) {
+  height: 36px;
+  border-radius: var(--glass-radius-sm);
+  font-size: var(--glass-text-base);
 }
-.wh-source-bar::-webkit-scrollbar { display: none; }
-#root .wh-app .wh-source-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 28px;
-  padding: var(--glass-space-1) var(--glass-space-3);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-pill);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-regular);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
-}
-#root .wh-app .wh-source-chip:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
-#root .wh-app .wh-source-chip.active {
-  color: var(--glass-accent-ink);
-  background: var(--glass-row-selected);
-  font-weight: var(--glass-weight-semibold);
-}
-#root .wh-app .wh-source-chip.locked { opacity: 0.7; }
-
-/* ── 内容区 ───────────────────────────────────────────────── */
-.wh-main-content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.wh-view { padding: var(--glass-space-3) var(--glass-space-4) 0; }
-
-/* 没有数据源或缺少密钥时仍允许在矮窗滚动到操作按钮。 */
+#root .wh-app .wh-topbar .wh-source-picker { width: clamp(134px, 21cqw, 208px); min-width: 0; }
+#root .wh-app .wh-topbar .wh-search { flex: 1; min-width: 0; max-width: none; padding-inline: 12px; }
+#root .wh-app .wh-search input { min-height: 24px; padding: 0; }
+#root .wh-app .wh-topbar :is(.wh-filter-toggle, .wh-refresh) { flex: none; }
+#root .wh-app .wh-topbar .wh-refresh[aria-busy="true"] { opacity: 1; color: var(--accent); }
+#root .wh-app .wh-filter-toggle[aria-pressed="true"] { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+.wh-topbar .wh-download-pill { min-width: 0; }
+.wh-view { padding: 8px var(--wh-gutter) 0; }
 .wh-view:has(> .pk-empty-state) { overflow: auto; }
+.wh-discover[hidden], .wh-discover[data-filters-open="false"] .wh-facets { display: none; }
+.wh-discover .wh-facets { max-height: 27vh; overflow: auto; padding: 8px 4px; margin-bottom: 4px; }
+.wh-discover .wh-notices { max-height: 16vh; overflow: auto; }
+.wh-main .wh-grid-scroll { padding: 6px 0 20px; }
+.wh-main .wh-library-head > div { min-width: 0; }
+
+@container (max-width: 720px) {
+  .wh-topbar { gap: 8px; }
+  .wh-topbar:has(.wh-search) .wh-page-title, .wh-topbar .wh-download-pill > span { display: none; }
+  .wh-topbar-actions:has(.wh-search) { flex: 1; }
+}
+@container (max-width: 510px) {
+  .wh-topbar-actions { gap: 4px; }
+  .wh-page-title { font-size: var(--glass-text-md); }
+  #root .wh-app .wh-filter-toggle { padding-inline: 8px; }
+  #root .wh-app .wh-topbar .wh-source-picker { width: min(35cqw, 145px); }
+  .wh-topbar:has(.wh-download-pill) { flex-wrap: wrap; }
+  .wh-topbar .wh-download-pill { margin-left: auto; }
+}
+@container (max-width: 390px) {
+  .wh-topbar { flex-wrap: wrap; }
+  .wh-topbar-actions { flex-wrap: wrap; }
+  #root .wh-app .wh-topbar .wh-source-picker { flex: 1; }
+  #root .wh-app .wh-topbar .wh-search { order: 1; flex: 1 0 100%; }
+}

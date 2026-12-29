@@ -23,6 +23,7 @@ const MAX_PPS = 400
 const DEFAULT_PPS = 40
 
 export interface TimelineProps {
+  locked: boolean
   duration: number
   length: number
   video: Clip[]
@@ -73,10 +74,12 @@ const formatTime = (seconds: number): string => {
   return minutes > 0 ? `${minutes}:${rest.toFixed(1).padStart(4, '0')}` : `${rest.toFixed(1)}s`
 }
 
-/** 标尺刻度：选一个让相邻刻度至少间隔 60 像素的「整齐」间隔 */
+// 每个刻度为时间文字预留 60 像素，末端空间不足时只画刻度线。
+const TICK_LABEL_WIDTH = 60
+
 function rulerStep(pps: number): number {
   const candidates = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600]
-  return candidates.find(step => step * pps >= 60) ?? Math.ceil(60 / pps / 600) * 600
+  return candidates.find(step => step * pps >= TICK_LABEL_WIDTH) ?? Math.ceil(TICK_LABEL_WIDTH / pps / 600) * 600
 }
 
 export function Timeline(props: TimelineProps) {
@@ -152,7 +155,7 @@ export function Timeline(props: TimelineProps) {
 
   /** 按下时的快照，存在 ref 里；拖动过程中不变 */
   const beginDrag = useCallback((event: ReactPointerEvent<HTMLDivElement>, mode: DragMode, clip?: Clip) => {
-    if (event.button !== 0 || dragRef.current) return
+    if (props.locked || event.button !== 0 || dragRef.current) return
     if (mode !== 'scrub') {
       event.preventDefault()
       event.stopPropagation()
@@ -170,7 +173,7 @@ export function Timeline(props: TimelineProps) {
     }
     if (clip) onSelect(clip.id)
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* webview 合成事件下可能抛 NotFoundError */ }
-  }, [onSelect])
+  }, [onSelect, props.locked])
 
   /**
    * 按指针位置算出片段的新值，用于拖动时的预览。
@@ -204,6 +207,14 @@ export function Timeline(props: TimelineProps) {
     frame.current = null
   }
   useEffect(() => cancelPending, [])
+  // 选择保存位置时就终止还在拖动的手势，避免随后松手改动导出快照。
+  useLayoutEffect(() => {
+    if (!props.locked) return
+    cancelPending()
+    dragRef.current = null
+    setDragging(null)
+    setPreview(null)
+  }, [props.locked])
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
@@ -228,7 +239,7 @@ export function Timeline(props: TimelineProps) {
     setDragging(null)
     setPreview(null)
     // 系统取消或失去指针捕获时丢弃预览，保持撤销栈原样。
-    if (event.type !== 'pointerup') return
+    if (props.locked || event.type !== 'pointerup') return
     if (drag.mode === 'scrub') {
       props.onSeek(timeAt(event.clientX))
       return
@@ -266,10 +277,12 @@ export function Timeline(props: TimelineProps) {
     const last = Math.floor(Math.min(contentEnd, to / pps) / step)
     for (let index = first; index <= last; index++) {
       const time = index * step
-      result.push(<div key={index} className="ve-tick" style={{ left: time * pps }}>{formatTime(time)}</div>)
+      const left = time * pps
+      const label = totalWidth - left >= TICK_LABEL_WIDTH ? formatTime(time) : null
+      result.push(<div key={index} className="ve-tick" style={{ left }}>{label}</div>)
     }
     return result
-  }, [from, to, pps, contentEnd])
+  }, [from, to, pps, contentEnd, totalWidth])
 
   const dragId = dragging ? dragRef.current?.clipId : null
   const renderTrack = useCallback((kind: ClipKind, clips: Clip[]) => (
@@ -348,7 +361,7 @@ export function Timeline(props: TimelineProps) {
         onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
         <div className="ve-timeline-inner" style={{ width: totalWidth }}
           onPointerDown={event => {
-            if (event.button !== 0 || dragRef.current) return
+            if (props.locked || event.button !== 0 || dragRef.current) return
             if (event.target instanceof Element && event.target.closest('.ve-track')) onSelect(null)
             beginDrag(event, 'scrub')
             props.onSeek(timeAt(event.clientX))

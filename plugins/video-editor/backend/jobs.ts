@@ -120,6 +120,7 @@ export async function runFfmpegExport(job: FfmpegJob): Promise<number> {
       hasEncoder,
     })
     if (signal.aborted) throw new Error('已取消')
+    progress({ ratio: 0.99, stage: 'finalize' })
     await fs.rename(partPath(target), target)
     return bytes
   } catch (error) {
@@ -166,6 +167,9 @@ export async function finishSink(): Promise<number> {
     current.sink = undefined
     await fs.rename(partPath(current.target), current.target)
     return size
+  } catch (error) {
+    if (current.target) await fs.rm(partPath(current.target), { force: true }).catch(() => undefined)
+    throw error
   } finally {
     await finish(current)
   }

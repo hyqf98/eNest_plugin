@@ -1,18 +1,56 @@
-import './css/dsh.css'
-import '@enest/plugin-kit/responsive.css'
-import '@enest/plugin-kit/style.css'
-import '@enest/plugin-kit/glass.css'
-import '@enest/plugin-kit'
-window.PluginKit.useAppearanceLayout({
-  plugin: 'dsh', family: 'workbench', scope: '#root',
-  regions: { navigation: '.dsh-settings-navigation', toolbar: '.dsh-settings-header,.shellbar,.cockpit-head', main: '.dsh-settings-main,.activity,.guide,.web-frame', auxiliary: '.sessions', status: '.dsh-settings-header-status,.composer-hint' }
+/** 冷启动托盘时没有应用内任务，只答复空快照，不加载界面、后端或内核。 */
+const api = window.enest || window.zapi
+let view
+let snapshot
+let disposed = false
+
+async function prepareView({ code, mode } = {}) {
+  if (disposed) return
+  view ??= import('./view.js').catch(error => {
+    view = undefined
+    if (!disposed) document.getElementById('root').textContent = '驾驶舱加载失败，请重新打开'
+    throw error
+  })
+  const ui = await view
+  if (!disposed) ui.present({ code, mode })
+}
+
+async function readTasks() {
+  if (!window.DshState) return { total: 0, quick: 0, web: 'idle', tasks: [] }
+  return api.backend.call('taskSnapshot', []).catch(() => null)
+}
+
+const offEnter = api?.onEnter?.(event => { void prepareView(event).catch(() => {}) })
+const offAction = api?.tray?.onAction(({ source, id }) => {
+  if (source === 'card' && id === 'tasks') void prepareView({ code: 'cockpit' }).catch(() => {})
 })
-import { createElement } from 'react'
-import { createRoot } from 'react-dom/client'
-import { App } from './jsx/App.jsx'
+const offQuery = api?.tray?.onCardQuery(async ({ reqId, cardId }) => {
+  if (disposed || cardId !== 'tasks') return
+  const data = snapshot === undefined ? await readTasks() : snapshot
+  snapshot = undefined
+  if (!disposed) await api.tray.respondCard(reqId, data).catch(() => false)
+})
+api?.launch?.registerHandlers({
+  prepareView,
+  async command(request) {
+    if (request.code !== 'tray.card') throw new Error('不支持的功能')
+    snapshot = undefined
+    const data = await readTasks()
+    request.signal.throwIfAborted()
+    if (!disposed) snapshot = data
+    return { type: 'done' }
+  }
+}).catch(() => {})
 
-// 玻璃层必须最后
-import './css/glass.css'
-
-createRoot(document.getElementById('root')).render(createElement(App))
-import './ui/pk-ui.css'
+function dispose() {
+  if (disposed) return
+  disposed = true
+  offEnter?.()
+  offQuery?.()
+  offAction?.()
+  void view?.then(ui => ui.close()).catch(() => {})
+}
+api?.onDestroy?.(dispose)
+window.addEventListener('pagehide', dispose, { once: true })
+if (!api) document.getElementById('root').textContent = '请在 eNest 中打开 DSH 驾驶舱'
+else if (!api.launch || api.launch.getContext() === 'view') void prepareView({ code: api.getEnterCode?.() }).catch(() => {})

@@ -1,4 +1,5 @@
 /** 托盘使用按需快照。首次打开主窗口时再装载 React、硬件详情和连续采样。 */
+import '@enest/plugin-kit/loading.css'
 import { backendMethods, call } from './js/backend'
 import { currentDisplay, loadDisplay, motionReduced, observeDisplay, setForeground } from './js/display'
 import { formatClock, formatRate, waterSurface } from './js/format'
@@ -15,7 +16,7 @@ let disposed = false
 async function prepareView(code?: string) {
   if (!view) {
     const root = document.getElementById('root')
-    if (root) root.textContent = '正在加载任务管理器…'
+    if (root) root.innerHTML = '<div class="pk-loading-state is-overlay" role="status">正在加载任务管理器…</div>'
     view = import('./js/view').catch(error => {
       view = undefined
       if (root && !disposed) root.textContent = '加载失败，请重新打开任务管理器'

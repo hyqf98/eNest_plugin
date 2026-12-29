@@ -2,7 +2,7 @@
  * 翻译主界面：翻译请求、历史记录与 Quick/桌面模式交互。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { Button, MoreMenu } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { pkIcon } from '@enest/plugin-kit/icons'
 
@@ -202,7 +202,7 @@ export function App() {
     }
     const hasText = Boolean(queryValueRef.current.trim())
     const translateAutomatically = hasText && !autoTranslateRef.current
-    setOutput(hasText ? { ...IDLE, text: translateAutomatically ? '正在准备翻译…' : '按 Enter 开始翻译' } : IDLE)
+    setOutput(hasText ? { ...IDLE, preparing: translateAutomatically, text: '按 Enter 开始翻译' } : IDLE)
     syncButtons()
     if (updateHost) kitRef.current?.setQuery(queryValueRef.current)
     // 即时翻译：停 350ms 自动联网翻译（防抖；autoTranslate 设置为暂停开关）
@@ -241,7 +241,7 @@ export function App() {
     setResult(null)
     setHint('')
     setBusy(true)
-    setOutput({ text: '', cls: 'placeholder busy', engineTag: '', detected: '' })
+    setOutput(IDLE)
     try {
       let translated =
         srcV === tgtV
@@ -387,7 +387,7 @@ export function App() {
   useEffect(() => {
     const kit = PluginKit.create({
       title: '翻译',
-      quickPlaceholder: '输入要翻译的文字 · Enter 翻译',
+      quickPlaceholder: '输入或粘贴要翻译的文字',
       height: 510,
       prefs: true,
       defaults: {
@@ -477,15 +477,8 @@ export function App() {
         (key === 'tgtLang' && tgtRef.current !== kit.settings.tgtLang) ||
         (key === 'engine' && engineRef.current !== kit.settings.engine)
       applyPrefs(key)
-      if (key === 'autoTranslate' && autoTranslateRef.current && !resultRef.current) {
+      if (loadedRef.current && (changed || (key === 'autoTranslate' && !resultRef.current))) {
         inputChanged(false)
-      }
-      if (loadedRef.current && changed) {
-        invalidate()
-        detectedRef.current = ''
-        setResult(null)
-        setOutput(queryValueRef.current.trim() ? { ...IDLE, text: '按 Enter 开始翻译' } : IDLE)
-        syncButtons()
       }
     })
     kit.onMode((next) => { setQuickMode(next === 'quick'); syncButtons() })
@@ -524,12 +517,12 @@ export function App() {
         .toLowerCase()
         .includes(historySearch),
   )
-  const historyEmptyTitle = historyError ? '无法读取翻译历史' : !loaded ? '正在读取翻译历史…' :
+  const historyEmptyTitle = historyError ? '无法读取翻译历史' :
     !history.length ? '暂无翻译记录' : historySearch ? '没有匹配的记录' : '暂无收藏'
   const historyEmptyHint = historyError || (!loaded ? '' : !history.length ? '' :
     historySearch ? '试试更短的关键词。' : '收藏一条译文后，就能在这里找到。')
   const hasResult = !!result
-  const starred = hasResult && !!history.find((h) => h.id === result.id)?.starred
+  const currentRecord = result && history.find((entry) => entry.id === result.id)
   const bilingual = () => (result ? result.source + '\n\n' + result.text : '')
 
   const paste = async () => {
@@ -587,8 +580,7 @@ export function App() {
               onChange={(e) => { setSrc(e.target.value); changeDirection({ srcLang: e.target.value }) }}>
               {LANG_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <button id="swap" aria-label="交换语言" title="交换语言" onClick={swap}
-              dangerouslySetInnerHTML={{ __html: pkIcon('convert') }} />
+            <Button id="swap" size="sm" aria-label="交换语言" onClick={swap}>交换</Button>
             <select id="tgt" className="lang-pick" aria-label="目标语言" value={tgt}
               onChange={(e) => { setTgt(e.target.value); changeDirection({ tgtLang: e.target.value }) }}>
               {LANG_OPTIONS_NO_AUTO.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -615,12 +607,10 @@ export function App() {
           <div className="panes">
             <section className="pane">
               <div className="pane-label">
-                <span>原文</span>
+                <span>原文 · {LANGS[src]}</span>
                 <div className="input-tools">
                   <Button id="paste" size="sm" onClick={paste}>粘贴</Button>
-                  <button id="clear" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"
-                    aria-label="清空" title="清空" onClick={clear}
-                    dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+                  <Button id="clear" size="sm" onClick={clear} disabled={!input}>清空</Button>
                 </div>
               </div>
               <textarea
@@ -669,30 +659,27 @@ export function App() {
             </section>
             <section className="pane">
               <div className="pane-label translation-head">
-                <span>译文</span><span id="engine-tag">{output.engineTag}</span>
+                <span>译文 · {LANGS[tgt]}</span><span id="engine-tag">{output.engineTag}</span>
                 <div className="translation-tools pk-float-tools" role="group" aria-label="翻译工具">
                   <button id="history-toggle" ref={historyToggleRef} type="button" className="pk-btn pk-btn-sm"
                     aria-controls="history" aria-expanded={historyOpen} onClick={historyOpen ? closeHistory : showHistory}>历史</button>
-                  <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+                  <Button size="sm" onClick={() => setSettingsOpen(true)}>设置</Button>
                 </div>
               </div>
               <div id="output" role="status" aria-live="polite" className={output.cls} tabIndex={0}>
-                {output.text}
+                {busy || output.preparing
+                  ? <span className="pk-loading-state">{busy ? '正在获取译文…' : '正在准备翻译…'}</span>
+                  : output.text}
               </div>
               <div className="pane-bottom">
-                <div className="output-row" id="output-state" hidden={!busy}>
-                  <span className="dot blink" aria-hidden="true"></span>
-                  <span className="busy-text" id="output-state-text">正在获取译文…</span>
-                </div>
-                <button id="copy" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制译文" title="复制译文" disabled={!hasResult}
-                  onClick={() => hasResult && kitRef.current?.copy(result.text).catch((e) => kitRef.current?.toast(e.message, 'error'))}
-                  dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
+                <Button id="copy" size="sm" disabled={!hasResult}
+                  onClick={() => hasResult && kitRef.current?.copy(result.text).catch((e) => kitRef.current?.toast(e.message, 'error'))}>复制译文</Button>
                 <span className="spacer"></span>
                 <MoreMenu
                   ariaLabel="译文操作"
                   items={[
-                    { key: 'favorite', label: starred ? '★ 已收藏' : '☆ 收藏', disabled: !hasResult, onSelect: () => {
-                      if (!result) return
+                    { key: 'favorite', label: currentRecord?.starred ? '取消收藏' : hasResult && !currentRecord ? '记录已移除' : '收藏', disabled: !currentRecord, onSelect: () => {
+                      if (!currentRecord) return
                       setHistory((rows) => {
                         const next = rows.map((h) => h.id === result.id ? { ...h, starred: !h.starred } : h)
                         void saveHistory(next)
@@ -741,8 +728,10 @@ export function App() {
             />
           </div>
           <div id="history-list">
-            {historyRows.length === 0 ? (
-              <div className="pk-empty-state">
+            {!loaded && !historyError ? (
+              <div className="pk-loading-state" role="status">正在读取翻译历史…</div>
+            ) : historyRows.length === 0 ? (
+              <div className="pk-empty-state is-compact">
                 <strong className="pk-empty-title">{historyEmptyTitle}</strong>
                 {historyEmptyHint && <p className="pk-empty-hint">{historyEmptyHint}</p>}
                 {historySearch && history.length > 0 && <button type="button" className="pk-iconbtn pk-iconbtn--sm"

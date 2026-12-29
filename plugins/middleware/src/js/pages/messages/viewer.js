@@ -12,6 +12,7 @@ export function createViewer(s) {
   const { api } = s.ctx
   const elements = createViewerElements()
   const { viewer, detailButton, metaDiv, payloadPane, copyBtn, resendBtn, closeButton } = elements
+  resendBtn.hidden = s.conn.readOnly || s.ctx.mode === 'quick'
   detailButton.addEventListener('click', () => setDetailVisible(viewer.hidden))
   async function copyMessage({ __rid, ...message }) {
     if (await api.copy(JSON.stringify(message, null, 2))) api.toast('已复制消息全文 JSON', 'success')
@@ -24,6 +25,8 @@ export function createViewer(s) {
   function setDetailVisible(visible) {
     viewer.hidden = !visible
     detailButton.setAttribute('aria-expanded', String(visible))
+    detailButton.textContent = visible ? '收起详情' : '查看消息'
+    detailButton.setAttribute('aria-label', detailButton.textContent)
   }
   function renderEmptyDetail() {
     s.selected = null
@@ -41,7 +44,7 @@ export function createViewer(s) {
   function showMsgMenu(e, m) {
     showContextMenu(e.clientX, e.clientY, [
       { label: '⧉ 复制全文 JSON', onClick: () => copyMessage(m) },
-      { label: '↪ 重发…', onClick: () => openResend(m) }
+      ...(resendBtn.hidden ? [] : [{ label: '↪ 重发…', onClick: () => openResend(m) }])
     ])
   }
 

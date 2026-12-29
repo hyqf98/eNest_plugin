@@ -8,8 +8,8 @@
 const api = () => window.enest || window.zapi
 const GRANT = 'directory-grant'
 
-/** @type {{ watchId: string | null, off: (() => void) | null, listeners: Set<(events) => void>, starting: Promise<boolean> | null }} */
-const state = { watchId: null, off: null, listeners: new Set(), starting: null }
+const listeners = new Set()
+let current = null
 
 export function isGrantActive() {
   const host = api()
@@ -24,46 +24,55 @@ export async function grantState() {
 }
 
 /** 开递归监听。已开着就直接返回。没有授权或旧版壳时返回 false，界面退回手动刷新。 */
-export async function startWatch() {
+export async function startWatch(grant) {
   const host = api()
   if (!host?.localFiles?.watch || !host?.localFiles?.onWatch) return false
-  if (state.watchId) return true
-  if (state.starting) return state.starting
-  state.starting = (async () => {
+  if (current) return current.ready
+  const session = { files: host.localFiles, watchId: null, off: null }
+  current = session
+  session.ready = (async () => {
     try {
-      const grant = await grantState()
-      if (!grant || !grant.active) return false
-      const off = host.localFiles.onWatch(event => {
-        if (event.watchId !== state.watchId) return
-        if (event.kind === 'closed') { state.watchId = null; state.off?.(); state.off = null; return }
-        if (event.kind === 'overflow') { for (const fn of state.listeners) fn([{ kind: 'overflow' }]); return }
-        for (const fn of state.listeners) fn([event])
+      const permission = grant ?? await grantState()
+      if (!permission?.active || current !== session) return false
+      const { watchId } = await session.files.watch({ handleId: GRANT, recursive: true })
+      // 窗口关闭或重新授权时，旧请求可能比新目录的监听更晚返回。
+      if (current !== session) {
+        await session.files.unwatch(watchId)
+        return false
+      }
+      session.watchId = watchId
+      session.off = session.files.onWatch(event => {
+        if (current !== session || event.watchId !== watchId) return
+        if (event.kind === 'closed') {
+          session.watchId = null
+          stopWatch()
+          return
+        }
+        for (const fn of listeners) fn([event])
       })
-      const { watchId } = await host.localFiles.watch({ handleId: GRANT, recursive: true })
-      state.watchId = watchId
-      state.off = off
       return true
     } catch (error) {
       // 授权目录不可用、达到监听上限等，都不算致命：界面退回手动刷新
       console.warn('[skill-manager] watch not started:', error?.message ?? error)
       return false
-    } finally { state.starting = null }
+    } finally {
+      if (!session.off && current === session) stopWatch()
+    }
   })()
-  return state.starting
+  return session.ready
 }
 
 export function stopWatch() {
-  const host = api()
-  if (state.watchId && host?.localFiles?.unwatch) void host.localFiles.unwatch(state.watchId)
-  state.off?.()
-  state.watchId = null
-  state.off = null
+  const session = current
+  current = null
+  session?.off?.()
+  if (session?.watchId) void session.files.unwatch(session.watchId).catch(() => {})
 }
 
 /** 订阅变化。回调收到的事件数组，relativePath 是相对主副本目录的路径，如 product-skills/SKILL.md。返回取消函数。 */
 export function onChange(fn) {
-  state.listeners.add(fn)
-  return () => state.listeners.delete(fn)
+  listeners.add(fn)
+  return () => listeners.delete(fn)
 }
 
 /** 从 relativePath 里拆出技能目录名和技能内的相对路径。 */

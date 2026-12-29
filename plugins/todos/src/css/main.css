@@ -540,13 +540,6 @@ footer #undo { flex: none; }
 [data-mode='quick'] .filters .pk-btn { min-height: 28px; padding-inline: 7px; }
 [data-mode='quick'] #tasks { padding-inline: 10px; }
 [data-mode='quick'] .list-pane footer { padding: 4px 10px; }
-@media (min-width: 640px) {
-  [data-mode='quick'] .list-toolbar {
-    grid-template-columns: minmax(0, max-content) minmax(180px, 1fr);
-    align-items: center;
-    gap: 10px;
-  }
-}
 [data-mode='quick'] .task {
   padding: 7px 8px;
 }

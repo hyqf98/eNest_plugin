@@ -1,6 +1,6 @@
 /**
  * LibraryView — 预览库：records.v1 时间倒序分组（粘性组头）+ 方格缩略墙。
- * blob LRU 懒加载 + 骨架 shimmer + IntersectionObserver 占位；多选 + 批量条；渠道/模型筛选。
+ * blob LRU 懒加载 + IntersectionObserver 占位；多选 + 批量条；渠道/模型筛选。
  *
  * 筛选用 pk-ui 的 Radix Select：原先给原生 <select> 加 .pk-select-trigger 类，
  * 但那套样式依赖 ::after 折线箭头与 pk-select-rich 结构，原生 select 上不成立。
@@ -30,7 +30,7 @@ function timeShort(at) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-/** 缩略格：进入视口才取 blob，骨架占位 */
+/** 缩略格：进入视口才取 blob，等待时保留底色 */
 function LibCell({ record, selected, onToggle, onOpen, onAction, onCopy }) {
   const ref = useRef(null)
   const [visible, setVisible] = useState(false)
@@ -64,7 +64,7 @@ function LibCell({ record, selected, onToggle, onOpen, onAction, onCopy }) {
             onClick={() => onOpen(record, url)} onError={() => setFailed(true)} />
         : failed
           ? <span className="ig-cell-failed">图片无法读取</span>
-          : <span className="ig-lib-skel" aria-hidden="true" />}
+          : null}
       {url && isGif && <span className="ig-gif-badge" aria-hidden="true">GIF</span>}
 
       <button type="button" className="ig-lib-check" aria-label={selected ? '取消选择' : '选择'}
@@ -114,7 +114,7 @@ function LibCell({ record, selected, onToggle, onOpen, onAction, onCopy }) {
   )
 }
 
-export function LibraryView({ records, topbar, onOpen, onAction, onCopy, onBulkDownload, onBulkDelete, onGoChat }) {
+export function LibraryView({ records, onOpen, onAction, onCopy, onBulkDownload, onBulkDelete, onGoChat }) {
   const [selected, setSelected] = useState(() => new Set())
   const [providerFilter, setProviderFilter] = useState('all')
   const [modelFilter, setModelFilter] = useState('all')
@@ -156,13 +156,12 @@ export function LibraryView({ records, topbar, onOpen, onAction, onCopy, onBulkD
 
   return (
     <div className="ig-stage">
-      {topbar}
       <div className="ig-library">
         <div className="ig-library-head">
           <Select value={providerFilter} options={providerOptions} onChange={v => { setProviderFilter(v); setModelFilter('all') }}
-            ariaLabel="按渠道筛选" minWidth={168} />
+            ariaLabel="按渠道筛选" className="ig-library-provider" />
           <Select value={modelFilter} options={modelOptions} onChange={setModelFilter}
-            ariaLabel="按模型筛选" minWidth={148} disabled={modelOptions.length <= 1} />
+            ariaLabel="按模型筛选" className="ig-library-model" disabled={modelOptions.length <= 1} />
           <span className="ig-lib-count">{filtered.length} 张</span>
         </div>
         <div className="ig-lib-inner">

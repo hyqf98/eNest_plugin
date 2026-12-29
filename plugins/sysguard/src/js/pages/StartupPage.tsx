@@ -9,7 +9,7 @@ import type { StartupInfo } from '../../shared/contracts'
 
 export function StartupPage({ search }: { search: string }) {
   const [items, setItems] = useState<StartupInfo[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
@@ -93,7 +93,8 @@ export function StartupPage({ search }: { search: string }) {
               ))}
             </tbody>
           </table>
-          {!filtered.length && !loading ? <div className="tm-empty"><span className="tm-empty-title">没有匹配的启动项</span></div> : null}
+          {!filtered.length && loading && <div className="pk-loading-state" role="status">正在读取启动项…</div>}
+          {!filtered.length && !loading && !error ? <div className="pk-empty-state" role="status"><span className="tm-empty-title">没有匹配的启动项</span></div> : null}
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@ import {
   postBackendMessage, receiveHostResponse, type BackendMessagePort
 } from '@backend/runtimeContext'
 import { dshWorkbenchActionGroup, dshWorkbenchCall } from '@backend/workbench'
-import { releaseDshRuntime } from '@backend/dshRuntimeService'
+import { releaseDshRuntime, taskSnapshot } from '@backend/dshRuntimeService'
 import type { DshWorkbenchRequest } from '@backend/contracts/dsh-workbench'
 
 const port = (process as NodeJS.Process & { parentPort?: BackendMessagePort }).parentPort
@@ -48,6 +48,14 @@ port.on('message', ({ data: raw }) => {
     if (initializationError) throw new Error(initializationError)
     const scope = currentRuntimeScope()
     if (message.pluginId !== scope.owner.pluginId) throw new Error('backend request owner mismatch')
+    if (message.method === 'taskSnapshot' && Array.isArray(message.args) && !message.args.length) {
+      void taskSnapshot(scope.owner.pluginId).then(data => {
+        if (scope.isCurrent()) postBackendMessage({ id: message.id, ok: true, data })
+      }).catch(() => {
+        if (scope.isCurrent()) postBackendMessage({ id: message.id, ok: false, error: '读取运行状态失败' })
+      })
+      return
+    }
     if (message.method !== 'workbench' || !Array.isArray(message.args) || message.args.length !== 2) throw new Error('invalid DSH backend request')
     const [request, jobId] = message.args as [DshWorkbenchRequest, unknown]
     if (!request || typeof request !== 'object' || Array.isArray(request)) throw new Error('invalid DSH workbench request')

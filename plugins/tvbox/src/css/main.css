@@ -20,7 +20,6 @@
 .tb-icon-trigger { display: inline-flex; align-items: center; justify-content: center; width: 34px; min-block-size: 30px; padding: 0; }
 .tb-icon-trigger-glyph { display: block; line-height: 0; }
 .tb-icon-trigger svg { display: block; pointer-events: none; }
-.tb-library-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 8px; }
 .tb-library-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block-end: 8px; }
 
 @media (max-width: 640px), (max-height: 390px) {
@@ -71,6 +70,17 @@
 .tb-card { display: flex; flex-direction: column; padding: 0; border: 1px solid var(--border, #d8d5cf); border-radius: var(--appearance-card-radius, 12px); background: var(--surface, #fff); text-align: left; cursor: pointer; transition: border-color .18s, box-shadow .18s, transform .18s; }
 .tb-card:hover { border-color: color-mix(in srgb, var(--accent, #bd542b) 45%, var(--border, #d8d5cf)); box-shadow: 0 6px 20px color-mix(in srgb, var(--text) 10%, transparent); transform: translateY(-2px); position: relative; z-index: 2; }
 .tb-card:active { transform: translateY(0); }
+button.tb-vod-card { min-width: 0; height: auto; color: inherit; font: inherit; align-items: stretch; }
+.tb-vod-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tb-card.tb-vod-card .tb-card-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.4;
+  min-height: 2.8em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* 溢出裁剪只留在 poster 内部（卡片本体不裁，hover 上浮的高亮边框/阴影不再被切） */
 .tb-card-poster { position: relative; aspect-ratio: 2 / 3; background: var(--bg, #f6f7f9); overflow: hidden; border-radius: calc(var(--appearance-card-radius, 12px) - 1px) calc(var(--appearance-card-radius, 12px) - 1px) 0 0; }
 .tb-card:hover .tb-card-poster img { transform: scale(1.04); }
@@ -80,16 +90,6 @@
 .tb-card-info { padding: 9px 10px 11px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .tb-card-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-card-sub { font-size: 11.5px; color: var(--text-2, #747c88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-card-skeleton { border-color: transparent; pointer-events: none; }
-.tb-card-skeleton .tb-card-poster { animation: tb-shimmer 1.4s infinite; }
-@keyframes tb-shimmer { from { background-position: 180% 0; } to { background-position: -80% 0; } }
-.tb-card-poster.tb-skeleton { background: linear-gradient(100deg, var(--surface-2, #eceae6) 40%, var(--surface-3, #e3e0da) 50%, var(--surface-2, #eceae6) 60%); background-size: 200% 100%; }
-
-/* 骨架屏顶部转圈提示条：聚合首屏等待时给出明确的进行中信号 */
-.tb-skeleton-hint { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 18px 0 14px; font-size: 12.5px; color: var(--text-2, #747c88); }
-.tb-loading-ring { display: block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent, #bd542b) 22%, transparent); border-top-color: var(--accent, #bd542b); animation: tb-spin 0.8s linear infinite; }
-@keyframes tb-spin { to { transform: rotate(360deg); } }
-
 /* 横向行（继续观看） */
 /* 横向行改竖向网格：与其他板块一致的多列换行布局，禁止横向滚动 */
 .tb-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 14px; }
@@ -155,8 +155,7 @@
 .art-control .tb-player-icon-btn--icon { width: 28px; padding: 3px; }
 .tb-player-icon-btn--icon svg { display: block; pointer-events: none; }
 .tb-player-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgb(255 255 255 / .9); font-size: 13px; gap: 10px; flex-direction: column; z-index: 20; }
-.tb-player-spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgb(255 255 255 / .2); border-top-color: var(--accent, #e98654); animation: tb-spin .9s linear infinite; }
-@keyframes tb-spin { to { transform: rotate(360deg) } }
+.tb-player > .pk-loading-state.is-overlay { color: #fff; z-index: 20; }
 
 /* 悬浮窗拖动条：窗口无标题栏，这条就是标题栏。平时透明，鼠标移到顶部才显形 */
 .tb-player-drag { position: absolute; top: 0; left: 0; right: 0; height: 30px; z-index: 45; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 8px; background: linear-gradient(rgb(0 0 0 / .55), transparent); opacity: 0; transition: opacity var(--pk-speed, .18s) ease; -webkit-app-region: drag; user-select: none; }
@@ -185,7 +184,6 @@
 
 /* 悬浮窗形态：整窗就是播放器，背景纯黑；无播放页时的还原入口 */
 .tb-app-floating { background: #000; }
-.tb-floating-empty { flex: 1; display: flex; align-items: center; justify-content: center; }
 
 /* ============ 直播页 ============ */
 .tb-live { display: flex; height: 100%; gap: 0; }
@@ -225,6 +223,13 @@
 .tb-config-import .pk-input { flex: 1 1 144px; min-width: 0; }
 .tb-config-import .pk-input:first-child { flex: 2 1 240px; }
 
+/* 加载提示只占工具栏和筛选条下方的剩余高度，不改变已填充的影片网格。 */
+.tb-main:has(> .pk-loading-state:not(.is-compact)),
+.tb-main > :is(.tb-empty-page, .tb-detail-page):has(> .pk-loading-state),
+.tb-live-channels:has(> .pk-loading-state) { display: flex; flex-direction: column; }
+.tb-main > :is(.tb-empty-page, .tb-detail-page):has(> .pk-loading-state) { min-height: 100%; }
+.tb-live-mount { height: 100%; }
+
 /* ============ 状态 ============ */
 .tb-main:has(> .pk-empty-state, > .tb-empty-page .pk-empty-state),
 .tb-main > .tb-empty-page:has(.pk-empty-state) { display: flex; flex-direction: column; }
@@ -235,7 +240,6 @@
 .tb-loadmore { display: flex; justify-content: center; padding: 18px 0 8px; }
 
 /* 搜索聚合 tab */
-.tb-collect-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; }
 
 /* ============ 输入框双层高亮修复（kit 全局 :focus-visible outline 与 pk-ui .pk-input:focus-visible 叠加） ============ */
 .tb-flat-input:focus-visible, .tb-app .pk-input:focus-visible { outline: none; }

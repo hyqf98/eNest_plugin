@@ -225,17 +225,6 @@
 }
 .dbai-tool-dot.ok { background: var(--dbai-ok); }
 .dbai-tool-dot.error { background: var(--dbai-danger); }
-.dbai-tool-dot.running {
-  background: var(--dbai-brand);
-  animation: dbai-spin 0.8s linear infinite;
-  border-radius: 999px;
-  background: transparent;
-  border: 1.5px solid var(--dbai-brand);
-  border-top-color: transparent;
-  width: 9px;
-  height: 9px;
-}
-@keyframes dbai-spin { to { transform: rotate(360deg); } }
 .dbai-tool-name {
   flex: none;
   font-size: 11px;

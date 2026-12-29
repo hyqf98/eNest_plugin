@@ -11,21 +11,11 @@ import { THEMES, GRID_MODES, GRID_LABELS } from '../js/theme.mjs'
 const { SettingsFrame, SettingsGroup, SettingsRow } = createToolSettings(React, UI)
 const { Segmented, Slider, Switch } = UI
 
-export function SettingsFab({ onClick }) {
-  return (
-    <button type="button" className="db-fab" aria-label="画板设置" title="画板设置" onClick={onClick}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 6h16M4 12h16M4 18h16" /><circle cx="9" cy="6" r="2" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" /><circle cx="7" cy="18" r="2" fill="currentColor" stroke="none" />
-      </svg>
-    </button>
-  )
-}
-
 export function SettingsDialog({ open, onOpenChange, settings, setSettings, desktopEnabled, desktopPending, desktopStatus, desktopAvailable, onDesktopChange }) {
   return (
-    <SettingsFrame open={open} onClose={() => onOpenChange(false)} title="画板设置" status={desktopStatus?.error ? { error: true, message: desktopStatus.error } : undefined}>
+    <SettingsFrame open={open} onClose={() => onOpenChange(false)} title="画板设置" closeLabel="关闭" status={desktopStatus?.error ? { error: true, message: desktopStatus.error } : undefined}>
       {desktopAvailable && <SettingsGroup title="桌面组件">
-        <SettingsRow label="桌面浮动工具" note={desktopPending ? '正在切换…' : undefined}>
+        <SettingsRow label="桌面浮动工具" note={desktopPending ? <><span className="enest-runner" aria-hidden="true" />正在切换…</> : undefined}>
             <Switch aria-label="桌面浮动工具" checked={desktopEnabled} disabled={desktopPending} onCheckedChange={onDesktopChange} />
         </SettingsRow>
       </SettingsGroup>}

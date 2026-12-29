@@ -1,76 +1,94 @@
-/* 商店橱窗按当前排序取前三只，左侧放大首张，右侧并排展示动作预览和安装入口。 */
-#root .cp-toolbar {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  margin: 0;
-}
-#root .cp-search { flex: 1; max-width: 600px; }
-#root .cp-search input { border-radius: 12px; }
-#root .cp-filters-row { margin-left: auto; min-width: 0; flex-wrap: nowrap; }
-#root .cp-sorts { flex-wrap: nowrap; white-space: nowrap; background: transparent; border: 0; box-shadow: none; }
-#root .cp-sort { padding-inline: 10px; min-height: 31px; }
-#root .cp-tag-filters { display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: thin; }
-#root .cp-tag-filters .cp-tag { flex: none; min-height: 28px; padding: 0 13px; font-size: 12px; }
-#root .cp-tag[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: transparent; }
-#root .cp-card-tags { overflow: auto hidden; flex-wrap: nowrap; scrollbar-width: thin; }
-#root .cp-card-tags .cp-tag { flex: none; }
+/* 透明海报和逐帧动作共享同一个彩色展台。色彩混入宿主材质，深浅色跟随主题。 */
 #root .cp-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 224px), 1fr));
-  gap: clamp(12px, 1.5vw, 22px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 225px), 1fr));
+  gap: 24px clamp(14px, 1.7vw, 26px);
+  padding-inline: 0;
 }
-#root .cp-grid:has(> .pk-empty-state) { display: flex; flex-direction: column; flex: 1 0 auto; }
-#root .cp-showcase {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  grid-template-rows: repeat(2, minmax(0,1fr));
-  gap: inherit;
-}
+#root .cp-grid:has(> .pk-empty-state, > .pk-loading-state) { display: flex; flex-direction: column; flex: 1 0 auto; }
 #root .cp-card {
+  --stage-tint: #feab55;
   position: relative;
-  padding: 10px;
-  gap: 11px;
-  overflow: hidden;
+  padding: 0;
+  gap: 6px;
   border: 0;
   border-radius: 18px;
-  background: var(--pk-glass-inset);
+  background: transparent;
   box-shadow: none;
 }
-#root .cp-showcase .cp-card:first-child { grid-row: 1 / 3; }
-#root .cp-showcase .cp-card:not(:first-child) {
-  display: grid;
-  grid-template-columns: minmax(145px, 43%) minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
-  gap: 12px 18px;
-  padding-right: 16px;
-}
+#root .cp-card:nth-child(6n + 2) { --stage-tint: #a38aff; }
+#root .cp-card:nth-child(6n + 3) { --stage-tint: #57ceb0; }
+#root .cp-card:nth-child(6n + 4) { --stage-tint: #fa92ad; }
+#root .cp-card:nth-child(6n + 5) { --stage-tint: #6eaff8; }
+#root .cp-card:nth-child(6n) { --stage-tint: #dfbd4c; }
 #root .cp-card-stage {
+  position: relative;
   min-width: 0;
-  border-radius: 12px;
-  aspect-ratio: 1.16;
-  background: var(--pk-glass-panel);
+  aspect-ratio: 1.38;
+  border-radius: 20px;
   container-type: size;
+  background:
+    radial-gradient(ellipse 24% 4% at 50% 89%, #28163e24, transparent),
+    radial-gradient(ellipse 85% 52% at 52% 124%, color-mix(in srgb, var(--stage-tint) 26%, transparent) 99%, transparent),
+    radial-gradient(ellipse at 35% 27%, #ffffff38, transparent 65%),
+    linear-gradient(145deg, color-mix(in srgb, var(--stage-tint) 42%, var(--pk-glass-panel)), color-mix(in srgb, var(--stage-tint) 17%, var(--surface)));
 }
-#root .cp-showcase .cp-card-stage { min-height: 174px; aspect-ratio: auto; }
-#root .cp-showcase .cp-card:first-child .cp-card-stage { flex: 1; min-height: clamp(240px, 40vh, 408px); }
-#root .cp-showcase .cp-card:not(:first-child) .cp-card-stage { grid-row: 1 / 3; }
-#root .cp-card-poster { object-fit: contain; image-rendering: auto; }
+#root .cp-card-stage::before, #root .cp-card-stage::after {
+  content: '';
+  position: absolute;
+  width: 7%;
+  aspect-ratio: .8;
+  left: 14%;
+  top: 28%;
+  background: #ffffffa6;
+  clip-path: polygon(50% 0, 64% 37%, 100% 50%, 64% 63%, 50% 100%, 36% 63%, 0 50%, 36% 37%);
+  pointer-events: none;
+}
+#root .cp-card-stage::after { left: 82%; top: 60%; width: 4%; }
+#root .cp-card:nth-child(even) .cp-card-stage::before { top: 56%; left: 10%; width: 5%; }
+#root .cp-card:nth-child(even) .cp-card-stage::after { top: 22%; left: 78%; width: 8%; }
+/* 有底色的海报也按原比例放入展台，圆角落在海报本身。 */
+#root .cp-card-poster {
+  inset: 0;
+  margin: auto;
+  height: 88%;
+  width: auto;
+  max-width: 92%;
+  object-fit: contain;
+  image-rendering: auto;
+  border-radius: 13px;
+}
 #root .cp-card-stage:has(.is-playing) .cp-card-poster { visibility: hidden; }
 #root .cp-card-sprite { place-items: center; grid-template: minmax(0,1fr) / minmax(0,1fr); }
-#root .cp-card-sprite .sprite { transform: scale(min(1.45, calc(90cqw / 192px), calc(92cqh / 208px))); }
-#root .cp-card-info { gap: 5px; padding: 0 3px; }
-#root .cp-card-title { font-size: 16px; color: var(--text); font-weight: 700; }
-#root .cp-showcase .cp-card:first-child .cp-card-title { font-size: clamp(20px, 2.1vw, 28px); }
-#root .cp-showcase .cp-card:first-child .cp-card-info { padding-inline: 8px; }
-#root .cp-showcase .cp-card:not(:first-child) .cp-card-info { align-self: center; }
-#root .cp-card-desc { font-size: 13px; }
-#root .cp-card-stats, #root .cp-card-by { font-size: 12px; color: var(--text-2); }
+#root .cp-card-sprite .sprite { transform: scale(min(1.45, calc(90cqw / 192px), calc(88cqh / 208px))); }
+#root .cp-card-info { gap: 4px; padding: 4px 5px 0; }
+#root #g-grid .cp-card-info {
+  display: grid;
+  gap: 1px 10px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+#root .cp-card-title { font-size: 16px; color: var(--text); font-weight: 670; }
+#root .cp-card-title button, #root .cp-card-filter {
+  display: block;
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#root .cp-card-title button:hover { color: var(--glass-accent-ink); }
+#root .cp-card-by, #root .cp-card .cp-card-stats { font-size: 12px; color: var(--text-2); }
+#root .cp-card .cp-card-stats { padding-inline: 5px; align-items: center; min-height: 24px; gap: 12px; }
+#root .cp-card-filter { margin-left: auto; padding: 4px 8px; border-radius: 7px; }
+#root .cp-card-filter svg { display: block; width: 15px; height: 15px; }
+#root .cp-card-filter:hover { background: var(--glass-row-hover); color: var(--text); }
 #root .cp-card-actions { margin-top: auto; align-items: center; }
-#root .cp-card-actions .cp-btn { border-radius: 11px; min-height: 33px; font-weight: 600; }
 #root .cp-card-stage .cp-enlarge {
   display: flex;
   align-items: flex-end;
@@ -86,8 +104,8 @@
   background: transparent;
   color: white;
 }
-#root .cp-enlarge svg { width: 30px; height: 30px; padding: 6px; background: #10162082; border-radius: 50%; opacity: .8; }
-#root .cp-enlarge:is(:hover, :focus-visible) svg { opacity: 1; background: #101620c9; }
+#root .cp-enlarge svg { width: 28px; height: 28px; padding: 6px; background: #10162082; border-radius: 50%; opacity: 0; }
+#root .cp-enlarge:is(:hover, :focus-visible) svg { opacity: 1; }
 
 /* 大图预览使用原生对话框保留焦点、键盘退出和遮罩。 */
 #root .cp-pet-preview {
@@ -111,44 +129,33 @@
 #root .cp-preview-actions:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 12px; }
 #root .cp-preview-actions button { height: 28px; font-size: 12px; }
 
-@media (max-width: 910px), (max-height: 460px) {
-  #root .cp-toolbar { gap: 8px; }
-  #root .cp-toolbar .cp-btn { padding-inline: 9px; }
-  #root .cp-sorts, #root #g-count { display: none; }
-  html:root[data-mode="shell"] #root #g-sort { display: inline-flex !important; }
-  #root .cp-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,165px),1fr)); gap: 10px; }
-  #root .cp-showcase { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: auto; }
-  #root .cp-showcase .cp-card:nth-child(n) { display: flex; grid-row: auto; padding: 8px; gap: 8px; }
-  #root .cp-showcase .cp-card:nth-child(n) .cp-card-info { align-self: stretch; padding: 0; }
-  #root .cp-showcase .cp-card:nth-child(n) .cp-card-stage { flex: none; min-height: 0; aspect-ratio: 1.12; }
-  #root .cp-showcase .cp-card:nth-child(n) .cp-card-title { font-size: 15px; }
-  #root .cp-card-actions .cp-btn { padding-inline: 6px; }
-  #root .cp-card-desc { font-size: 12px; }
+@media (min-width: 820px) {
+  #root .cp-grid:has(> .cp-card:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (max-height: 480px), (max-width: 620px) {
-  #root .cp-card-info { gap: 3px; }
-  #root .cp-showcase .cp-card:nth-child(n) .cp-card-stage { aspect-ratio: 1.46; }
-  #root .cp-showcase .cp-card:nth-child(n) .cp-card-title { font-size: 13px; }
-  #root .cp-card .cp-card-desc, #root .cp-card .cp-card-tags { display: none; }
+@media (max-width: 780px), (max-height: 460px) {
+  #root .cp-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr)); gap: 14px 12px; }
+  #root .cp-card { gap: 3px; }
+  #root .cp-card-title { font-size: 14px; }
+  #root .cp-card-stage { border-radius: 15px; }
+  #root .cp-card .cp-card-stats { gap: 6px; font-size: 11px; }
   #root .cp-card-stage .cp-enlarge { padding: 5px; }
   #root .cp-enlarge svg { height: 22px; width: 22px; padding: 4px; }
-  #root .cp-card .cp-card-stats { gap: 7px; font-size: 10px; }
-  #root .cp-grid .cp-card-actions .cp-btn { min-height: 26px; font-size: 12px; padding-inline: 8px; }
-  #root .cp-tag-filters { gap: 4px; }
-  #root .cp-tag-filters .cp-tag { padding-inline: 9px; min-height: 24px; }
 }
-@media (max-height: 375px) {
-  #root .cp-showcase .cp-card:nth-child(n) { padding: 6px; gap: 5px; }
-  #root .cp-showcase .cp-card:nth-child(n) .cp-card-stage { height: clamp(70px, 22vh, 84px); aspect-ratio: auto; }
-  #root .cp-card:not(.cp-installed-card) .cp-card-by { display: none; }
-  #root .cp-card-stage .cp-legacy-mark { display: none; }
+@media (max-height: 380px) {
+  #root .cp-card-stage { height: 33vh; aspect-ratio: auto; }
   #root .cp-stage-frame { max-height: 58dvh; }
   #root .cp-stage-frame .sprite { transform: scale(.8); }
 }
-@media (max-width: 500px) {
-  #root .cp-grid, #root .cp-showcase { gap: 6px; }
-  #root .cp-showcase .cp-card:nth-child(n) { padding: 5px; }
-  #root .cp-showcase .cp-card:nth-child(n) .cp-card-title { font-size: 12px; }
-  #root .cp-toolbar .cp-btn { padding-inline: 7px; }
-  #root .cp-filters-row, #root .cp-search { gap: 4px; }
+
+/* 图片下保留整行名称和作者，三个动作同高。 */
+#root #g-grid .cp-card-info { grid-template-rows: 24px 20px; }
+#root #g-grid .cp-card-actions { gap: 4px; }
+#root #g-grid .cp-card-actions .cp-btn { min-height: 30px; margin: 0; padding-inline: 7px; font-size: 12px; }
+#root .cp-card-actions [data-delete] { color: var(--danger); }
+@media (min-width: 640px) and (max-width: 800px) {
+  #root #g-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (min-width: 520px) and (max-width: 639px) {
+  #root #g-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 519px) { #root #g-grid { grid-template-columns: minmax(0, 1fr); } }

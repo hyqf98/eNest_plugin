@@ -110,18 +110,7 @@ html, body, #root {
 /* 绝对定位的占位在层叠顺序上压过普通流的 img：封面就绪后必须显式收起，否则图标一直浮在图上 */
 .gh-cover[data-loaded="true"] .gh-cover-fallback { display: none; }
 
-.gh-cover-loading { position: absolute; inset: 0; }
 .gh-cover[data-loaded="false"] img { opacity: 0; }
-
-.gh-progress-mini {
-  height: 3px;
-  margin-top: 6px;
-  border-radius: 999px;
-  background: var(--surface-3, #e5e7e4);
-  overflow: hidden;
-}
-
-.gh-progress-mini > i { display: block; height: 100%; background: var(--accent, #bd542b); transition: width .4s linear; }
 
 /* ---------------- 空态 / 错误 / 加载 ---------------- */
 
@@ -148,47 +137,6 @@ html, body, #root {
 
 .gh-error i { display: inline-flex; flex: 0 0 auto; }
 
-.gh-skeleton-hint {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: var(--gh-gap);
-  padding: 8px 12px;
-  border-radius: var(--gh-ctl-radius);
-  background: var(--surface-2, #eeefed);
-  color: var(--text-2, #666c70);
-  font-size: var(--fs-caption);
-}
-
-.gh-spin {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid var(--accent-soft, rgba(189, 84, 43, .25));
-  border-top-color: var(--accent, #bd542b);
-  animation: gh-rotate .8s linear infinite;
-  flex: 0 0 auto;
-}
-
-@keyframes gh-rotate { to { transform: rotate(360deg); } }
-
-.gh-skeleton {
-  position: relative;
-  overflow: hidden;
-  background: var(--surface-2, #eeefed);
-}
-
-.gh-skeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface, #fff) 70%, transparent), transparent);
-  animation: gh-shimmer 1.4s infinite;
-}
-
-@keyframes gh-shimmer { to { transform: translateX(100%); } }
-
 .gh-boot {
   display: flex;
   align-items: center;
@@ -199,29 +147,8 @@ html, body, #root {
   color: var(--text-2, #666c70);
 }
 
-/* ---------------- 进度条 ---------------- */
-
-.gh-progress {
-  position: relative;
-  width: 100%;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--surface-3, #e5e7e4);
-  overflow: hidden;
-}
-
-.gh-progress > i {
-  display: block;
-  height: 100%;
-  width: 0;
-  border-radius: inherit;
-  background: var(--accent, #bd542b);
-  transition: width .5s linear;
-}
-
-.gh-progress[data-tone="ok"] > i { background: var(--ok, #3e9c61); }
-
-.gh-progress[data-tone="danger"] > i { background: var(--danger, #c54f46); }
+.enest-progress[data-tone="danger"] { --accent: var(--danger, #c54f46); }
+.enest-progress[data-tone="ok"] { --accent: var(--ok, #3e9c61); }
 
 /* ---------------- 状态标签 ---------------- */
 
@@ -376,7 +303,7 @@ html, body, #root {
 
 .gh-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .gh-field-label { font-size: var(--fs-caption); color: var(--text-2, #666c70); }
-.gh-field-hint { font-size: var(--fs-badge); color: var(--text-3, #82888b); }
+.gh-field-hint { margin: 0; font-size: var(--fs-badge); color: var(--text-3, #82888b); }
 .gh-field-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .gh-field-row .pk-input { flex: 1 1 auto; min-width: 0; height: var(--gh-row); }
 /* 与输入框同一行的按钮（选择、测试连接…）：和输入框等高，否则一行里 24px 的按钮配 32px 的输入框很突兀 */
@@ -402,12 +329,13 @@ html, body, #root {
 .gh-carousel { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--gh-card-radius); overflow: hidden; background: var(--surface-2, #eeefed); }
 .gh-carousel img, .gh-carousel video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gh-carousel video { background: #000; }
+.gh-carousel video + .pk-loading-state { color: white; background: rgb(0 0 0 / 45%); }
+.gh-carousel .pk-loading-state { --runner-size: clamp(32px, 6vh, 54px); }
 /* 图片的舞台：默认铺满（游戏截图 1920×1080）。小图（修改器 / MOD 封面两三百像素宽）放大三四倍会糊，
    改为居中、按原比例显示、四周留底色——只放大到不糊的程度（最多 2 倍） */
 .gh-carousel-stage { width: 100%; height: 100%; }
 .gh-carousel-stage[data-small="true"] { display: flex; align-items: center; justify-content: center; padding: 16px; }
 .gh-carousel-stage[data-small="true"] img { width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: calc(var(--gh-ctl-radius) - 2px); box-shadow: var(--shadow-soft, 0 0.5px 1px rgba(41, 44, 46, .03), 0 4px 12px rgba(41, 44, 46, .035)); }
-.gh-carousel-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-3, #82888b); }
 .gh-carousel-nav { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; pointer-events: none; }
 .gh-carousel-nav button { pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--bg, #f6f6f4) 78%, transparent); color: var(--text, #292c2e); cursor: pointer; backdrop-filter: blur(6px); }
 .gh-carousel-index { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--bg, #f6f6f4) 78%, transparent); color: var(--text, #292c2e); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -495,8 +423,6 @@ html, body, #root {
   text-overflow: ellipsis;
 }
 
-.gh-detail-loading { display: flex; flex-direction: column; gap: var(--gh-gap); min-height: 0; overflow-y: auto; }
-
 /*
  * 正文区是详情页唯一的滚动容器：页头固定，正文整体纵向滚动，侧栏靠 sticky 跟随。
  * 少了 overflow，轨道高度（minmax(0, 1fr)）只是把内容顶出去，溢出部分落到 .gh-detail 的
@@ -532,8 +458,6 @@ html, body, #root {
 }
 
 .gh-detail-media { display: flex; flex-direction: column; gap: 8px; }
-
-.gh-carousel-empty-wrap { aspect-ratio: 16 / 9; }
 
 /* 轮播里的视频封面：整块是一个按钮，点击后才加载播放 */
 .gh-carousel-poster {
@@ -852,8 +776,6 @@ html, body, #root {
 .gh-pkg-crumb-link:hover { text-decoration: underline; }
 
 .gh-pkg-crumb-current { color: var(--text, #292c2e); font-weight: 500; }
-
-.gh-pkg-empty { margin: 0; font-size: var(--fs-caption); color: var(--text-2, #666c70); }
 
 /* 侧栏只有 340px，列表不再单独限高滚动：卡片跟正文一起滚，免得窄栏里出现第二根滚动条 */
 .gh-pkg-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

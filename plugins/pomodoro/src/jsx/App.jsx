@@ -306,14 +306,21 @@ export function App({ timer, onReady }) {
             onClick={() => setJournalHidden(value => !value)}>{journalHidden ? '查看记录' : '专注模式'}</button>
           <input
             id="task"
-            className="task-input shell-only"
+            className={api?.quickInput ? 'task-input shell-only' : 'task-input'}
             maxLength={500}
             placeholder="这一次，想专注完成什么？"
             aria-label="专注任务"
             value={s && s.status !== 'idle' ? (opts.task || '') : task}
             disabled={s && s.status !== 'idle'}
-            onChange={(e) => setTask(e.target.value)}
+            onChange={event => {
+              setTask(event.target.value)
+              kitRef.current?.setQuery(event.target.value)
+            }}
           />
+          <button type="button" className="duration-plan" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}
+            disabled={!ready} aria-label={status === 'idle' ? `时长设置：${presetLabel}，专注 ${idleMinutes} 分钟，短休息 ${plan.breakMin || DEFAULTS.breakMin} 分钟` : '下次计时设置'}>
+            {status === 'idle' ? `时长 · ${presetLabel} ${idleMinutes}/${plan.breakMin || DEFAULTS.breakMin} 分钟` : '下次计时设置'}
+          </button>
           <div className={`clock${s && s.phase !== 'focus' ? ' is-rest' : ''}${status === 'idle' ? ' is-idle' : ''}`} id="clock">
             <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle className="track" cx="60" cy="60" r="54" fill="none"></circle>
@@ -327,28 +334,20 @@ export function App({ timer, onReady }) {
             </div>
           </div>
           <div className="controls">
-            {status !== 'idle' && <button id="stop" className="pk-iconbtn" title="停止本次计时" aria-label="停止本次计时" disabled={busy}
-              onClick={() => void call('stop')} dangerouslySetInnerHTML={{ __html: pkIcon('stop') }} />}
+            {status !== 'idle' && <button id="stop" type="button" className="pk-btn pk-btn-ghost" disabled={busy}
+              onClick={() => void call('stop')}>停止本次</button>}
             <button id="toggle" className="primary" aria-keyshortcuts="Space" title="空格键开始或暂停" disabled={busy || !ready} onClick={() => void toggle()}>{toggleText}</button>
-            {status !== 'idle' && <button id="skip" title="跳过阶段，不计入完成" disabled={busy} onClick={() => void call('skip')}>跳过</button>}
+            {status !== 'idle' && <button id="skip" title="跳过阶段，不计入完成" disabled={busy} onClick={() => void call('skip')}>跳过（不计完成）</button>}
           </div>
-          <button type="button" className="duration-plan" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}
-            disabled={!ready} aria-label={status === 'idle' ? `时长设置：${presetLabel}，专注 ${idleMinutes} 分钟，短休息 ${plan.breakMin || DEFAULTS.breakMin} 分钟` : '下次计时设置'}>
-            {status === 'idle' ? `时长 · ${presetLabel} ${idleMinutes}/${plan.breakMin || DEFAULTS.breakMin} 分钟` : '下次计时设置'}
-            <span className="duration-plan-chevron" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronRight') }} />
-          </button>
           <div className="keys shell-only">
             <span><kbd>Space</kbd> 开始 / 暂停</span>
           </div>
           <div className={`hint${hint === DEFAULT_HINT ? ' shell-only' : ''}`} id="hint">{hint}</div>
-          <div className="quick-today quick-only" id="quick-today">{s && s.status !== 'idle' && opts.task ? `${opts.task} · ` : ''}{quickToday}</div>
+          <div className="quick-today quick-only" id="quick-today">{status !== 'idle' && opts.task && api?.quickInput ? opts.task + ' · ' : ''}{quickToday}</div>
         </section>
         <aside className="journal shell-only" id="journal" hidden={journalHidden}>
           <div className="journal-head">
             <h2>专注记录</h2>
-            <button id="export" onClick={exportCsv} title="导出为逗号分隔值文件，可用表格软件打开">
-              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('download') }} />导出记录
-            </button>
           </div>
           <div className="stats">
             <div><b id="today-count">{todayStats.todayCount}</b><span>今日完成</span></div>
@@ -372,6 +371,7 @@ export function App({ timer, onReady }) {
           <div className="records-head">
             <h3>历史记录</h3>
             <span>最近 100 条</span>
+            <button id="export" onClick={exportCsv} disabled={!records.length} title="导出为逗号分隔值文件，可用表格软件打开">导出记录</button>
           </div>
           <div id="records" onClick={onRecordsClick}>
             {records.length ? (
@@ -381,6 +381,7 @@ export function App({ timer, onReady }) {
                     {status === 'idle' && r.task ? (
                       <button type="button" className="record-title reuse-task" title="填入本次专注任务" onClick={() => {
                         setTask(r.task.slice(0, 500))
+                        kitRef.current?.setQuery(r.task.slice(0, 500))
                         document.getElementById('task')?.focus()
                       }}>{r.task}</button>
                     ) : <div className="record-title">{r.task || phaseLabels[r.phase]}</div>}
@@ -398,10 +399,7 @@ export function App({ timer, onReady }) {
                 </div>
               ))
             ) : (
-              <div className="pk-empty-state">
-                <strong className="pk-empty-title">暂无专注记录</strong>
-                <p className="pk-empty-hint">完成一次专注后，记录会出现在这里。</p>
-              </div>
+              <div className="pk-empty-state is-compact"><span>暂无专注记录</span></div>
             )}
           </div>
         </aside>

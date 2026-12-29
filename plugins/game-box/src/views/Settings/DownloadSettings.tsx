@@ -157,7 +157,7 @@ export function DownloadSettings() {
         />
       </label>}
 
-      {picking !== '' || saving ? <Spinner label={picking ? '请选择目录…' : '正在保存…'} /> : null}
+      {picking !== '' || saving ? <Spinner compact label={picking ? '请选择目录…' : '正在保存…'} /> : null}
     </section>
   )
 }

@@ -10,7 +10,7 @@ import { planSqlScript } from '@backend/sqlScript'
 import type { SqlScriptUnit } from '@backend/sqlScript'
 import { transactionCommand, validateExecutionPlan } from '@backend/executionPolicy'
 import type { DbDriverId } from '@backend/contracts/ssh-db'
-import { inSession, makeSessionKey, nextSessionSeq, requireSession, sessions, toSessionInfo, closeSession, normalizeReadOnly, assertWriteConfirmed, opening, logInfo, logWarn, type DbSession } from './dbSessionCore'
+import { hasForegroundWork, inSession, makeSessionKey, nextSessionSeq, requireSession, sessions, toSessionInfo, closeSession, normalizeReadOnly, assertWriteConfirmed, opening, logInfo, logWarn, waitForInspection, type DbSession } from './dbSessionCore'
 
 let stopped = false
 
@@ -82,7 +82,7 @@ export async function dbTransaction(pluginId: string, input: { sessionKey: strin
   const s = requireSession(pluginId, input.sessionKey), driver = s.driver
   if (!['begin','commit','rollback'].includes(input.operation)) throw new Error('Invalid transaction operation')
   if (!driver.transaction) throw new Error('Transactions are not supported by this driver')
-  if (s.running.size || s.busyOperation) throw new Error('Wait for the active query before changing transaction state')
+  if (hasForegroundWork(s)) throw new Error('Wait for the active query before changing transaction state')
   return inSession(s, 'transaction control', async () => { await driver.transaction!(s.handle, input.operation); return { active: !!s.handle.runtime?.transaction } })
 }
 
@@ -90,7 +90,7 @@ export async function dbExecute(pluginId: string, input: DbExecuteInput, purpose
   const s = requireSession(pluginId, input.sessionKey), driver = s.driver
   const sql = String(input.sql ?? '')
   if (!sql.trim()) throw new Error('Query text is required')
-  if (s.running.size || s.busyOperation) throw new Error('This console already has an active query; use another console for concurrent work')
+  if (hasForegroundWork(s)) throw new Error('This console already has an active query; use another console for concurrent work')
   if (input.surface === 'quick' && s.handle.runtime?.transaction) throw new Error('Quick needs a separate console while a desktop transaction is active')
   if (input.surface === 'quick' && (!s.readOnly || !driver.isolatedReadOnly)) throw new Error('Quick requires an independent read-only console supported by this driver; reopen with options.readOnly=true or continue in the desktop workspace')
   const structuredRead = driver.isStructuredRead?.(sql)
@@ -115,6 +115,8 @@ export async function dbExecute(pluginId: string, input: DbExecuteInput, purpose
   const timeout = setTimeout(() => controller.abort(new Error('Query timed out')), Math.max(100, Math.min(600000, input.timeoutMs || 30000)))
   const results: QueryResult[] = []
   try {
+    // 先登记执行标识，再等前一次监控读取释放句柄。等待时仍能取消，下一轮采样也会主动跳过。
+    if (s.inspection) await waitForInspection(s, controller.signal)
     const budget = new ResultBudget()
     for (const [index, unit] of statements.entries()) {
       controller.signal.throwIfAborted()
@@ -164,10 +166,10 @@ export async function dbCancel(pluginId: string, input: string | { sessionKey?: 
   }
   const executionId = typeof input === 'string' ? undefined : input.executionId
   const running = [...s.running.entries()].filter(([id]) => !executionId || executionId === id)
-  if (!running.length) { if (s.busyOperation) await dbClose(pluginId, key); return true }
+  if (!running.length) { if (s.busyOperation && !s.inspection) await dbClose(pluginId, key); return true }
   for (const [, run] of running) { run.aborted = true; run.controller.abort(new Error('database query cancelled')) }
   const driver = s.driver
-  if (!driver.cancel && !driver.isStructuredRead) { await dbClose(pluginId, key); return true }
+  if (!s.inspection && !driver.cancel && !driver.isStructuredRead) { await dbClose(pluginId, key); return true }
   await Promise.all(running.map(([, run]) => run.finished))
   return true
 }

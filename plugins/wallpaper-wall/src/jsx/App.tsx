@@ -7,6 +7,7 @@ import type {
   LibraryFolderResult,
   LibraryListResult,
   RotationSettings,
+  RotationState,
   SourceFacets,
   SourceFilterValue,
   SourceListEntry,
@@ -21,35 +22,36 @@ import {
 } from '../shared/contracts'
 import * as api from '../js/api'
 import { useI18n } from '../i18n'
-import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, MoreMenu, TooltipProvider } from '../ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, MoreMenu, Select, Switch, TooltipProvider } from '../ui'
 import {
   ConfirmDialog,
   EmptyState,
   ErrorBox,
   Icon,
-  Spinner,
+  ProgressBar,
+  Loading,
 } from './common'
 import { defaultFilters, FacetBar } from './FacetBar'
 import { DetailSheet } from './DetailSheet'
 import { EnginesView } from './EnginesView'
 import { SettingsView } from './SettingsView'
+import { useDiscovery } from '../js/useDiscovery'
 import { useDownloads } from '../js/useDownloads'
+import { invalidateLibraryThumbnail } from '../js/useThumbnail'
 import { useWallpaperPages } from '../js/useWallpaperPages'
+import { Sidebar, type Nav } from './Sidebar'
 import { Spotlight } from './Spotlight'
 import { WallpaperGrid } from './WallpaperGrid'
 import type { GridItem } from './WallpaperCard'
 
-type Nav = 'discover' | 'library' | 'favorites' | 'engines' | 'settings'
 type ConfirmState =
-  | { kind: 'remove'; entry: GridItem }
+  | { kind: 'remove'; entry: GridItem; deleteFile: boolean }
   | { kind: 'script'; script: SourceScriptInfo }
   | null
 
 export function App() {
   const { t } = useI18n()
   const [nav, setNav] = useState<Nav>('discover')
-  const [railCollapsed, setRailCollapsed] = useState(false)
-  const [reloadSeq, setReloadSeq] = useState(0)
   const [bootError, setBootError] = useState('')
   const [booting, setBooting] = useState(true)
   const [sources, setSources] = useState<SourceListEntry[]>([])
@@ -58,14 +60,11 @@ export function App() {
   const [filters, setFilters] = useState<Record<string, SourceFilterValue>>({})
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [items, setItems] = useState<GridItem[]>([])
-  const [page, setPage] = useState(1)
-  const [hasMore, setHasMore] = useState(false)
-  const [searchLoading, setSearchLoading] = useState(false)
-  const [searchError, setSearchError] = useState('')
   const [settingsState, setSettingsState] = useState<AppSettings | null>(null)
   const [libraryData, setLibraryData] = useState<LibraryListResult | null>(null)
+  const [loadingLibrary, setLoadingLibrary] = useState(true)
   const [capabilities, setCapabilities] = useState<WallpaperCapabilities | null>(null)
+  const [rotationState, setRotationState] = useState<RotationState>()
   const [rotationSettings, setRotationSettings] = useState<RotationSettings>(DEFAULT_ROTATION_SETTINGS)
   const [scripts, setScripts] = useState<SourceScriptInfo[]>([])
   const [diagnostics, setDiagnostics] = useState<DiagnosticsReport | null>(null)
@@ -77,26 +76,12 @@ export function App() {
   const [importUrlOpen, setImportUrlOpen] = useState(false)
   const [importUrl, setImportUrl] = useState('')
   const { pages, featured, browsed, searchField, browse, onScroll } = useWallpaperPages(nav, booting)
-  const searchRequest = useRef(0)
   const libraryRequest = useRef(0)
+  const capabilitiesRequest = useRef(0)
   const folderPicker = useRef<Promise<boolean> | null>(null)
 
   const notify = useCallback(async (body: string, level: 'info' | 'success' | 'error' = 'info') => {
     try { await api.host.toast(body, level) } catch { /* 提示失败不影响业务 */ }
-  }, [])
-
-  useEffect(() => {
-    const apiObject = window.enest || window.zapi
-    Promise.resolve(apiObject?.storage?.get?.('ui.railCollapsed')).then(value => setRailCollapsed(value === true)).catch(() => {})
-  }, [])
-
-  const toggleRail = useCallback(() => {
-    setRailCollapsed(current => {
-      const next = !current
-      const apiObject = window.enest || window.zapi
-      void Promise.resolve(apiObject?.storage?.set?.('ui.railCollapsed', next)).catch(() => {})
-      return next
-    })
   }, [])
 
   const humanError = useCallback((error: unknown) => {
@@ -112,21 +97,16 @@ export function App() {
     setFacets(sourceFacets)
     setFilters(defaultFilters(sourceFacets))
     setQuery('')
-    setItems([])
-    setPage(1)
-    setHasMore(false)
-    setSearchError('')
   }, [])
 
   const loadInitial = useCallback(async () => {
     setBooting(true)
     setBootError('')
     try {
-      const [sourceList, settingsValue] = await Promise.all([
+      // 后端在接收请求前统一等待初始化，各项首读可以并行。
+      const [sourceList, settingsValue, libraryValue, caps, rotationValue, scriptList] = await Promise.all([
         api.sources.list(),
         api.settings.get(),
-      ])
-      const [libraryValue, caps, rotationValue, scriptList] = await Promise.all([
         api.library.list().catch(error => { void logDebug('boot', `媒体库列表加载失败：${parseWallpaperError(error).message}`); return null }),
         api.wallpaper.capabilities().catch(error => { void logDebug('boot', `引擎能力查询失败：${parseWallpaperError(error).message}`); return null }),
         api.rotation.get().catch(error => { void logDebug('boot', `轮换设置读取失败：${parseWallpaperError(error).message}`); return null }),
@@ -135,7 +115,10 @@ export function App() {
       setSources(sourceList)
       setLibraryData(libraryValue)
       setCapabilities(caps)
-      if (rotationValue) setRotationSettings(rotationValue.settings)
+      if (rotationValue) {
+        setRotationSettings(rotationValue.settings)
+        setRotationState(rotationValue.state)
+      }
       setScripts(scriptList)
       let effective = settingsValue
       const pluginSettings = (window.enest || window.zapi)?.settings
@@ -172,11 +155,14 @@ export function App() {
 
   const refreshLibrary = useCallback(async () => {
     const request = ++libraryRequest.current
+    setLoadingLibrary(true)
     try {
       const data = await api.library.list()
       if (request === libraryRequest.current) setLibraryData(data)
     } catch (error) {
       if (request === libraryRequest.current) void notify(humanError(error), 'error')
+    } finally {
+      if (request === libraryRequest.current) setLoadingLibrary(false)
     }
   }, [humanError, notify])
 
@@ -185,13 +171,22 @@ export function App() {
   }, [humanError, notify])
 
   const refreshCapabilities = useCallback(async () => {
-    try { setCapabilities(await api.wallpaper.capabilities()) } catch (error) { void notify(humanError(error), 'error') }
+    // 手动刷新可能和设壁纸后的自动刷新重叠，只采用最近一次枚举的屏幕。
+    const request = ++capabilitiesRequest.current
+    try {
+      const next = await api.wallpaper.capabilities()
+      if (request === capabilitiesRequest.current) setCapabilities(next)
+    } catch (error) {
+      if (request === capabilitiesRequest.current) void notify(humanError(error), 'error')
+    }
   }, [humanError, notify])
 
   const refreshBackground = useCallback(async () => {
     try {
       const background = await api.background.status()
       setSettingsState(background.settings)
+      setRotationState(background.rotation)
+      setRotationSettings(background.settings.rotation)
     } catch { /* 后端未就绪时保持现有状态 */ }
   }, [])
 
@@ -203,70 +198,32 @@ export function App() {
     try { setDiagnostics(await api.background.diagnostics()) } catch (error) { void notify(humanError(error), 'error') }
   }, [humanError, notify])
 
-  const loadPage = useCallback(async (nextPage: number, replace: boolean) => {
-    if (!activeSourceId) return
-    const source = sources.find(entry => entry.id === activeSourceId)
-    if (source?.requiresKey && !source.hasKey) {
-      setItems([])
-      setHasMore(false)
-      setSearchError('')
-      setSearchLoading(false)
-      return
-    }
-    const requestId = ++searchRequest.current
-    setSearchLoading(true)
-    if (replace) setSearchError('')
-    try {
-      const result = await api.sources.search({
-        sourceId: activeSourceId,
-        query: query.trim() || undefined,
-        page: nextPage,
-        perPage: 24,
-        filters,
-        requestId: String(requestId),
-      })
-      if (requestId !== searchRequest.current) return
-      const next = result.items.map(item => ({ key: `${item.sourceId}:${item.remoteId}`, item }))
-      setItems(current => replace ? next : dedupeGrid([...current, ...next]))
-      setPage(result.page)
-      setHasMore(result.hasMore)
-      if (result.facets?.items.length) setFacets(result.facets)
-    } catch (error) {
-      if (requestId !== searchRequest.current) return
-      setSearchError(humanError(error))
-      if (replace) setItems([])
-    } finally {
-      if (requestId === searchRequest.current) setSearchLoading(false)
-    }
-  }, [activeSourceId, filters, humanError, query, sources])
+  const enabledSources = sources.filter(source => source.enabled)
+  const activeSource = enabledSources.find(source => source.id === activeSourceId)
+  const canSearch = activeSource && (!activeSource.requiresKey || activeSource.hasKey)
+  const discovery = useDiscovery(browsed && !featured && nav === 'discover', canSearch ? activeSourceId : '', query.trim(), filters, setFacets)
+  const fallbackSource = enabledSources.find(source => source !== activeSource && source.id === 'bing-daily' && source.available !== false)
+    ?? enabledSources.find(source => source !== activeSource && source.builtin && source.available !== false && (!source.requiresKey || source.hasKey))
 
-  const refreshAll = useCallback(() => {
-    setReloadSeq(value => value + 1)
-    // 更新来源后由下方同一处触发查询，否则刷新会连发两次并取消前一次。
+  // 卸载或禁用当前来源后，原选择可能已失效。保留仍有效的选择和搜索条件。
+  useEffect(() => {
+    if (activeSource) return
+    const first = sources.find(source => source.enabled)
+    if (first) applySource(first)
+  }, [activeSource, sources, applySource])
+
+  function refreshAll() {
+    if (nav === 'discover') void discovery.refresh()
     void refreshSources()
     if (nav === 'library' || nav === 'favorites') void refreshLibrary()
-    if (nav === 'engines') void refreshCapabilities()
+    if (nav === 'engines' || !capabilities || capabilities.static.multiMonitor) void refreshCapabilities()
     if (nav === 'settings') {
       void api.settings.get().then(setSettingsState).catch(() => {})
       void refreshBackground()
       void refreshScripts()
       void refreshDiagnostics()
     }
-  }, [nav, refreshBackground, refreshCapabilities, refreshDiagnostics, refreshLibrary, refreshScripts, refreshSources])
-
-  useEffect(() => {
-    if (!browsed || nav !== 'discover' || !activeSourceId) return
-    const timer = window.setTimeout(() => { void loadPage(1, true) }, 280)
-    return () => {
-      window.clearTimeout(timer)
-      searchRequest.current++
-    }
-  }, [activeSourceId, browsed, filters, loadPage, nav, query])
-
-  useEffect(() => {
-    if (nav !== 'discover' || !activeSourceId) return
-    return () => { void api.sources.cancel(activeSourceId).catch(() => {}) }
-  }, [activeSourceId, nav])
+  }
 
   useEffect(() => {
     if (nav === 'library' || nav === 'favorites') void refreshLibrary()
@@ -283,6 +240,7 @@ export function App() {
     let off: (() => void) | undefined
     try {
       off = api.onBackendEvent(payload => {
+        if (payload.event === 'rotation.state') setRotationState(payload.data as RotationState)
         if (payload.event === 'engine.status') {
           void refreshCapabilities()
           void refreshBackground()
@@ -359,29 +317,51 @@ export function App() {
   }, [chooseFolder, notify, t])
 
   const { activeDownload, download } = useDownloads(refreshLibrary)
+  const applying = useRef(false)
   const ensureDownloaded = useCallback(async (entry: GridItem): Promise<string | null> => {
     if (entry.library) return entry.library.id
+    const saved = libraryData?.items.find(({ item }) => item.sourceId === entry.item.sourceId &&
+      item.remoteId === entry.item.remoteId && item.fullUrl === entry.item.fullUrl)
+    if (saved) return saved.id
     if (!folder?.writable && !await chooseFolder()) return null
     const id = await download(entry.item)
     void notify(t('message.downloadDone'), 'success')
     return id
-  }, [chooseFolder, download, folder?.writable, notify, t])
+  }, [chooseFolder, download, folder?.writable, libraryData, notify, t])
 
   const handleSetStatic = useCallback(async (entry: GridItem, fit: WallpaperFit, displayIds: string[]) => {
+    if (!displayIds.length || applying.current) return
+    applying.current = true
     setBusyKey(entry.key)
+    let libraryId: string | null = null
     try {
-      const libraryId = await ensureDownloaded(entry)
+      libraryId = await ensureDownloaded(entry)
       if (!libraryId) return
-      const result = await api.wallpaper.setStatic(libraryId, fit, displayIds.length ? displayIds : undefined)
-      void notify(result.message ? `${t('message.wallpaperApplied')}: ${result.message}` : t('message.wallpaperApplied'), 'success')
+      // 下载和目录选择期间可能拔插屏幕。重新枚举，变动后保留原图等待用户重新指定范围。
+      const current = await api.wallpaper.capabilities()
+      const ids = current.displays.map(display => display.id)
+      const before = capabilities?.displays.map(display => display.id) ?? []
+      if (current.static.multiMonitor !== capabilities?.static.multiMonitor || ids.length !== before.length ||
+        before.some(id => !ids.includes(id)) || displayIds.some(id => id !== 'all' && !ids.includes(id))) {
+        setCapabilities(current)
+        setDetail(entry)
+        throw new Error(t('error.displayMissing'))
+      }
+      const result = await api.wallpaper.setStatic(libraryId, fit, displayIds, current.static.multiMonitor ? before : undefined)
+      if (!result.ok) throw new Error(result.message || t('message.wallpaperFailed'))
+      const scope = result.applied.length ? result.applied.length + ' ' + t('label.screens') : t('hint.verify')
+      void notify([t('message.wallpaperApplied'), scope, result.message].filter(Boolean).join(' · '), 'success')
       void refreshBackground()
       void refreshCapabilities()
     } catch (error) {
-      void notify(`${t('message.wallpaperFailed')}: ${humanError(error)}`, 'error')
+      if (libraryId) void refreshCapabilities()
+      const phase = libraryId ? 'message.wallpaperFailed' : 'message.downloadFailed'
+      void notify(t(phase) + ' · ' + humanError(error), 'error')
     } finally {
+      applying.current = false
       setBusyKey(current => current === entry.key ? '' : current)
     }
-  }, [ensureDownloaded, humanError, notify, refreshBackground, refreshCapabilities, t])
+  }, [capabilities, ensureDownloaded, humanError, notify, refreshBackground, refreshCapabilities, t])
 
   const handleSetDynamic = useCallback(async (entry: GridItem) => {
     setBusyKey(entry.key)
@@ -426,7 +406,7 @@ export function App() {
   }, [humanError, notify, refreshLibrary])
 
   const confirmRemove = useCallback(async (entry: GridItem) => {
-    setConfirm({ kind: 'remove', entry })
+    setConfirm({ kind: 'remove', entry, deleteFile: true })
   }, [])
 
   const handleConfirm = useCallback(async () => {
@@ -434,15 +414,21 @@ export function App() {
     setBusy(true)
     try {
       if (confirm.kind === 'remove') {
-        await api.library.remove(confirm.entry.library?.id ?? '', true)
+        const id = confirm.entry.library?.id
+        if (!id) return
+        const removed = await api.library.remove(id, confirm.deleteFile)
+        invalidateLibraryThumbnail(id)
         await api.flushStorage()
         await refreshLibrary()
         setDetail(null)
-        void notify(t('message.removed'), 'success')
+        if (removed.ok) void notify(t('message.removed'), 'success')
       } else if (confirm.kind === 'script') {
-        await api.scripts.uninstall(confirm.script.id)
+        const { unusedKey } = await api.scripts.uninstall(confirm.script.id)
+        await api.flushStorage()
+        setSettingsState(await api.settings.get())
         await refreshScripts()
         await refreshSources()
+        if (unusedKey) await api.host.removeKey(unusedKey)
         void notify(t('message.removed'), 'success')
       }
       setConfirm(null)
@@ -506,33 +492,28 @@ export function App() {
   const handleRemoveKey = useCallback(async (sourceId: string) => {
     setBusy(true)
     try {
-      const current = settingsState ?? await api.settings.get()
+      const current = await api.settings.get()
       const ref = current.sourceKeyRefs[sourceId]
-      if (ref) await api.host.removeKey(ref)
       const sourceKeyRefs = { ...current.sourceKeyRefs }
       delete sourceKeyRefs[sourceId]
       setSettingsState(await api.settings.update({ sourceKeyRefs }))
       await api.flushStorage()
+      if (ref && !Object.values(sourceKeyRefs).includes(ref)) await api.host.removeKey(ref)
       await refreshSources()
       void notify(t('message.sourceKeyRemoved'), 'success')
     } catch (error) {
       void notify(humanError(error), 'error')
     } finally { setBusy(false) }
-  }, [humanError, notify, refreshSources, settingsState, t])
+  }, [humanError, notify, refreshSources, t])
 
   const handleToggleSource = useCallback(async (sourceId: string, enabled: boolean) => {
     setBusy(true)
     try {
-      const next = await api.sources.setEnabled(sourceId, enabled)
-      setSources(next)
-      if (!next.some(source => source.id === activeSourceId && source.enabled)) {
-        const first = next.find(source => source.enabled)
-        if (first) applySource(first)
-      }
+      setSources(await api.sources.setEnabled(sourceId, enabled))
     } catch (error) {
       void notify(humanError(error), 'error')
     } finally { setBusy(false) }
-  }, [activeSourceId, applySource, humanError, notify])
+  }, [humanError, notify])
 
   const handleToggleBackground = useCallback(async (enabled: boolean) => {
     setBusy(true)
@@ -576,6 +557,7 @@ export function App() {
       const result = await api.rotation.update(patch)
       await api.flushStorage()
       setRotationSettings(result.settings)
+      setRotationState(result.state)
       void notify(t('message.rotationUpdated'), 'success')
     } catch (error) {
       void notify(humanError(error), 'error')
@@ -585,11 +567,13 @@ export function App() {
   const handleNextRotation = useCallback(async () => {
     setBusy(true)
     try {
-      await api.rotation.next()
+      const result = await api.rotation.next()
+      setRotationState(result)
+      void notify(result.message || t('message.wallpaperApplied'), result.message ? 'error' : 'success')
     } catch (error) {
       void notify(humanError(error), 'error')
     } finally { setBusy(false) }
-  }, [humanError, notify])
+  }, [humanError, notify, t])
 
   const handleStopEngine = useCallback(async () => {
     setBusy(true)
@@ -662,7 +646,6 @@ export function App() {
 
   const libraryGrid = useMemo(() => (libraryData?.items ?? []).map(item => ({ key: `library:${item.id}`, item: item.item, library: item })), [libraryData])
   const favoriteGrid = useMemo(() => libraryGrid.filter(entry => entry.library?.favorite), [libraryGrid])
-  const activeSource = sources.find(source => source.id === activeSourceId)
   const sourceNames = useMemo(() => Object.fromEntries(sources.map(source => [source.id, source.name])), [sources])
   const settingsWithEngine = settingsState ? { ...settingsState, engineSettings: settingsState.engineSettings } : null
   const fits = capabilities?.static.fits ?? (['fill', 'fit', 'stretch', 'center', 'tile', 'span'] as WallpaperFit[])
@@ -671,18 +654,26 @@ export function App() {
   const canSetDynamic = Boolean(engine?.detection.supported && engine.detection.installed)
   const defaultFit = fits.find(fit => fit === settingsState?.defaultFit) ?? fits[0] ?? 'fill'
   const quickSet = useCallback((entry: GridItem) => {
-    if (entry.item.mediaType === 'image') void handleSetStatic(entry, defaultFit, [])
-    else void handleSetDynamic(entry)
-  }, [defaultFit, handleSetDynamic, handleSetStatic])
+    if (entry.item.mediaType !== 'image') return void handleSetDynamic(entry)
+    if (!capabilities?.static.multiMonitor || capabilities.displays.length !== 1) {
+      setDetail(entry)
+      if (!capabilities?.displays.length) void refreshCapabilities()
+      return
+    }
+    void handleSetStatic(entry, defaultFit, [capabilities.displays[0]!.id])
+  }, [capabilities, defaultFit, handleSetDynamic, handleSetStatic, refreshCapabilities])
 
+  const inLibrary = nav === 'library' || nav === 'favorites'
+  const refreshing = (nav === 'discover' && discovery.loading && discovery.items.length > 0)
+    || (inLibrary && loadingLibrary && Boolean(libraryData))
   if (booting) {
-    return <div className="wh-boot"><Spinner label={t('state.loading')} /></div>
+    return <div className="wh-boot"><Loading label={t('state.loading')} /></div>
   }
 
   if (bootError) {
     return (
       <div className="wh-boot">
-        <ErrorBox message={bootError} onRetry={() => { void loadInitial() }} retryLabel={t('action.retry')} />
+        <EmptyState error title={t('state.error')} body={bootError} action={<Button variant="primary" onClick={loadInitial}>{t('action.retry')}</Button>} />
       </div>
     )
   }
@@ -702,94 +693,76 @@ export function App() {
       busyKey={busyKey}
       download={activeDownload}
       canSet={canSetStatic}
+      target={capabilities?.static.multiMonitor ? capabilities.displays.length === 1 ? capabilities.displays[0]!.name : t('label.selectDisplay') : t('label.allDisplays')}
       t={t}
-      onBrowse={() => { setNav('discover'); browse() }}
+      onBrowse={() => {
+        if (!activeSource?.supportsSearch || !canSearch) {
+          const source = enabledSources.find(item => item.supportsSearch && (!item.requiresKey || item.hasKey))
+          if (source) applySource(source)
+        }
+        setNav('discover')
+        requestAnimationFrame(browse)
+      }}
       onSettings={() => { setNav('settings'); pages.current?.scrollTo({ top: pages.current.clientHeight }) }}
       onLibrary={() => { setNav('library'); pages.current?.scrollTo({ top: pages.current.clientHeight }) }}
       onOpen={setDetail}
       onSet={quickSet}
       onDownload={handleDownload}
     />
-    <div className={`wh-app${railCollapsed ? ' rail-collapsed' : ''}`}>
-      <nav className="wh-rail" aria-label={t('app.name')}>
-        <div className="wh-rail-nav">
-          <button type="button" className="wh-rail-item wh-rail-home" aria-label={t('feature.title')} title={t('feature.title')} onClick={() => pages.current?.scrollTo({ top: 0 })}>
-            <Icon name="wallpaper" />
-            <span>{t('feature.title')}</span>
-          </button>
-          {([
-            ['discover', 'nav.discover', 'search'],
-            ['library', 'nav.library', 'folder'],
-            ['favorites', 'nav.favorites', 'star'],
-            ['engines', 'nav.engines', 'engine'],
-            ['settings', 'nav.settings', 'settings'],
-          ] as const).filter(([id]) => id !== 'engines' || engine?.detection.supported).map(([id, label, icon]) => (
-            <button key={id} type="button" className={`wh-rail-item${nav === id ? ' active' : ''}`} onClick={() => setNav(id)} title={t(label)} aria-label={t(label)} aria-current={nav === id ? 'page' : undefined}>
-              <Icon name={icon} />
-              <span>{t(label)}</span>
-            </button>
-          ))}
-        </div>
-        <div className="wh-rail-foot">
-          <div className="wh-rail-actions">
-            <button type="button" className="wh-rail-action" onClick={refreshAll} title={t('action.refresh')} aria-label={t('action.refresh')}><Icon name="refresh" /></button>
-            <button type="button" className="wh-rail-action wh-rail-collapse" onClick={toggleRail} aria-expanded={!railCollapsed} aria-label={railCollapsed ? t('action.expand') : t('action.collapse')} title={railCollapsed ? t('action.expand') : t('action.collapse')}>
-              <Icon name={railCollapsed ? 'chevron-right' : 'chevron-left'} />
-            </button>
-          </div>
-        </div>
-      </nav>
+    <div className="wh-app">
+      <Sidebar nav={nav} t={t} hasEngine={Boolean(engine?.detection.supported)} onNavigate={setNav}
+        onHome={() => pages.current?.scrollTo({ top: 0 })} />
 
       <div className="wh-main">
         <header className="wh-topbar">
-          <div className="wh-topbar-title">
-            <h1 className="wh-page-title">{nav === 'discover' ? t('discover.title') : nav === 'library' ? t('library.title') : nav === 'favorites' ? t('favorites.title') : nav === 'engines' ? t('engines.title') : t('settings.title')}</h1>
-          </div>
+          <h1 className="wh-page-title">{t(`${nav}.title`)}</h1>
           <div className="wh-topbar-actions">
-            {nav === 'discover' && activeSource?.supportsSearch ? (
+            {nav === 'discover' && activeSource && (
+              <Select className="wh-source-picker" ariaLabel={t('label.sources')} value={activeSource.id}
+                options={enabledSources.map(source => ({
+                  value: source.id,
+                  label: source.requiresKey && !source.hasKey ? source.name + ' · ' + t('hint.keyNeeded') : source.name,
+                }))}
+                onChange={id => {
+                  const next = enabledSources.find(source => source.id === id)
+                  if (next && next !== activeSource) applySource(next)
+                }} />
+            )}
+            {nav === 'discover' && canSearch && activeSource?.supportsSearch ? (
               <div className="wh-search">
                 <Icon name="search" size={14} />
                 <input ref={searchField} value={query} onChange={event => setQuery(event.target.value)} placeholder={t('placeholder.search')} aria-label={t('action.search')} />
                 {query ? <button type="button" className="wh-search-clear" onClick={() => { setQuery(''); searchField.current?.focus() }} aria-label={t('action.clearSearch')}><Icon name="close" size={12} /></button> : null}
               </div>
             ) : null}
-            {nav === 'discover' && facets.items.length > 0 && (
-              <Button size="sm" className="wh-filter-toggle" pressed={filtersOpen} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
-                <Icon name="settings" size={14} />{t('label.filters')}
+            {nav === 'discover' && canSearch && facets.items.length > 0 && (
+              <Button size="sm" className="wh-filter-toggle" aria-label={t('label.filters')} title={t('label.filters')} pressed={filtersOpen} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+                <span>{t('label.filters')}</span>
               </Button>
             )}
             {nav === 'library' && folder?.writable ? (
               <>
-                <Button size="sm" variant="ghost" onClick={handleImportLocal} disabled={busy}><Icon name="upload" />{t('action.importFile')}</Button>
-                <MoreMenu ariaLabel={t('action.libraryMore')} items={libraryActions} disabled={busy} />
+                <Button size="sm" variant="ghost" onClick={handleImportLocal} disabled={busy}>{t('action.importFile')}</Button>
+                <MoreMenu label={t('action.more')} ariaLabel={t('action.libraryMore')} items={libraryActions} disabled={busy} />
               </>
             ) : null}
-            {activeDownload ? <div className="wh-download-pill"><Spinner /><span>{activeDownload.title}</span><b>{activeDownload.percent ?? 0}%</b></div> : null}
+            <Button className="wh-refresh" variant="ghost" onClick={refreshAll} disabled={(nav === 'discover' && discovery.loading) || (inLibrary && loadingLibrary)} aria-busy={refreshing} title={t('action.refresh')} aria-label={t('action.refresh')}>
+              {t('action.refresh')}
+            </Button>
           </div>
+          {activeDownload && (
+            <div className="wh-download-pill" title={activeDownload.title}>
+              <ProgressBar percent={activeDownload.percent} label={t('action.downloading') + ' ' + activeDownload.title} />
+              <span>{activeDownload.title}</span>
+              {activeDownload.percent != null && <b>{Math.round(activeDownload.percent)}%</b>}
+            </div>
+          )}
         </header>
-        {nav === 'discover' ? (
-          <div className="wh-source-bar" role="tablist" aria-label={t('label.sources')}>
-            {sources.filter(source => source.enabled).map(source => (
-              <button
-                key={source.id}
-                type="button"
-                role="tab"
-                aria-selected={source.id === activeSourceId}
-                className={`wh-source-chip${source.id === activeSourceId ? ' active' : ''}${source.requiresKey && !source.hasKey ? ' locked' : ''}`}
-                onClick={() => applySource(source)}
-                title={source.description}
-              >
-                {source.name}
-                {source.requiresKey && !source.hasKey ? <Icon name="info" size={11} /> : null}
-              </button>
-            ))}
-          </div>
-        ) : null}
 
-        <main className="wh-main-content" key={reloadSeq}>
-        {nav === 'discover' ? (
-          <div className="wh-view wh-discover" data-filters-open={filtersOpen}>
-            {!sources.some(source => source.enabled) ? (
+        <main className="wh-main-content">
+        {browsed ? (
+          <div className="wh-view wh-discover" hidden={nav !== 'discover'} data-filters-open={filtersOpen}>
+            {!enabledSources.length ? (
               <EmptyState title={t('discover.noSources')} body={t('discover.enableSource')} action={<Button variant="primary" onClick={() => setNav('settings')}>{t('settings.sources')}</Button>} />
             ) : activeSource?.requiresKey && !activeSource.hasKey ? (
               <EmptyState title={t('hint.keyNeeded')} body={t('error.sourceKeyRequired')} action={<Button variant="primary" onClick={() => setNav('settings')}>{t('settings.sources')}</Button>} />
@@ -797,15 +770,17 @@ export function App() {
               <>
                 <FacetBar facets={facets} values={filters} t={t} onChange={(key, value) => setFilters(current => ({ ...current, [key]: value }))} onReset={() => setFilters(defaultFilters(facets))} />
                 {activeSource?.notices?.length ? <div className="wh-notices">{activeSource.notices.map(notice => <p key={notice}><Icon name="info" size={13} />{notice}</p>)}</div> : null}
-                {searchError && items.length ? <ErrorBox message={searchError} onRetry={() => { void loadPage(1, true) }} retryLabel={t('action.retry')} /> : null}
+                {discovery.error && discovery.items.length > 0 && (
+                  <ErrorBox message={t(discovery.error)} onRetry={discovery.retry} retryLabel={t('action.retry')} />
+                )}
                 <WallpaperGrid
-                  items={items}
+                  key={discovery.key}
+                  items={discovery.items}
                   sourceNames={sourceNames}
                   t={t}
-                  loading={searchLoading}
-                  error={!items.length ? searchError : undefined}
-                  hasMore={hasMore}
-                  onLoadMore={() => { if (!searchLoading && hasMore) void loadPage(page + 1, false) }}
+                  loading={discovery.loading}
+                  hasMore={discovery.hasMore}
+                  onLoadMore={discovery.loadMore}
                   onOpen={setDetail}
                   onSet={quickSet}
                   canSetStatic={canSetStatic}
@@ -814,14 +789,34 @@ export function App() {
                   onDownload={handleDownload}
                   emptyTitle={t('discover.noMatches')}
                   emptyBody={t(activeSource?.supportsSearch || facets.items.length ? 'discover.trySearch' : 'discover.trySource')}
-                  emptyAction={searchError ? <Button variant="primary" onClick={() => { void loadPage(1, true) }}>{t('action.retry')}</Button> : undefined}
+                  failure={discovery.error && (
+                    <div className="pk-empty-state wh-source-error" role="alert">
+                      <Icon name={discovery.error === 'discover.network' ? 'offline' : 'alert'} size={34} />
+                      <strong className="pk-empty-title">{t('discover.unavailable', { source: activeSource?.name ?? activeSourceId })}</strong>
+                      <p className="pk-empty-hint">{t(discovery.error)}</p>
+                      <div className="wh-source-actions">
+                        <Button variant="primary" onClick={discovery.retry}>{t('action.retry')}</Button>
+                        {fallbackSource && <Button onClick={() => applySource(fallbackSource)}>
+                          <span>{t('discover.switchTo', { source: fallbackSource.name })}</span>
+                        </Button>}
+                      </div>
+                    </div>
+                  )}
                 />
               </>
             )}
           </div>
         ) : null}
 
-        {nav === 'library' ? (
+        {inLibrary && !libraryData && (
+          <div className="wh-view">
+            {loadingLibrary ? <Loading label={t('state.loading')} /> : (
+              <EmptyState error title={t('state.error')} action={<Button variant="primary" onClick={refreshLibrary}>{t('action.retry')}</Button>} />
+            )}
+          </div>
+        )}
+
+        {nav === 'library' && libraryData ? (
           <div className="wh-view">
             {folder?.path && <div className="wh-library-head">
               <div>
@@ -853,7 +848,7 @@ export function App() {
           </div>
         ) : null}
 
-        {nav === 'favorites' ? (
+        {nav === 'favorites' && libraryData ? (
           <div className="wh-view">
             <WallpaperGrid
               items={favoriteGrid}
@@ -895,6 +890,7 @@ export function App() {
             folder={folder}
             sources={sources}
             rotation={rotationSettings}
+            rotationState={rotationState}
             capabilities={capabilities}
             scripts={scripts}
             diagnostics={diagnostics}
@@ -927,6 +923,8 @@ export function App() {
         entry={detail}
         sourceName={detail ? sourceNames[detail.item.sourceId] : undefined}
         t={t}
+        multiMonitor={Boolean(capabilities?.static.multiMonitor)}
+        globalFit={capabilities?.platform === 'win32'}
         displays={capabilities?.static.multiMonitor ? capabilities.displays : []}
         fits={fits}
         defaultFit={defaultFit}
@@ -942,8 +940,8 @@ export function App() {
 
       <ConfirmDialog
         open={Boolean(confirm)}
-        title={t('dialog.deleteTitle')}
-        body={t('dialog.deleteBody')}
+        title={t(confirm?.kind === 'script' ? 'dialog.removeScript' : 'dialog.deleteTitle')}
+        body={t(confirm?.kind === 'script' ? 'dialog.removeScriptBody' : 'dialog.deleteBody')}
         confirmLabel={t('action.remove')}
         cancelLabel={t('action.cancel')}
         danger
@@ -951,7 +949,15 @@ export function App() {
         onConfirm={() => { void handleConfirm() }}
         onClose={() => setConfirm(null)}
       >
-        {confirm?.kind === 'remove' ? <p className="wh-hint">{confirm.entry.item.title}</p> : null}
+        {confirm?.kind === 'remove' ? (
+          <>
+            <p className="wh-hint">{confirm.entry.library?.displayPath || confirm.entry.item.title}</p>
+            <label className="wh-switch-row">
+              {t('action.deleteFile')}
+              <Switch checked={confirm.deleteFile} disabled={busy} onCheckedChange={deleteFile => setConfirm({ ...confirm, deleteFile })} />
+            </label>
+          </>
+        ) : null}
         {confirm?.kind === 'script' ? <p className="wh-hint">{confirm.script.name}</p> : null}
       </ConfirmDialog>
 
@@ -971,15 +977,4 @@ export function App() {
     </div>
     </TooltipProvider>
   )
-}
-
-function dedupeGrid(items: GridItem[]): GridItem[] {
-  const seen = new Set<string>()
-  const result: GridItem[] = []
-  for (const item of items) {
-    if (seen.has(item.key)) continue
-    seen.add(item.key)
-    result.push(item)
-  }
-  return result
 }

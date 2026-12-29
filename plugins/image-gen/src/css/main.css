@@ -1,7 +1,7 @@
 /**
  * main.css — AI 生图业务样式。
  *
- * 结构：会话栏（可折叠）+ 主舞台（chat / library）+ 输入卡。
+ * 结构：创作工具 + 可折叠的历史会话 + 会话、灵感或预览库。
  * 视觉约定：
  * - 单一强调色（宿主 --accent），协议类型用文字徽标而非三色圆点，避免多强调色打架。
  * - 表面靠底色分层（bg 下沉 / surface 抬升），描边只用于真实分隔与可点目标。
@@ -59,15 +59,16 @@ body {
   font-family: var(--ig-font);
 }
 
+/* 快捷窗口没有工具栏，仍由主舞台占满窗口。 */
+.ig-app:has(> .ig-studio-nav) {
+  --ig-tools-w: 62px;
+  grid-template-columns: var(--ig-tools-w) minmax(0, 1fr);
+}
 @media (width > 760px) {
-  .ig-app:has(> .ig-rail) { grid-template-columns: var(--ig-rail-w) minmax(0, 1fr); }
-  .ig-app[data-rail-collapsed] { grid-template-columns: 0 minmax(0, 1fr); }
-  .ig-app[data-rail-collapsed] .ig-rail {
-    width: 0;
-    min-width: 0;
-    overflow: hidden;
-    visibility: hidden;
+  .ig-app:has(> .ig-studio-nav):not([data-rail-collapsed]) {
+    grid-template-columns: var(--ig-tools-w) var(--ig-rail-w) minmax(0, 1fr);
   }
+  .ig-app[data-rail-collapsed] .ig-rail { display: none; }
 }
 
 /* ============================================================
@@ -187,38 +188,6 @@ body {
   position: relative;
 }
 
-/* —— 顶栏 —— */
-.ig-topbar {
-  display: flex;
-  align-items: center;
-  gap: var(--pk-space-2);
-  padding: 0 var(--pk-space-3);
-  min-height: 44px;
-  border-bottom: 1px solid var(--ig-line);
-  flex: none;
-}
-.ig-topbar-spacer { flex: 1; }
-.ig-topbar-divider {
-  width: 1px;
-  height: 18px;
-  flex: none;
-  background: var(--ig-line);
-}
-
-/* 首屏骨架：与最终布局同形状，不用转圈 */
-.ig-skel {
-  display: block;
-  border-radius: var(--ig-r-control);
-  background: linear-gradient(100deg,
-    color-mix(in srgb, var(--ig-text) 7%, transparent) 30%,
-    color-mix(in srgb, var(--ig-text) 13%, transparent) 50%,
-    color-mix(in srgb, var(--ig-text) 7%, transparent) 70%);
-  background-size: 220% 100%;
-  animation: ig-shimmer 1.6s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) { .ig-skel { animation: none; } }
-:root[data-anim='low'] .ig-skel { animation: none; }
-
 /* 渠道状态与设置入口分开，窄窗允许截断较长的模型名。 */
 .ig-provider-status {
   display: inline-flex;
@@ -263,20 +232,10 @@ body {
   text-transform: uppercase;
 }
 
-/* 工具态（会话栏已收起 / 模板菜单已开）：只用中性底，不与强调色抢注意力 */
+/* 工具态（模板菜单已开）：只用中性底，不与强调色抢注意力 */
 .ig-icon-btn[data-on] {
   color: var(--ig-text);
   background: color-mix(in srgb, var(--ig-text) 8%, transparent);
-}
-
-.ig-view-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pk-space-1);
-}
-.ig-view-switch .ig-icon-btn[data-on] {
-  color: var(--ig-accent);
-  background: var(--ig-accent-soft);
 }
 
 /* ============================================================
@@ -427,27 +386,8 @@ body {
   border-radius: var(--ig-r-card);
   background: var(--ig-paper-2);
 }
-.ig-shimmer {
-  width: 56px;
-  height: 56px;
-  flex: none;
-  border-radius: var(--ig-r-control);
-  background: linear-gradient(100deg,
-    color-mix(in srgb, var(--ig-text) 7%, transparent) 30%,
-    color-mix(in srgb, var(--ig-text) 14%, transparent) 50%,
-    color-mix(in srgb, var(--ig-text) 7%, transparent) 70%);
-  background-size: 220% 100%;
-  animation: ig-shimmer 1.6s ease-in-out infinite;
-}
-@keyframes ig-shimmer {
-  from { background-position: 130% 0; }
-  to { background-position: -90% 0; }
-}
-@media (prefers-reduced-motion: reduce) { .ig-shimmer { animation: none; } }
-:root[data-anim='low'] .ig-shimmer { animation: none; }
-
 .ig-running-info { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.6; }
-.ig-running-title { color: var(--ig-text); font-weight: 500; }
+.ig-running-title { display: block; color: var(--ig-text); font-weight: 500; }
 .ig-running-sub {
   color: var(--ig-muted);
   font-family: var(--ig-mono);
@@ -455,33 +395,6 @@ body {
   font-variant-numeric: tabular-nums;
   margin-top: 3px;
 }
-
-/* 停止：明确的可点目标，不用细边框小方块 */
-.ig-stop-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--pk-space-1);
-  height: var(--pk-control-size);
-  padding: 0 var(--pk-space-2);
-  border: 1px solid var(--ig-line);
-  border-radius: var(--ig-r-control);
-  background: var(--ig-paper);
-  color: var(--ig-text);
-  font: inherit;
-  font-size: 12px;
-  min-height: 0;
-  cursor: pointer;
-  transition: border-color var(--ig-speed) var(--ig-ease), background-color var(--ig-speed) var(--ig-ease);
-}
-.ig-stop-btn:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--danger, #b44c50) 55%, var(--ig-line));
-  color: var(--danger, #b44c50);
-}
-.ig-stop-btn:active:not(:disabled) { transform: scale(.96); }
-/* 只放图标时收成方钮：高度与文字态一致，宽度按方形给，避免右侧留一条空内边距 */
-.ig-stop-btn.ig-stop-btn--icon { width: var(--pk-control-size); padding: 0; gap: 0; }
 
 /* —— 取消 / 失败 —— */
 .ig-cancelled {
@@ -725,11 +638,7 @@ body {
 .ig-welcome-mark {
   display: grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
   margin-bottom: 4px;
-  border-radius: var(--ig-r-card);
-  background: var(--ig-accent-soft);
   color: var(--ig-accent);
 }
 .ig-welcome-title {
@@ -1034,10 +943,10 @@ body {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: var(--pk-control-size-lg);
-  height: var(--pk-control-size-lg);
+  width: 76px;
+  height: 32px;
   padding: 0;
-  min-height: 0;
+  font: inherit;
   border: 1px solid transparent;
   border-radius: var(--ig-r-control);
   background: var(--ig-accent);
@@ -1134,7 +1043,6 @@ body {
   min-height: 0;
 }
 .ig-tpl-manage:hover { color: var(--ig-text); }
-.ig-tpl-empty { padding: 12px; color: var(--ig-muted); font-size: 12px; line-height: 1.7; }
 
 /* 整窗拖入遮罩 */
 .ig-drop-mask {
@@ -1186,7 +1094,11 @@ body {
   background: var(--pk-glass-popover);
   border-bottom: 1px solid var(--ig-line);
 }
+.ig-library-head .pk-select-trigger { min-width: 0; }
+.ig-library-provider { flex: 0 1 168px; }
+.ig-library-model { flex: 0 1 148px; }
 .ig-lib-count {
+  white-space: nowrap;
   color: var(--ig-muted);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
@@ -1241,19 +1153,6 @@ body {
 }
 :root[data-anim='low'] .ig-lib-cell img { transition: none; }
 :root[data-anim='low'] .ig-lib-cell:hover img { transform: none; }
-
-.ig-lib-skel {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg,
-    color-mix(in srgb, var(--ig-text) 6%, transparent) 30%,
-    color-mix(in srgb, var(--ig-text) 12%, transparent) 50%,
-    color-mix(in srgb, var(--ig-text) 6%, transparent) 70%);
-  background-size: 220% 100%;
-  animation: ig-shimmer 1.6s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) { .ig-lib-skel { animation: none; } }
-:root[data-anim='low'] .ig-lib-skel { animation: none; }
 
 .ig-lib-veil {
   position: absolute;
@@ -1540,24 +1439,15 @@ body:has(.ig-set-dialog) .pk-select-pop {
    与下方「新增渠道」等区块级按钮的右缘对齐（原先缩进 13px）。 */
 .ig-prov-acts { display: flex; gap: 4px; flex: none; margin-right: -13px; }
 
-.ig-spin {
-  width: 13px;
-  height: 13px;
-  flex: none;
-  border: 1.5px solid color-mix(in srgb, var(--ig-text) 18%, transparent);
-  border-top-color: var(--ig-accent);
-  border-radius: 50%;
-  animation: ig-spin .7s linear infinite;
-}
-@keyframes ig-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ig-spin { animation-duration: 2s; } }
-
 /* 分区：抽屉式编辑区，避免「列表 + 表单」挤在一起 */
 .ig-form-section {
   margin-top: 18px;
   padding-top: 16px;
   border-top: 1px solid var(--ig-line);
 }
+.ig-set-section > .ig-form-section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.ig-set-section > .pk-empty-state + .ig-form-section,
+.ig-prov-list:has(> .pk-empty-state) + .ig-form-section { margin-top: 8px; padding-top: 0; border-top: 0; }
 .ig-form-section-head {
   display: flex;
   align-items: center;
@@ -1978,13 +1868,13 @@ body:has(.ig-set-dialog) .pk-select-pop {
   /* 默认隐藏在窗口外，不再用负 margin：既不占位也不拦截点击 */
   .ig-rail {
     position: fixed;
-    inset: 0 auto 0 0;
+    inset: 5px auto 5px calc(var(--ig-tools-w) + 5px);
     z-index: 40;
-    width: min(290px, 84vw);
+    width: min(290px, calc(100vw - var(--ig-tools-w) - 40px));
     background: var(--pk-glass-popover);
     backdrop-filter: var(--pk-glass-blur);
     box-shadow: var(--pk-glass-shadow);
-    transform: translateX(-100%);
+    transform: translateX(calc(-100% - var(--ig-tools-w) - 5px));
     visibility: hidden;
     transition: transform var(--ig-speed) var(--ig-ease), visibility var(--ig-speed);
   }
@@ -1996,7 +1886,7 @@ body:has(.ig-set-dialog) .pk-select-pop {
   .ig-app:not([data-rail-collapsed]) .ig-rail-scrim {
     display: block;
     position: fixed;
-    inset: 0;
+    inset: 0 0 0 calc(var(--ig-tools-w) + 5px);
     z-index: 39;
     border: none;
     padding: 0;
@@ -2031,6 +1921,7 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
    灵感页（InspirationView）：示例图瀑布流 + 筛选 + 一键带入
    ============================================================ */
 .ig-insp {
+  container: ig-inspiration / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -2038,56 +1929,40 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   height: 100%;
 }
 .ig-insp > .pk-empty-state { min-height: 0; overflow: auto; }
-/* 顶部工具条：标题与来源 / 筛选 / 搜索 / 计数 */
+/* 来源和搜索常驻，模型或配方分类随来源在同一菜单内切换。 */
 .ig-insp-bar {
   flex: none;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 8px;
   padding: 10px clamp(12px, 2vw, 20px);
 }
-.ig-insp-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ig-text);
+.ig-insp-source.pk-select-trigger { min-width: 0; flex: 0 0 110px; }
+.ig-insp-bar .ig-act-btn { flex: none; height: var(--pk-control-size); }
+.ig-insp-filter { position: relative; }
+.ig-insp-filter svg { display: block; }
+.ig-insp-badge {
+  position: absolute;
+  inset: -5px -4px auto auto;
+  min-width: 15px;
+  line-height: 15px;
+  font-size: 10px;
+  border-radius: 10px;
+  color: var(--accent-contrast, white);
+  background: var(--ig-accent);
 }
-.ig-insp-title svg { color: var(--ig-accent); }
-.ig-insp-source {
-  margin-left: 4px;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--ig-muted);
-  text-decoration: none;
-  border-bottom: 1px dashed var(--ig-line);
+.pk-menu.pk-menu-radix.ig-insp-menu {
+  max-height: min(460px, var(--radix-dropdown-menu-content-available-height, calc(100dvh - 24px)));
+  overflow-y: auto;
 }
-.ig-insp-source:hover { color: var(--ig-accent); border-bottom-color: var(--ig-accent); }
-.ig-insp-filters { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--ig-r-control); background: var(--ig-paper-2); }
-.ig-insp-chip {
-  min-height: 24px;
-  padding: 2px 10px;
-  border: 1px solid transparent;
-  border-radius: calc(var(--ig-r-control) - 3px);
-  background: transparent;
-  color: var(--ig-muted);
-  font: inherit;
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.ig-insp-chip:hover { color: var(--ig-text); background: color-mix(in srgb, var(--ig-text) 6%, transparent); }
-.ig-insp-chip[aria-pressed='true'] { background: color-mix(in srgb, var(--ig-accent) 16%, transparent); color: var(--ig-text); font-weight: 600; }
 .ig-insp-search {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 180px;
-  max-width: 280px;
-  flex: 1 1 200px;
-  min-height: 28px;
+  min-width: 0;
+  max-width: 440px;
+  flex: 1;
+  height: var(--pk-control-size);
   padding: 0 8px;
   border: 1px solid var(--ig-line);
   border-radius: var(--ig-r-control);
@@ -2098,7 +1973,7 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
 .ig-insp-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ig-text); font: inherit; font-size: 12.5px; }
 .ig-insp-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .ig-insp-search button { display: inline-grid; place-items: center; padding: 0; border: 0; background: none; color: var(--ig-muted); cursor: pointer; }
-.ig-insp-count { font-size: 11.5px; color: var(--ig-muted); font-variant-numeric: tabular-nums; }
+.ig-insp-count { margin-left: auto; white-space: nowrap; font-size: 11.5px; color: var(--ig-muted); font-variant-numeric: tabular-nums; }
 
 /* 瀑布流：滚动容器 + 若干「列容器」。列数与每张卡片进哪一列由 useMasonry 按实际高度算，
    这里只负责排版。之前试过纯 CSS 的两种写法，都不成立：
@@ -2115,17 +1990,6 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
 }
 .ig-insp-columns { display: flex; align-items: flex-start; }
 .ig-insp-column { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
-/* 首次进入的骨架屏：只求和成品观感接近，用 Grid 即可 */
-.ig-insp-skeleton {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  padding: 16px clamp(12px, 2vw, 20px) 24px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 14px;
-  align-content: start;
-}
 .ig-insp-card {
   position: relative;
   display: block;
@@ -2141,8 +2005,7 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
 .ig-insp-card:hover,
 .ig-insp-card:focus-visible { border-color: color-mix(in srgb, var(--ig-text) 22%, var(--ig-line)); box-shadow: var(--ig-shadow-2); transform: translateY(-1px); }
 .ig-insp-card:focus-visible { outline: 2px solid transparent; outline-offset: 0; box-shadow: var(--ig-shadow-2), 0 0 0 3px var(--ig-accent-soft); }
-/* 图片区：加载中按 1:1 占位（示例图多为方图，估得越准、首次分配越接近最终排布），
-   图片取回后切到原始比例，卡片高度随之变化并重新上报给瀑布流。 */
+/* 等高图框让横图、竖图和加载失败时的标题位置一致。 */
 .ig-insp-fig {
   position: relative;
   display: block;
@@ -2151,12 +2014,11 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   overflow: hidden;
   background: var(--ig-sunken);
 }
-.ig-insp-fig .ig-lib-skel { display: block; width: 100%; height: 100%; border-radius: 0; }
 .ig-insp-fig img { display: block; width: 100%; height: auto; }
-.ig-insp-fig[data-state='failed'] { aspect-ratio: 4 / 3; }
+.ig-insp-card .ig-insp-fig img { height: 100%; object-fit: contain; }
 .ig-insp-fig-failed { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11.5px; color: var(--ig-muted); }
 .ig-insp-card-body { padding: 9px 11px 10px; }
-.ig-insp-card-title { margin: 0; font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--ig-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ig-insp-card-title { margin: 0; font-size: 12.5px; font-weight: 500; line-height: 1.4; color: var(--ig-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; height: 2.8em; overflow: hidden; }
 .ig-insp-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; }
 .ig-insp-model {
   font-size: 10.5px;
@@ -2211,8 +2073,17 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
 /* 窄窗：工具条换行、瀑布流收窄内边距（列数由 useMasonry 按容器宽度自算） */
 @media (max-width: 860px) {
   .ig-insp-bar { padding: 8px 16px; }
-  .ig-insp-masonry, .ig-insp-skeleton { padding: 12px 16px 20px; }
-  .ig-insp-search { max-width: none; background: var(--pk-glass-field); }
+  .ig-insp-masonry { padding: 12px 16px 20px; }
+  .ig-insp-search { max-width: none; }
+}
+@container ig-inspiration (max-width: 550px) {
+  .ig-insp-bar { gap: 5px; padding-inline: 10px; }
+  .ig-insp-caption { display: none; }
+  .ig-insp-source.pk-select-trigger { flex-basis: 90px; }
+  .ig-insp-bar .ig-act-btn { width: 28px; padding: 0; }
+}
+@container ig-inspiration (max-width: 410px) {
+  .ig-insp-count { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ig-insp-card, .ig-insp-card-acts { transition: none; }
@@ -2220,19 +2091,8 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
 }
 
 /* ============================================================
-   配方：分类行、详情里的槽位表单与署名
+   配方：详情里的槽位表单与署名
    ============================================================ */
-/* 分类行是第二行工具条：去掉顶边距、与上一行贴紧；分类多时横向滚动而不是折成三四行 */
-.ig-insp-bar.ig-insp-bar-sub {
-  padding-top: 0;
-  padding-bottom: 8px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.ig-insp-bar.ig-insp-bar-sub::-webkit-scrollbar { display: none; }
-.ig-insp-bar.ig-insp-bar-sub .ig-insp-chip { flex: none; }
-
 /* 配方详情比案例集宽一点：要放槽位表单 */
 .pk-dialog-content.ig-insp-detail.ig-recipe-detail { width: min(640px, 92vw); max-width: min(640px, 92vw); }
 /* 摘要不是「注意事项」，用中性色而不是案例集 note 的警示黄 */

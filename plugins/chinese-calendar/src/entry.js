@@ -1,4 +1,5 @@
 /** 托盘只读节日表和缓存。打开日历时再加载界面、天气与节假日联网刷新。 */
+import '@enest/plugin-kit/loading.css'
 import { calendarCard } from './tray.mjs'
 
 const api = window.enest || window.zapi
@@ -12,7 +13,7 @@ async function showCalendar(request) {
   if (disposed || unmount) return
   const root = document.getElementById('root')
   if (!root) throw new Error('日历缺少页面容器')
-  root.textContent = '正在加载中国日历…'
+  root.innerHTML = '<div class="pk-loading-state is-overlay" role="status">正在加载中国日历…</div>'
   view ??= import('./view.js').catch(error => {
     view = undefined
     if (!disposed) root.textContent = '加载失败，请重新打开中国日历'

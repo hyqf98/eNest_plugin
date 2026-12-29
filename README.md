@@ -123,7 +123,9 @@
 
 ## 🚀 快速开始
 
-**前置**：[Node.js ≥ 22.12](https://nodejs.org)、eNest 宿主（开发模式运行中）。
+**静态模板**。复制 [templates/notes](templates/notes/) 到自己的开发目录，在 eNest 的「设置 → 开发者」点「＋」选择 `notes/`，再点「启动调试」。保存网页后自动重载，免装 npm 依赖。[其他构建工具与调试方式](docs/developer/debug.md)
+
+**官方仓工程**。准备 [Node.js ≥ 22.12](https://nodejs.org) 和 eNest 宿主。
 
 构建 JVM 洞察或全部插件还需要 Java 11 或更高版本的开发工具，构建脚本调用 javac 和 jar 生成采集程序。
 
@@ -134,7 +136,7 @@ npm install
 npm run dev --workspace calculator
 ```
 
-在 eNest 的「开发测试」中选择 `plugins/calculator` 源码文件夹即可加载。开发服务未运行时，壳子会自动执行 `npm run dev` 拉起并管理进程（忘关/退出时自动回收）；端口被占用时自动改用空闲端口。
+在「设置 → 开发者」中选择 `plugins/calculator`，点击「启动调试」。已有服务会被复用。省略上面的 `npm run dev` 时，宿主会按需启动服务并处理端口冲突。
 
 - 插件内 `F12 / ⌘⌥I / Ctrl+Shift+I` 开关 DevTools，`⌘R` 重载。
 - 声明 `development.main` 的插件，端口须与 `package.json` 的 `scripts.dev` 一致，且不与其他插件重复。

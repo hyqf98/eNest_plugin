@@ -30,29 +30,39 @@ export const brewAdapter: PackageManagerAdapter = {
     return cachedPrefix
   },
 
-  async listInstalled(): Promise<PmItem[]> {
-    const outdatedMap = new Map<string, boolean>()
-    try {
-      const outdated = await run('brew', ['outdated', '--json=v2'], { timeoutMs: 120_000 })
-      if (outdated.ok) {
-        const parsed = JSON.parse(outdated.stdout) as BrewJson
-        for (const item of [...parsed.formulae ?? [], ...parsed.casks ?? []]) outdatedMap.set(item.name, true)
-      }
-    } catch { /* outdated probe best-effort */ }
+  async listInstalled(options): Promise<PmItem[]> {
     const items: PmItem[] = []
-    // formula 与 cask 分两批拿，输出更小更稳
+    // --versions 已按行输出，避免与 -1 混用。版本更新经 pm.outdated 单独查询，列表只读本机。
     for (const [type, flag] of [['formula', '--formula'], ['cask', '--cask']] as const) {
-      try {
-        const result = await run('brew', ['list', '-1', '--versions', flag], { timeoutMs: 120_000 })
-        if (!result.ok) continue
-        for (const line of result.stdout.split(/\r?\n/)) {
-          const trimmed = line.trim()
-          if (!trimmed) continue
-          const [name, ...versions] = trimmed.split(/\s+/)
-          if (!name) continue
-          items.push({ name, version: versions[versions.length - 1], type, outdated: outdatedMap.get(name) || undefined })
+      const result = await run('brew', ['list', '--versions', flag], { timeoutMs: 120_000 })
+      if (!result.ok) {
+        const reason = result.stderr.trim().slice(0, 300) || '请检查 Homebrew 是否可用后重试'
+        // 第三方源受限时 Homebrew 可能拒绝加载整批版本信息。仅查询本机包名，不改变源的信任设置。
+        const names = await run('brew', ['list', '-1', flag], { timeoutMs: 30_000 })
+        if (names.ok) {
+          for (const name of names.stdout.split(/\r?\n/)) {
+            if (name.trim()) items.push({ name: name.trim(), type, note: '无法读取版本：' + reason })
+          }
+          continue
         }
-      } catch { /* cask branch may be empty */ }
+        const message = `brew list ${flag} 失败：${reason}`
+        if (!options) throw new Error(message)
+        // 两种包独立读取，一方报错时保留另一方的清单，前端提示结果不完整。
+        options.onWarning(message)
+        continue
+      }
+      for (const line of result.stdout.split(/\r?\n/)) {
+        const [name, ...versions] = line.trim().split(/\s+/)
+        if (name) items.push({ name, version: versions.at(-1), type })
+      }
+    }
+    // 旧调用仍随列表返回升级标记；新版界面先画列表，再异步补齐标记。
+    if (!options?.deferOutdated && items.length) {
+      const updates = await brewAdapter.outdated().catch(() => [])
+      const keys = new Set(updates.map(item => `${item.type}:${item.name}`))
+      for (const item of items) {
+        if (keys.has(`${item.type}:${item.name}`)) item.outdated = true
+      }
     }
     return items.sort((a, b) => a.name.localeCompare(b.name))
   },
@@ -151,7 +161,7 @@ export const brewAdapter: PackageManagerAdapter = {
   },
 
   async detail(): Promise<EnvDetail> {
-    const instance = { id: 'pm:brew', family: 'pm', label: 'Homebrew' }
+    const instance = { id: 'pm:brew', family: 'pm', label: 'Homebrew', binPath: which('brew') ?? undefined }
     const usage = []
     try {
       const cellar = await run('brew', ['--cellar'], { timeoutMs: 30_000 })
@@ -159,8 +169,12 @@ export const brewAdapter: PackageManagerAdapter = {
       const cache = await run('brew', ['--cache'], { timeoutMs: 30_000 })
       if (cache.ok && cache.stdout.trim()) usage.push({ label: '下载缓存', path: cache.stdout.trim(), bytes: await dirSize(cache.stdout.trim()) })
       const prefix = await brewAdapter.prefix?.()
-      if (prefix) usage.push({ label: 'prefix', path: prefix, bytes: await dirSize(prefix) })
+      if (prefix) {
+        const includesCellar = cellar.ok && cellar.stdout.trim().startsWith(prefix + '/')
+        const label = includesCellar ? '安装目录（含 Cellar）' : '安装目录'
+        usage.unshift({ label, path: prefix, bytes: await dirSize(prefix) })
+      }
     } catch { /* brew missing */ }
-    return { instance, diskUsage: usage, extra: [`brew: ${which('brew') ?? '未找到'}`] }
+    return { instance, diskUsage: usage, extra: [`brew: ${instance.binPath ?? '未找到'}`] }
   }
 }

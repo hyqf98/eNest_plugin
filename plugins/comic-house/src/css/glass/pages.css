@@ -12,7 +12,6 @@
 .ch-detail-meta h2 { margin-bottom: var(--glass-space-2); font-size: var(--glass-text-xl); font-weight: var(--glass-weight-bold); letter-spacing: -0.035em; line-height: 1.2; }
 .ch-detail-meta p { margin: 2px 0; font-size: var(--glass-text-base); }
 .ch-detail-desc { margin-top: var(--glass-space-2); font-size: var(--glass-text-base); line-height: 1.65; color: var(--text-2); }
-.ch-detail-desc:not(.is-open)::after { background: linear-gradient(transparent, var(--surface)); }
 #root .ch-app .ch-desc-toggle { margin-top: 2px; padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: var(--glass-text-sm); cursor: pointer; }
 #root .ch-app .ch-desc-toggle:hover { text-decoration: underline; }
 .ch-detail-actions { gap: var(--glass-space-2); margin-top: var(--glass-space-3); }
@@ -46,6 +45,7 @@
 
 .ch-sources { gap: var(--glass-space-4); max-width: 760px; }
 .ch-src-card { gap: var(--glass-space-3); }
+.ch-repo-title { display: flex; align-items: center; gap: 10px; }
 .ch-src-card h3 { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); letter-spacing: -0.01em; }
 .ch-src-name { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
 .ch-src-meta, .ch-note, .ch-src-count, .ch-timeline-count { font-size: var(--glass-text-sm); }
@@ -59,7 +59,7 @@
 .ch-mine-grid { gap: var(--glass-space-4); }
 .ch-timeline, .ch-history { gap: var(--glass-space-5); }
 .ch-timeline-group { gap: var(--glass-space-3); }
-.ch-mine-head { margin-bottom: var(--glass-space-3); }
+.ch-mine-head { position: relative; z-index: 4; }
 
 /* ── 设置页 ───────────────────────────────────────────────── */
 
@@ -131,25 +131,8 @@
 .ch-cover-viewer img { border-radius: var(--glass-radius); }
 .ch-reader-page-error { font-size: var(--glass-text-base); color: var(--text-2); }
 .ch-reader-page-reason { font-size: var(--glass-text-sm); }
-.ch-reader-loading { font-size: var(--glass-text-base); color: var(--text-2); }
 .ch-reader-error { font-size: var(--glass-text-base); }
 .ch-reader-error-detail { border-radius: var(--glass-radius-sm); font-size: var(--glass-text-sm); }
 .ch-cover-hint { font-size: var(--glass-text-sm); }
 
-/* ── 全局加载态 ───────────────────────────────────────────── */
-
-.ch-loading { gap: var(--glass-space-3); padding: var(--glass-space-6) var(--glass-space-5); }
-.ch-loading-badge {
-  width: 52px;
-  height: 52px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-md);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 44%),
-    color-mix(in srgb, var(--accent) 12%, transparent);
-  box-shadow: var(--glass-shadow-soft);
-}
-.ch-loading-text { font-size: var(--glass-text-base); color: var(--text-2); }
-.ch-error { border-radius: var(--glass-radius-sm); font-size: var(--glass-text-base); }
-.ch-agg-status, .ch-agg-failed { font-size: var(--glass-text-sm); color: var(--text-2); }
-.ch-empty { font-size: var(--glass-text-base); color: var(--text-2); }
+.ch-agg-failed { font-size: var(--glass-text-sm); color: var(--text-2); }

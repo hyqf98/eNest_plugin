@@ -1,5 +1,5 @@
 /** 监控页：30s 轮询 overview（自动刷新默认关，用户开了才跑），指标卡从 metricsSpec 描述符渲染并带流体折线（最近 12 个采样）；采样存 api.session；quick 模式禁自动轮询 */
-import { chip, el, emptyState, escapeHtml, simpleGrid, overviewNotes } from '@mw/components.js'
+import { chip, el, loadingBar, emptyState, escapeHtml, simpleGrid, overviewNotes } from '@mw/components.js'
 import { brokerHealth, createMetricCharts } from '@mw/metricCharts.js'
 import { metricsSpecOf } from '@mw/kinds.js'
 import { metricCard, metricSpecs } from '@mw/components/metrics.js'
@@ -15,10 +15,11 @@ export default {
     let timer = null
     let destroyed = false
     let pending = false
+    let deferred = false
     let autoOn = false // quick 模式默认关
     let series = {} // key → number[]（最近 MAX_SAMPLES 个采样）
 
-    const loading = el('div', { class: 'loading-bar' })
+    const loading = loadingBar('采集监控数据')
     const statusText = el('span', { class: 'request-status', role: 'status' })
 
     /* —— 自动刷新开关 + 手动刷新 —— */
@@ -42,7 +43,9 @@ export default {
       autoSwitch.setAttribute('aria-checked', String(on))
       if (timer) { clearInterval(timer); timer = null }
       if (on) {
-        timer = setInterval(() => sample(false), POLL_MS)
+        timer = setInterval(() => {
+          if (!document.hidden && ctx.isVisible()) void sample(false)
+        }, POLL_MS)
         sample(false)
       }
       persist()
@@ -73,13 +76,15 @@ export default {
 
     async function sample(manual) {
       if (destroyed || pending) return
+      deferred = false
       pending = true
       refresh.disabled = true
-      if (loading.parentNode !== root) root.insertBefore(loading, body)
+      if ((manual || !body.childElementCount) && loading.parentNode !== root) root.insertBefore(loading, body)
       try {
         const started = performance.now()
-        const ov = await api.mw('overview', { sessionKey: ctx.sessionKey })
+        const ov = await (ctx.readOverview?.() ?? api.mw('overview', { sessionKey: ctx.sessionKey }))
         if (destroyed) return
+        if (!ov) { deferred = true; return }
         ctx.reportLatency(performance.now() - started)
         pushSample(ov)
         renderData(ov)
@@ -95,6 +100,7 @@ export default {
         } else api.toast(err?.message || String(err), 'error')
       } finally {
         pending = false
+        if (deferred && ctx.isVisible()) queueMicrotask(() => sample(false))
         refresh.disabled = false
         loading.remove()
       }
@@ -187,6 +193,7 @@ export default {
     }
 
     restore().then(() => { if (!autoOn && !Object.values(series).some(values => values.length)) sample(false) })
+    this.resume = () => { if (deferred && ctx.isVisible()) void sample(false) }
     this.__cleanup = () => {
       destroyed = true
       if (timer) { clearInterval(timer); timer = null }

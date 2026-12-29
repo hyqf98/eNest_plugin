@@ -19,6 +19,7 @@ import {
   groupRows,
   parseReplacement,
   replaceAll,
+  applyReplacement,
   diffSegments,
 } from '../js/core.mjs'
 
@@ -228,10 +229,18 @@ export function App() {
   /* ── 替换 diff（等价原 renderReplace） ── */
   const replaceView = useMemo(() => {
     const text = result.text
-    if (!matches.length) return '<span class="empty-note">有匹配结果后展示替换 diff。</span>'
+    if (!matches.length) return '<span class="pk-empty-state is-compact"><span>匹配后可预览替换结果</span></span>'
     const parts = parseReplacement(debounced.replacement)
-    const after = replaceAll(matches, parts, text)
-    const segments = diffSegments(text, after)
+    // 逐处计算差异，保留两次匹配间的原文和零宽匹配处的插入位置。
+    const segments = []
+    let cursor = 0
+    for (const match of matches) {
+      if (cursor < match.index) segments.push({ type: 'same', value: text.slice(cursor, match.index) })
+      const next = applyReplacement(parts, match, text)
+      segments.push(...diffSegments(match.text, next))
+      cursor = match.end
+    }
+    if (cursor < text.length) segments.push({ type: 'same', value: text.slice(cursor) })
     return segments
       .map((s) => (s.type === 'same' ? esc(s.value) : s.type === 'ins' ? `<ins>${esc(s.value)}</ins>` : `<del>${esc(s.value)}</del>`))
       .join('')
@@ -269,6 +278,7 @@ export function App() {
   const onTemplateClick = useCallback((e) => {
     const item = e.target.closest('[data-tpl]')
     if (!item) return
+    setCompactPane('input')
     setPattern(item.dataset.tpl)
     setDebounced((prev) => ({ ...prev, pattern: item.dataset.tpl }))
     if (item.dataset.sample) {
@@ -308,22 +318,6 @@ export function App() {
 
   return (
     <main className="regex-app" data-compact-pane={compactPane}>
-      <header className="topbar">
-        <div className="regex-pane-switch" role="group" aria-label="当前面板">
-          <UI.Button size="sm" pressed={compactPane === 'input'} onClick={() => setCompactPane('input')}>编辑</UI.Button>
-          <UI.Button size="sm" pressed={compactPane === 'result'} onClick={() => setCompactPane('result')}>匹配结果{matches.length ? ` (${matches.length})` : ''}</UI.Button>
-        </div>
-        <div className="toolbar">
-          <button id="toggle-snippets" type="button" className="shell-only" aria-expanded={snippetsOpen} onClick={() => setSnippetsOpen((v) => !v)}>
-            模板库
-          </button>
-          <button id="toggle-sheet" type="button" className="shell-only" aria-expanded={sheetOpen} onClick={() => setSheetOpen((v) => !v)}>
-            速查表
-          </button>
-          <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-        </div>
-      </header>
-
       <div className="workbench">
         {/* 左栏：模板库 + 表达式 + 标志位 + 替换 */}
         <section className="pane pane-input" aria-label="表达式与选项">
@@ -421,9 +415,7 @@ export function App() {
                 }}
                 onChange={() => {}}
               />
-              {/* 行内动作换图标：复制结果与输入框同一行，图标 28px 方块和输入框高度齐平。 */}
-              <button id="copy-result" type="button" className="pk-iconbtn" disabled={!matches.length || previewPending} onClick={copyResult}
-                aria-label="复制结果" title="复制结果" dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+              <UI.Button id="copy-result" size="sm" variant="ghost" disabled={!matches.length || previewPending} onClick={copyResult}>复制替换结果</UI.Button>
             </div>
             <div
               id="replace-output"
@@ -458,21 +450,21 @@ export function App() {
             tabIndex={0}
             aria-label="匹配高亮预览"
             onClick={onHighlightClick}
-            dangerouslySetInnerHTML={{ __html: highlightHtml || '<p class="pk-empty-state">暂无测试文本</p>' }}
+            dangerouslySetInnerHTML={{ __html: highlightHtml || '<p class="pk-empty-state is-compact"><span>暂无测试文本</span></p>' }}
           ></div>
 
           <div className="result-split">
             <section className="result-panel">
               <h2>
                 匹配列表 <span id="match-badge" className="badge">{matches.length ? String(matches.length) : ''}</span>
-                <button className="pk-iconbtn pk-iconbtn--sm" type="button" title="每行复制一条匹配文本" aria-label="复制全部匹配"
+                <UI.Button className="copy-matches" size="sm" variant="ghost" title="每行复制一条匹配文本"
                   disabled={!matches.length || previewPending}
                   onClick={() => kitRef.current.copy(matches.map(match => match.text).join('\n')).catch(error => kitRef.current.toast(error.message, 'error'))}
-                  dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
+                >复制全部匹配</UI.Button>
               </h2>
               <ol id="match-list" className="match-list" ref={matchListRef}>
                 {!matches.length ? (
-                  <li className="pk-empty-state">
+                  <li className="pk-empty-state is-compact">
                     <p className="pk-empty-title">暂无匹配</p>
                     <p className="pk-empty-hint">{result.source ? '检查表达式或标志位。' : '输入正则表达式，或从模板库选择。'}</p>
                   </li>
@@ -503,7 +495,7 @@ export function App() {
               </h2>
               <div id="groups" className="groups" dangerouslySetInnerHTML={groupsView.html ? { __html: groupsView.html } : undefined}>
                 {groupsView.hint && (
-                  <div className="pk-empty-state">
+                  <div className="pk-empty-state is-compact">
                     <p className="pk-empty-title">暂无分组</p>
                     <p className="pk-empty-hint">{groupsView.hint}</p>
                   </div>
@@ -513,6 +505,28 @@ export function App() {
           </div>
         </section>
       </div>
+
+      {/* 小窗通过匹配计数进入结果页。桌面双栏下两页同时可见，只保留辅助工具。 */}
+      <footer className="regex-tools">
+        <UI.Button size="sm" className="regex-pane-switch" onClick={() => setCompactPane(compactPane === 'input' ? 'result' : 'input')}>
+          {compactPane === 'input' ? <>
+            {result.source && !error && !previewPending ? '查看结果（' + matches.length + '）' : '查看结果'}
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronRight', 14) }} />
+          </> : <>
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronLeft', 14) }} />
+            返回编辑
+          </>}
+        </UI.Button>
+        <UI.Button id="toggle-snippets" size="sm" variant="ghost" className="shell-only" aria-label="模板库" title="模板库"
+          aria-controls="snippets" aria-expanded={snippetsOpen} onClick={() => setSnippetsOpen(v => !v)}>
+          模板库
+        </UI.Button>
+        <UI.Button id="toggle-sheet" size="sm" variant="ghost" className="shell-only" aria-label="速查表" title="速查表"
+          aria-controls="sheet" aria-expanded={sheetOpen} onClick={() => setSheetOpen(v => !v)}>
+          速查表
+        </UI.Button>
+        <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+      </footer>
 
       {/* 模板库抽屉（桌面形态） */}
       <aside

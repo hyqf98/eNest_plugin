@@ -72,22 +72,6 @@ header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-d
 .status[data-kind="error"] { color: var(--danger, #b44c50); }
 .status[data-kind="busy"] { color: var(--muted); }
 
-/* ── 搜索进度条：2px 定高，不参与布局跳动 ── */
-.search-progress {
-  flex: none; height: 2px; margin: 0 var(--search-inset); border-radius: 999px;
-  overflow: hidden; opacity: 0; transition: opacity 160ms ease;
-}
-.search-progress[data-active="true"] { opacity: 1; }
-.search-progress > span {
-  display: block; height: 100%; width: 40%; border-radius: inherit;
-  background: var(--accent, #3579dd);
-  animation: progress-slide 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-@keyframes progress-slide {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(350%); }
-}
-
 /* ── 工作区：结果列 + 预览列 ── */
 .workspace { display: grid; grid-template-columns: minmax(285px, 1.12fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; gap: 10px; padding: 2px var(--search-inset) 10px; }
 .results-col { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -156,36 +140,6 @@ mark {
   font-weight: 700; border-radius: 4px; padding: 0 1px;
 }
 
-/* ── 骨架加载：与真实行同形，出结果时位置不跳 ── */
-.skeleton-list { display: flex; flex-direction: column; gap: 2px; padding: 2px 0; }
-.skeleton-row {
-  display: grid; grid-template-columns: 26px minmax(0, 1fr) auto;
-  align-items: center; gap: 10px; padding: 8px 10px;
-  animation: skeleton-in 220ms ease both;
-  animation-delay: calc(var(--i, 0) * 34ms);
-}
-@keyframes skeleton-in { from { opacity: 0; } }
-.skeleton-lines { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.skeleton-block {
-  display: block; border-radius: 4px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--muted) 10%, transparent) 0%,
-    color-mix(in srgb, var(--muted) 20%, transparent) 50%,
-    color-mix(in srgb, var(--muted) 10%, transparent) 100%
-  );
-  background-size: 220% 100%;
-  animation: skeleton-shimmer 1.35s ease-in-out infinite;
-}
-@keyframes skeleton-shimmer {
-  0% { background-position: 120% 0; }
-  100% { background-position: -80% 0; }
-}
-.skeleton-icon { width: 20px; height: 20px; border-radius: 8px; }
-.skeleton-name { height: 11px; width: min(64%, 260px); }
-.skeleton-where { height: 8px; width: min(42%, 180px); }
-.skeleton-meta { width: 74px; height: 9px; }
-
 /* ── 预览列：唯一的面板级色块，无描边 ── */
 #preview {
   display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 14px 16px; min-width: 0; border-radius: 10px;
@@ -216,24 +170,16 @@ dialog p { font-size: 13px; color: var(--muted); line-height: 1.8; overflow-wrap
 html[data-mode="quick"] .app .workspace { grid-template-columns: minmax(0, 1fr); padding: 0 8px 6px; gap: 0; }
 html[data-mode="quick"] .results-col { padding-inline-end: 44px; }
 html[data-mode="quick"] .app { --search-inset: 8px; }
-html[data-mode="quick"] .search-progress { margin: 0 8px; }
 html[data-mode="quick"] .row { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; padding: 6px 8px; border-radius: 6px; animation-delay: calc(var(--i, 0) * 16ms); }
 html[data-mode="quick"] .row .name { font-size: 13px; }
 html[data-mode="quick"] .row .meta { max-inline-size: min(27vw, 12em); overflow: hidden; text-overflow: ellipsis; }
 html[data-mode="quick"] .row-actions { display: none; }
-html[data-mode="quick"] .skeleton-row { grid-template-columns: 22px minmax(0, 1fr); }
-html[data-mode="quick"] .skeleton-meta { display: none; }
 
 /* 动效档位与系统降级 */
-html[data-anim="low"] .row,
-html[data-anim="low"] .skeleton-row { animation: none; }
-html[data-anim="low"] .skeleton-block,
-html[data-anim="low"] .search-progress > span { animation: none; }
-html[data-anim="low"] .search-progress { transition: none; }
+html[data-anim="low"] .row { animation: none; }
 html[data-anim="high"] .row { animation-duration: 210ms; }
 @media (prefers-reduced-motion: reduce) {
-  .row, .skeleton-row, .skeleton-block, .search-progress > span { animation: none; }
-  .search-progress { transition: none; }
+  .row { animation: none; }
 }
 
 /* 窄容器折叠预览列 */

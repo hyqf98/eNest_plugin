@@ -111,6 +111,7 @@ export async function boot() {
       const ed = currentEditor()
       if (!ed) return
       updateSessionEditorSql(ed, sql, cursor)
+      rt.ui.renderPrimaryAction()
       rt.ui.renderEditorTabs()
       rt.ui.syncDockFromGrid()
     },
@@ -172,6 +173,8 @@ export async function boot() {
     }
   })
 
+  // 侧栏构造时即读取折叠偏好并渲染连接树，必须等本地档案恢复。
+  await loadAll()
   rt.side = new SidePanel(rt.dom.side, {
     onNewConnection: () => rt.ui.openConnectionForm(),
     onRequestDialog: (options) => rt.ui.requestDialog(options),
@@ -236,8 +239,7 @@ export async function boot() {
     return ret
   }
 
-  // 壳子件（状态栏 / 右竖条 / 分隔条）不依赖宿主存储，先于业务加载创建：
-  // 浏览器直开或 storage 不可用时，四区骨架仍完整可见，业务加载失败只影响业务部分。
+  // 状态栏与连接树共用刚恢复的会话和界面偏好。
   rt.statusBar = createStatusBar(rt.dom.statusbar, {
     openSettings: () => rt.workbench?.navigate('settings'),
     toggleRight: () => rt.ui.toggleRightPanel(),
@@ -270,7 +272,6 @@ export async function boot() {
   bindResizers()
   bindChrome()
 
-  await loadAll()
   initAiLauncher({ onError: error => rt.ui.showLocalToast('AI 助手加载失败：' + (error?.message || error), 'warn') })
   initWorkspace()
   await loadDialects()
@@ -303,7 +304,15 @@ export async function boot() {
     connect: () => toggleConnect(false),
     selectConnection: async (id) => { await onConnectionAction(id, 'connect'); if (!currentConnected()) throw new Error('连接未成功，请检查连接配置') },
     switchDatabase,
-    resetLayout: () => { rt.ui.applySidebarCollapsed(false); rt.dom.app?.style.setProperty('--side-w', '236px'); rt.dom.rightPanel.style.width = '280px'; rt.dom.bottom.style.height = '300px'; state.ui.bottomHidden = false; setUiPref('bottomHidden', false); setUiPref('bottomRatio', null); rt.ui.applyBottomVisibility() }
+    resetLayout: () => {
+      rt.ui.applySidebarCollapsed(!!state.ui.sidebarCollapsed)
+      rt.dom.app?.style.setProperty('--side-w', state.ui.leftWidth + 'px')
+      rt.dom.rightPanel.style.width = state.ui.rightWidth + 'px'
+      const height = rt.dom.bottom.closest('.ide-workspace').clientHeight - 8
+      rt.dom.bottom.style.height = (state.ui.bottomRatio ? Math.round(height * state.ui.bottomRatio) : state.ui.bottomHeight) + 'px'
+      rt.ui.applyBottomVisibility()
+      rt.ui.renderRightPanel()
+    }
   })
   await rt.workbench.initialize()
   if (rt.workbench.mode === 'shell' && state.ui.rightOpen && ['ai', 'library'].includes(rt.rightMode)) {

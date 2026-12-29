@@ -2,7 +2,7 @@
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
 
 export function tableMarkup(columns, rows, empty) {
-  if (!rows?.length) return `<div class="wb-empty">${esc(empty)}</div>`
+  if (!rows?.length) return `<div class="pk-empty-state is-compact"><span>${esc(empty)}</span></div>`
   return `<div class="wb-table-wrap"><table class="wb-table"><thead><tr>${columns.map((column) => `<th>${esc(column.name || column)}${column.unit ? ` <small>${esc(column.unit)}</small>` : ''}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td title="${esc(cell)}">${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 }
 

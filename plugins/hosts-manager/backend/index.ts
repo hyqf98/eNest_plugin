@@ -32,21 +32,29 @@ async function readSystem(): Promise<unknown> {
 /* ---------------- 写入 ---------------- */
 
 /** 「系统当前」的直接保存：把页面上的任意一段内容原样写进系统 hosts。 */
-async function saveSystem(rawContent: unknown): Promise<WriteResult> {
+async function saveSystem(rawContent: unknown, expected: unknown): Promise<WriteResult & { stale?: boolean }> {
   const content = requireContent(rawContent)
   const scope = currentScope()
   const confirmed = await confirmWithUser('写入系统 hosts 文件', '把当前编辑的内容写进系统 hosts 文件。', `文件：${hostsPath()}`)
   if (!confirmed) return { ok: false, cancelled: true, message: '已取消' }
   if (!scope.isCurrent()) return { ok: false, message: '插件实例已变化' }
+  if (typeof expected !== 'string' || await readHosts(hostsPath()) !== expected) {
+    return { ok: false, stale: true, message: '系统内容已变化，请重新核对并确认写入。' }
+  }
+  if (!scope.isCurrent()) return { ok: false, message: '插件实例已变化' }
   return writeToHosts(content)
 }
 
 /** 切换环境：把「环境 + 公共」拼好的内容写进系统 hosts。 */
-async function apply(rawContent: unknown): Promise<WriteResult> {
+async function apply(rawContent: unknown, expected: unknown): Promise<WriteResult & { stale?: boolean }> {
   const content = requireContent(rawContent)
   const scope = currentScope()
   const confirmed = await confirmWithUser('切换 hosts 环境', '把所选环境的内容写入系统 hosts 文件，整个文件会被替换。', `文件：${hostsPath()}`)
   if (!confirmed) return { ok: false, cancelled: true, message: '已取消' }
+  if (!scope.isCurrent()) return { ok: false, message: '插件实例已变化' }
+  if (typeof expected !== 'string' || await readHosts(hostsPath()) !== expected) {
+    return { ok: false, stale: true, message: '系统内容已变化，请重新核对并确认写入。' }
+  }
   if (!scope.isCurrent()) return { ok: false, message: '插件实例已变化' }
   return writeToHosts(content)
 }
@@ -57,8 +65,8 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
   switch (method) {
     case 'snapshot': return snapshot()
     case 'readSystem': return readSystem()
-    case 'saveSystem': return saveSystem(args[0])
-    case 'apply': return apply(args[0])
+    case 'saveSystem': return saveSystem(args[0], args[1])
+    case 'apply': return apply(args[0], args[1])
     default: throw new Error(`未知后端方法：${method}`)
   }
 }

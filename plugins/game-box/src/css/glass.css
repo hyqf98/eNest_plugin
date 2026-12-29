@@ -14,7 +14,6 @@
 .gh-empty i { display: flex; color: var(--text-3, #82888b); }
 .gh-empty .pk-empty-title { font-size: var(--glass-text-md); }
 .gh-empty .pk-empty-hint { color: var(--text-2, #666c70); }
-.gh-boot .gh-skeleton-hint { background: transparent; margin: 0; }
 .gh-detail > .gh-error { align-self: center; }
 .gh-detail-main > .gh-panel + .gh-panel { padding-top: var(--glass-space-3); }
 
@@ -27,8 +26,7 @@ html[data-pk-glass] .gh-detail-title {
   font-weight: var(--glass-weight-semibold);
 }
 
-html[data-pk-glass] .gh-carousel,
-html[data-pk-glass] .gh-carousel-empty-wrap {
+html[data-pk-glass] .gh-carousel {
   border-radius: var(--glass-radius-md);
 }
 
@@ -67,10 +65,10 @@ html[data-pk-glass] .gh-detail-side h3 {
 
 /* ── 9. 对话框与表单 ─────────────────────────────────────── */
 
-html[data-pk-glass] .gh-dialog {
+html[data-pk-glass] #root .gh-dialog {
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-dialog-radius);
-  background: var(--pk-glass-popover);
+  background: linear-gradient(var(--pk-glass-popover), var(--pk-glass-popover)), Canvas;
   box-shadow: 0 18px 48px rgb(0 0 0 / 18%);
   backdrop-filter: var(--pk-glass-blur);
 }

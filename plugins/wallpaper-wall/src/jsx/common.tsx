@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { MediaType, WallpaperFit, EngineState, DownloadPhase, EngineInstallPhase } from '../shared/contracts'
 import { formatBytes } from '../shared/contracts'
 import { pkIconPaths } from '@enest/plugin-kit/icons'
-import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Tooltip } from '../ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle } from '../ui'
 import type { I18nKey } from '../i18n'
 
 export type IconName =
@@ -10,11 +10,11 @@ export type IconName =
   | 'chevron-left' | 'chevron-right'
   | 'refresh' | 'external' | 'trash' | 'close' | 'chevron' | 'check' | 'info'
   | 'image' | 'video' | 'gif' | 'web' | 'alert' | 'engine' | 'upload' | 'link' | 'stop' | 'menu'
-  | 'wallpaper'
+  | 'wallpaper' | 'sidebar' | 'filter' | 'clock' | 'code' | 'offline'
 
-/* 图标统一走共享表：24 视图框、1.7 描边、圆头圆角。
-   共享表里没有的三个（视频、动态网页、引擎）按同规格补在本地。 */
+/* 图标优先走共享表，业务图标沿用同一视图框、描边和圆角。 */
 const localPaths: Partial<Record<IconName, ReactNode>> = {
+  offline: <path d="M3 3l18 18M9.6 5.3A6.5 6.5 0 0 1 19 10.4a4 4 0 0 1 1.8 6.7M6 7.4a6.5 6.5 0 0 0-1 3.3A4 4 0 0 0 6 18.5h11.5" />,
   video: <><rect x="3" y="6" width="12.5" height="12" rx="2.5" /><path d="m15.5 10.5 5.5-3v9l-5.5-3Z" /></>,
   web: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.7 5.5 3.7 8.5s-1.2 5.9-3.7 8.5c-2.5-2.6-3.7-5.5-3.7-8.5s1.2-5.9 3.7-8.5Z" /></>,
   engine: <><rect x="3.5" y="7.5" width="12" height="9" rx="2" /><path d="M7.5 7.5V4h5v3.5M7.5 16.5V20h5v-3.5M15.5 10H20M15.5 14H20" /></>,
@@ -23,6 +23,7 @@ const localPaths: Partial<Record<IconName, ReactNode>> = {
 }
 
 const alias: Partial<Record<IconName, keyof typeof pkIconPaths>> = {
+  sidebar: 'sidebar', filter: 'filter', clock: 'clock', code: 'code',
   search: 'search', download: 'download', star: 'star', play: 'play', settings: 'settings', folder: 'folder',
   refresh: 'refresh', external: 'external', trash: 'trash', close: 'close', 'chevron-left': 'chevronLeft',
   'chevron-right': 'chevronRight', check: 'check', info: 'info', image: 'image', upload: 'upload', link: 'link',
@@ -50,18 +51,15 @@ export function Icon({ name, size = 16, className = '', filled = false }: { name
   )
 }
 
-export function Spinner({ label }: { label?: string }) {
-  return (
-    <span className="wh-spinner" role="status" aria-live="polite">
-      <span className="wh-spinner-ring" aria-hidden="true" />
-      {label ? <span>{label}</span> : null}
-    </span>
-  )
+export function Loading({ label }: { label?: string }) {
+  if (label) return <span className="pk-loading-state" role="status">{label}</span>
+  return <span className="enest-runner" aria-hidden="true" />
 }
 
 export function EmptyState({ title, body, action, error = false }: { title: string; body?: string; action?: ReactNode; error?: boolean }) {
   return (
     <div className="pk-empty-state" role={error ? 'alert' : action ? undefined : 'status'}>
+      {error && <Icon name="alert" size={28} />}
       <strong className="pk-empty-title">{title}</strong>
       {body ? <p className="pk-empty-hint">{body}</p> : null}
       {action}
@@ -103,14 +101,27 @@ export function Field({ label, hint, children, wide = false }: { label: string; 
   )
 }
 
-export function Section({ title, description, action, children }: { title: string; description?: string; action?: ReactNode; children: ReactNode }) {
+export function SettingRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <section className="wh-section">
-      <header className="wh-section-head">
-        <div>
-          <h2>{title}</h2>
-          {description ? <p>{description}</p> : null}
-        </div>
+    <div className="wh-setting-row">
+      <span className="wh-setting-label">{label}</span>
+      <div className="wh-setting-control">{children}</div>
+    </div>
+  )
+}
+
+// 设置和引擎共用卡片标题及右侧操作位，行内控件统一靠右。
+export function Section({ title, icon, action, children, className = '' }: {
+  title: string
+  icon: IconName
+  action?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <section className={'wh-settings-section ' + className}>
+      <header className="wh-section-bar">
+        <h2><Icon name={icon} size={17} />{title}</h2>
         {action}
       </header>
       {children}
@@ -160,9 +171,9 @@ export function ConfirmDialog({
 export function ProgressBar({ percent, label }: { percent?: number; label?: string }) {
   const value = Math.max(0, Math.min(100, percent ?? 0))
   return (
-    <div className="wh-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} aria-label={label}>
-      <span style={{ width: `${value}%` }} />
-    </div>
+    <div className="enest-progress" role="progressbar" aria-label={label}
+      aria-valuenow={percent == null ? undefined : Math.round(value)} data-indeterminate={percent == null}
+      style={{ '--enest-progress': `${value}%` } as CSSProperties} />
   )
 }
 
@@ -217,10 +228,8 @@ export function bytes(value?: number): string {
 
 export function IconButton({ icon, label, onClick, disabled, variant }: { icon: IconName; label: string; onClick?: () => void; disabled?: boolean; variant?: string }) {
   return (
-    <Tooltip content={label}>
-      <Button className="wh-icon-btn" aria-label={label} title={label} onClick={onClick} disabled={disabled} variant={variant}>
-        <Icon name={icon} />
-      </Button>
-    </Tooltip>
+    <Button className="wh-icon-btn" aria-label={label} title={label} onClick={onClick} disabled={disabled} variant={variant}>
+      <Icon name={icon} />
+    </Button>
   )
 }

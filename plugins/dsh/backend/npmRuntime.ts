@@ -1,130 +1,72 @@
-/** 在用户机器上检测 npm 并把 @deepseek-ai/dsh 安装进插件数据目录。 */
+/** 只把 npm 的安装结果交给 DSH。缓存和日志随本次安装目录一起清理。 */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { delimiter } from 'node:path'
-import { tmpdir } from 'node:os'
-import { emitDshEvent, getRuntimeScope, type PluginRuntimeScope } from '@backend/runtimeContext'
+import { existsSync } from 'node:fs'
+import { basename, delimiter, dirname, isAbsolute, join } from 'node:path'
+import { backendContext, emitDshEvent, type PluginRuntimeScope } from '@backend/runtimeContext'
 import { ownDshChild } from '@backend/dshRuntimeService'
-import type { DshWorkbenchEvent } from '@backend/contracts/dsh-workbench'
 
-const NPM_HOST_TIMEOUT_MS = 30_000
 const NPM_INSTALL_TIMEOUT_MS = 15 * 60 * 1000
 
-function emit(pluginId: string, event: DshWorkbenchEvent): void { emitDshEvent(pluginId, event) }
-function assertCurrent(scope: PluginRuntimeScope): void {
-  if (!scope.isCurrent() || scope.signal.aborted) throw new Error('plugin runtime is closing; DSH operation cancelled')
-}
-
-export interface NpmRuntimeTool {
-  executable: string
-  baseArgs: string[]
-  version: string
-}
-
-function runCaptured(executable: string, args: string[], scope: PluginRuntimeScope, timeoutMs: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
-    const owned = ownDshChild('com.github.eNest.dsh', child)
-    let stdout = '', stderr = '', settled = false
-    const timer = setTimeout(() => {
-      if (settled) return
-      settled = true; owned.stop()
-      reject(new Error(`npm 命令超时（${Math.round(timeoutMs / 1000)}s）`))
-    }, timeoutMs)
-    timer.unref()
-    child.stdout?.on('data', chunk => { stdout += String(chunk) })
-    child.stderr?.on('data', chunk => { stderr += String(chunk) })
-    child.once('error', error => {
-      if (settled) return
-      settled = true; clearTimeout(timer)
-      reject(new Error(`无法启动 npm（${(error as NodeJS.ErrnoException).code ?? 'spawn'}）`))
-    })
-    child.once('close', code => {
-      if (settled) return
-      settled = true; clearTimeout(timer)
-      if (code === 0) resolve(stdout)
-      else reject(new Error(`npm 退出码 ${code ?? 'null'}: ${stderr.trim().slice(-400) || stdout.trim().slice(-400)}`))
-    })
-  })
-}
-
-function npmExecutableFromPath(): { executable: string; baseArgs: string[] } | null {
-  const command = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-  const candidates = new Set<string>()
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    if (!dir) continue
-    candidates.add(join(dir, command))
-    if (process.platform !== 'win32') candidates.add(join(dir, 'npm'))
-  }
-  // Electron 主进程环境通常没有 shell 守护的 .cmd 解析，Windows 上必须经 shell 或直接调 node npm-cli.js。
+function npmCommand(env: NodeJS.ProcessEnv): { executable: string; args: string[] } {
+  const dirs = (env.PATH ?? '').split(delimiter).filter(isAbsolute)
   if (process.platform === 'win32') {
-    const cli = [process.env.npm_execpath, join(process.execPath, '..', 'node_modules/npm/bin/npm-cli.js')]
-      .find(file => typeof file === 'string' && file.endsWith('npm-cli.js') && existsSync(file))
-    if (cli) return { executable: process.execPath, baseArgs: [cli] }
+    // Windows 无法直接 spawn .cmd。使用 Node.js 运行 npm 自带脚本，避免拼接命令行。
+    const candidates = dirs.map(dir => join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js'))
+    const current = env.npm_execpath
+    if (current && isAbsolute(current) && basename(current) === 'npm-cli.js') candidates.push(current)
+    const cli = candidates.find(file => existsSync(file))
+    if (cli) {
+      const node = dirs.map(dir => join(dir, 'node.exe')).find(file => existsSync(file))
+      if (!node) env.ELECTRON_RUN_AS_NODE = '1'
+      return { executable: node ?? backendContext().appExecPath, args: [cli] }
+    }
+  } else {
+    // 从访达启动时通常缺少本机安装的 Node.js 路径，npm 的脚本也需要该路径。
+    if (process.platform === 'darwin') {
+      dirs.push('/opt/homebrew/bin', '/usr/local/bin')
+      env.PATH = [...new Set(dirs)].join(delimiter)
+    }
+    const executable = dirs.map(dir => join(dir, 'npm')).find(file => existsSync(file))
+    if (executable) return { executable, args: [] }
   }
-  for (const candidate of candidates) {
-    try { if (existsSync(candidate)) return { executable: candidate, baseArgs: [] } } catch { /* keep scanning */ }
-  }
-  return null
+  throw new Error('未找到 npm，请安装带 npm 的 Node.js 并重新打开 eNest')
 }
 
-/** 检测本机 npm；找不到时返回 null 由调用方给出可操作的错误。 */
-export async function detectNpmRuntimeTool(scope: PluginRuntimeScope): Promise<NpmRuntimeTool | null> {
-  const found = npmExecutableFromPath()
-  if (!found) return null
-  const version = (await runCaptured(found.executable, [...found.baseArgs, '--version'], scope, NPM_HOST_TIMEOUT_MS)).trim()
-  if (!/^\d+(\.\d+)*/.test(version)) throw new Error(`npm --version 输出无法识别: ${version.slice(0, 60)}`)
-  return { ...found, version }
-}
-
-/**
- * 在暂存目录执行 npm install，成功后由调用方原子提升为 data runtime 目录。
- * npm 自身处理平台原生依赖与注册表镜像（用户 .npmrc 生效）。
- */
 export async function npmInstallRuntime(
   pluginId: string, version: string, staging: string, scope: PluginRuntimeScope
 ): Promise<void> {
-  const tool = await detectNpmRuntimeTool(scope)
-  if (!tool) throw new Error('未在系统 PATH 中找到 npm；请安装 Node.js（含 npm）后重试')
-  assertCurrent(scope)
-  emit(pluginId, { type: 'runtime-progress', phase: 'download-start', detail: `npm install @deepseek-ai/dsh@${version}` })
-  const work = mkdtempSync(join(tmpdir(), 'enest-dsh-npm-'))
-  let output = ''
+  if (!scope.isCurrent()) throw new Error('插件已关闭，安装已取消')
+  const work = dirname(staging)
+  const env = { ...process.env, npm_config_update_notifier: 'false' }
+  const command = npmCommand(env)
+  // 直接运行软件包的 lib/bin.js，省去迁移数据目录时可能失效的 .bin 命令链接。
+  const args = [
+    ...command.args, 'install', `@deepseek-ai/dsh@${version}`, '--global=false', '--omit=dev', '--no-audit', '--no-fund',
+    '--no-bin-links', '--loglevel=error', '--prefix', staging, '--cache', join(work, 'npm-cache'), '--logs-dir', join(work, 'npm-logs')
+  ]
+  emitDshEvent(pluginId, { type: 'runtime-progress', phase: 'download-start', detail: `正在下载 DSH v${version}` })
+  const child = spawn(command.executable, args, { cwd: work, env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+  const owned = ownDshChild(pluginId, child)
+  let stderr = ''
+  child.stderr.on('data', chunk => { stderr = (stderr + String(chunk)).slice(-4096) })
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    await new Promise<void>((resolve, reject) => {
-      const args = [...tool.baseArgs, 'install', `@deepseek-ai/dsh@${version}`, '--omit=dev', '--no-audit', '--no-fund',
-        '--loglevel=error', `--prefix=${staging}`]
-      const child = spawn(tool.executable, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
-        cwd: work, env: { ...process.env, npm_config_update_notifier: 'false' } })
-      const owned = ownDshChild(pluginId, child)
-      let stderr = '', settled = false
-      child.stdout?.on('data', chunk => { output += String(chunk) })
-      child.stderr?.on('data', chunk => { output += String(chunk); stderr += String(chunk) })
-      const timer = setTimeout(() => {
-        if (settled) return
-        settled = true; owned.stop()
-        reject(new Error(`npm install 超时（15 分钟）`))
-      }, NPM_INSTALL_TIMEOUT_MS)
-      timer.unref()
-      child.once('error', error => {
-        if (settled) return
-        settled = true; clearTimeout(timer)
-        reject(new Error(`无法启动 npm（${(error as NodeJS.ErrnoException).code ?? 'spawn'}）`))
-      })
-      child.once('close', code => {
-        if (settled) return
-        settled = true; clearTimeout(timer)
-        if (code === 0) resolve()
-        else reject(new Error(`npm install 失败（退出码 ${code ?? 'null'}）: ${stderr.trim().slice(-400)}`))
-      })
+    const completed = new Promise<number | null>((resolve, reject) => {
+      child.once('error', reject)
+      child.once('close', code => resolve(code))
     })
-    assertCurrent(scope)
-    if (!existsSync(join(staging, 'node_modules', '@deepseek-ai', 'dsh', 'package.json'))) {
-      throw new Error(`npm install 完成 but 未生成 @deepseek-ai/dsh（npm 输出: ${output.trim().slice(-300)}）`)
+    const code = await Promise.race([completed, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('安装超过 15 分钟，请检查网络后重试')), NPM_INSTALL_TIMEOUT_MS)
+      timer.unref()
+    })])
+    if (!scope.isCurrent()) throw new Error('插件已关闭，安装已取消')
+    if (code !== 0) {
+      const detail = stderr.replace(/(https?:\/\/)[^\s/@]+:[^\s/@]+@/gi, '$1***@').trim().slice(-400)
+      throw new Error(`npm 安装失败（退出码 ${code}）\n${detail}`)
     }
   } finally {
-    rmSync(work, { recursive: true, force: true })
+    if (timer) clearTimeout(timer)
+    if (!owned.exited) owned.stop()
+    await owned.waitForExit()
   }
-  emit(pluginId, { type: 'runtime-progress', phase: 'extract', detail: '安装完成，校验 runtime 布局' })
 }

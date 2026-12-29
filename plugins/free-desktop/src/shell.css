@@ -1,46 +1,69 @@
-/* 自由桌面外壳：顶部标签 + 两个面板，桌面面板铺满剩余高度。 */
+/* 工作区铺满窗口。切换器跟桌面工具或画布操作共用一个浮层。 */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-#root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+#root, .fd-panel { height: 100%; min-height: 0; }
+.fd-studio {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 5px;
+  border: 1px solid var(--pk-glass-edge);
+  border-radius: 16px;
+}
+#desk .studio-tools { display: contents; }
+#desk .studio-tools strong { padding-inline: 5px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+#desk:has(.dock:not([hidden])[data-side="top"]) .fd-studio { top: 74px; }
+#desk:has(.dock:not([hidden])[data-side="left"]) .fd-studio { left: 74px; max-width: calc(100% - 86px); }
+#desk:has(.dock:not([hidden])[data-side="right"]) .fd-studio { max-width: calc(100% - 86px); }
 .fd-tabs {
-  flex: none; display: flex; gap: 4px; padding: 6px clamp(12px, 2vw, 20px);
-  background: var(--pk-glass-panel);
+  flex: none; display: flex; gap: 3px;
   color: var(--text, CanvasText);
 }
-.fd-tabs button {
-  appearance: none; border: 1px solid transparent; background: transparent;
-  font: inherit; cursor: pointer; padding: 7px 14px;
-  border-radius: 9px; color: var(--text-2, color-mix(in srgb, currentColor 78%, transparent));
+.fd-studio .fd-tabs { border-right: 1px solid var(--pk-glass-edge); padding-right: 6px; }
+.canvas-head .fd-tabs {
+  padding: 4px; border-radius: 15px; border: 1px solid var(--pk-glass-edge);
+  background: var(--pk-glass-popover); box-shadow: var(--pk-glass-shadow);
 }
-.fd-tabs button:hover { background: var(--pk-action-hover); }
-.fd-tabs button[aria-selected="true"] {
-  color: var(--accent-contrast, #fff);
-  background: var(--accent);
+#root .fd-tabs button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  appearance: none; border: 0; background: transparent;
+  font: inherit; font-size: 13px; cursor: pointer; padding: 6px 11px;
+  border-radius: 10px; color: var(--text-2, CanvasText);
+}
+#root .fd-tabs button:hover { background: var(--pk-action-hover); }
+#root .fd-tabs button[aria-selected="true"] {
+  color: color-mix(in srgb, var(--accent) 76%, var(--text));
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   font-weight: 600;
 }
-.fd-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.fd-panel { flex: 1; min-height: 0; position: relative; }
+#root .fd-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fd-panel { position: relative; }
 .fd-panel[hidden] { display: none; }
 .fd-panel[data-panel="desktop"] #desk { height: 100%; }
 .fd-panel[data-panel="canvas"] { overflow: auto; }
+.fd-panel[data-panel="canvas"] #canvas { height: 100%; }
 
 /* 仅让默认桌面透出宿主背景，指定壁纸和小组件仍按桌面配置绘制。 */
 #root #desk {
   background: var(--desk-theme-surface, transparent) var(--wallpaper, none) center / cover;
 }
-#desk :is(.studio-tools, .dock, .picker, .notice, .desk-preferences) {
+#desk :is(.fd-studio, .dock, .picker, .notice, .desk-preferences) {
   background: var(--desk-theme-surface, var(--pk-glass-popover));
   border-color: var(--pk-glass-edge);
   backdrop-filter: var(--pk-glass-blur);
   box-shadow: var(--pk-glass-shadow);
 }
-#desk .empty { background: transparent; border: 0; box-shadow: none; }
 #desk .studio-tools button[hidden] { display: none; }
 #desk .desk-preferences { max-height: calc(100dvh - 20px); max-width: calc(100vw - 20px); overflow: auto; }
 @media (max-height: 450px), (max-width: 680px) {
-  #root .fd-tabs { padding: 3px 8px; }
-  #root .fd-tabs button { padding: 4px 14px; }
-  #desk .studio-tools { top: 5px; left: 6px; max-width: calc(100% - 12px); gap: 3px; padding: 3px; }
+  #root .fd-tabs button { padding: 4px 7px; gap: 4px; font-size: 12px; }
+  #desk .fd-studio { top: 5px; left: 6px; max-width: calc(100% - 12px); gap: 3px; padding: 4px; }
   #desk .studio-tools button { font-size: 12px; padding-inline: 7px; }
   #desk .dock { padding: 3px; }
   #desk .card header { padding: 3px 7px; }

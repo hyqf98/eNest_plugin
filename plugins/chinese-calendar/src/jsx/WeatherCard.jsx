@@ -6,8 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_CITIES, roundTemp } from '../services/weatherModel.js'
 import { searchCities } from '../services/weather.js'
 import { logDebug, errorText } from '@enest/plugin-kit/log'
-import { Cloud, Grip, Plus, Refresh, Search, X, ArrowUp, ArrowDown } from './icons.jsx'
-import { pkIcon } from '@enest/plugin-kit/icons'
+import { Grip, Plus, Search, X, ArrowUp, ArrowDown } from './icons.jsx'
 
 /** 城市行：拖把 + 名称 + 当前温度；拖拽排序，方向键微调 */
 function CityRow({ city, weather, active, error, onPick, onRemove, onMove, onDragStart, onDragOver, onDrop }) {
@@ -88,7 +87,7 @@ export function WeatherCard({ store, enabled, onEnabledChange }) {
   // 无城市且面板未打开：只显示空入口；打开后走下面的完整渲染，才能添加第一个城市
   if (snap.cities.length === 0 && !open) return (
     <button type="button" className="wx-empty" onClick={() => { setAdding(true); show() }} title="添加城市查看天气">
-      <Cloud /><span>添加天气</span>
+      <span>添加城市</span>
     </button>
   )
 
@@ -101,7 +100,7 @@ export function WeatherCard({ store, enabled, onEnabledChange }) {
           <span className="wx-name">{snap.cities[0]?.name}</span>
         </button>
       ) : (
-        <button type="button" className="wx-empty" aria-expanded={open} onClick={scheduleHide}><Cloud /><span>添加天气</span></button>
+        <button type="button" className="wx-empty" aria-expanded={open} onClick={scheduleHide}><span>添加城市</span></button>
       )}
       {open && (
         <div className="wx-pop" role="dialog" aria-label="天气" data-input-context="overlay">
@@ -129,7 +128,7 @@ export function WeatherCard({ store, enabled, onEnabledChange }) {
                     ))}
                   </div>
                 )}
-                {search.trim().length >= 2 && !searching && results.length === 0 && <div className="wc-none">没有找到「{search.trim()}」</div>}
+                {search.trim().length >= 2 && !searching && results.length === 0 && <div className="pk-empty-state is-compact"><span>没有找到「{search.trim()}」</span></div>}
                 {limitHit && <div className="wc-none">最多添加 {MAX_CITIES} 个城市</div>}
               </div>
             )}
@@ -138,9 +137,7 @@ export function WeatherCard({ store, enabled, onEnabledChange }) {
           {currentError && !current && (
             <div className="wx-error">
               <span>{currentError}</span>
-              {/* 错误条只有一行高，重试就是重新拉一次天气：改成图标，跟条内其他刷新动作一致。 */}
-              <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={() => store.refresh(currentId)}
-                aria-label="重试" title="重试" dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
+              <button type="button" className="pk-btn" onClick={() => store.refresh(currentId)}>重试</button>
             </div>
           )}
           {current && (
@@ -176,7 +173,7 @@ export function WeatherCard({ store, enabled, onEnabledChange }) {
           )}
           <div className="wx-foot">
             <span>Open-Meteo · {snap.cities.length}/{MAX_CITIES}</span>
-            <button type="button" className="wc-refresh" aria-label="刷新天气" onClick={() => store.refreshAll({ force: true })}><Refresh /></button>
+            <button type="button" className="wc-refresh" aria-label="刷新天气" onClick={() => store.refreshAll({ force: true })}>刷新天气</button>
           </div>
         </div>
       )}

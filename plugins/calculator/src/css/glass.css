@@ -220,3 +220,26 @@
   .calculation .keypad .function:not([data-operation]) { background: color-mix(in srgb, var(--accent) 7%, var(--pk-glass-panel)); }
   .calculator .history { padding: 12px 8px; }
 }
+
+/* 输出、算式和记录共享内容边线，快捷窗口打开键盘时保留计算区。 */
+#root .calculator .toolbar { gap: 4px; }
+#root .calculator :is(.toolbar, .answer, .history-head, .pk-row-actions) .pk-btn { min-height: 30px; white-space: nowrap; }
+#root .calculator .history-head { flex-wrap: wrap; gap: 4px 8px; padding-inline: 0; }
+#root .calculator .history-list .record { border-bottom: 1px solid var(--pk-glass-edge); }
+#root .calculator .calculation .answer { padding-inline: 0; }
+#root .calculator .calculation .answer > #result { text-align: start; }
+#root .calculator .history .pk-row-actions { gap: 4px; }
+#root .calculator .calc-examples { display: grid; gap: 4px; width: 100%; padding: 8px; background: var(--pk-glass-panel); border-radius: 8px; }
+#root .calculator .calc-examples > span { color: var(--text-2); text-align: left; }
+.calc-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.calc-setting-error { font-size: 12px; color: var(--danger, #b34b49); }
+@media (min-width: 661px) {
+  html[data-mode='shell'] #root .calculator .workbench { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+}
+@media (max-width: 660px) {
+  html[data-mode='shell'] #root .calculator .workbench { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  html[data-mode='shell'] #root .calculator[data-pane='calculate'] .history { display: none; }
+  html[data-mode='shell'] #root .calculator[data-pane='history'] .calculation { display: none; }
+}
+html[data-mode='quick'] #root .calculator .workbench:has(.keypad.expanded) { grid-template-rows: minmax(0, 1fr); }
+html[data-mode='quick'] #root .calculator .history { padding: 4px 6px; }

@@ -4,11 +4,13 @@ import { ASSERT_TYPES } from '../js/core.js'
 
 const useRefresh = () => useReducer(revision => revision + 1, 0)[1]
 
-export function SessionInput({ model, field, fallback, ...props }) {
+export function SessionInput({ model, field, fallback, onBeforeChange, onAfterChange, ...props }) {
   const refresh = useRefresh()
   function change(event) {
     const input = event.currentTarget
+    onBeforeChange?.()
     model[field] = input.type === 'number' && input.value ? input.valueAsNumber : input.value
+    onAfterChange?.()
     refresh()
   }
   function blur() {
@@ -21,24 +23,27 @@ export function SessionInput({ model, field, fallback, ...props }) {
     value={model[field] ?? ''} onChange={change} onBlur={blur} />
 }
 
-export function PairEditor({ pairs, label }) {
+export function PairEditor({ pairs, label, validateKeys = false, disabled = false }) {
   const refresh = useRefresh()
   return (
-    <div className="nk-pairs">
-      {!pairs.length && <div className="nk-empty">暂无{label}，点击下方添加</div>}
-      {pairs.map((pair, index) => (
-        <div className="nk-kv" key={index}>
+    <fieldset className="nk-pairs" disabled={disabled}>
+      {!pairs.length && <div className="nk-empty pk-empty-state is-compact"><span>暂无{label}</span></div>}
+      {pairs.map((pair, index) => {
+        const key = pair.key?.trim() || ''
+        const repeated = validateKeys && key && pairs.some((other, row) => row !== index && other.key?.trim() === key)
+        return <div className="nk-kv" key={index}>
           <input type="checkbox" checked={pair.enabled !== false} aria-label={`启用${label} ${index + 1}`}
             onChange={event => { pair.enabled = event.target.checked; refresh() }} />
-          <SessionInput model={pair} field="key" placeholder="Key" aria-label={`${label}名称 ${index + 1}`} />
-          <SessionInput model={pair} field="value" placeholder="Value（支持 {{var}}）" aria-label={`${label}值 ${index + 1}`} />
+          <SessionInput model={pair} field="key" placeholder="名称" onAfterChange={validateKeys ? refresh : undefined} aria-invalid={repeated || undefined} aria-label={`${label}名称 ${index + 1}`} />
+          <SessionInput model={pair} field="value" placeholder={validateKeys ? '变量值' : '值（支持 {{var}}）'} aria-label={`${label}值 ${index + 1}`} />
           <button className="del" type="button" title="删除" aria-label={`删除${label} ${index + 1}`}
-            onClick={() => { pairs.splice(index, 1); refresh() }}>✕</button>
+            onClick={() => { pairs.splice(index, 1); refresh() }}>移除</button>
+          {repeated && <span className="nk-env-row-error">变量名重复</span>}
         </div>
-      ))}
+      })}
       <button className="pk-btn pk-btn-ghost pk-btn-sm nk-kv-add" type="button"
-        onClick={() => { pairs.push({ key: '', value: '', enabled: true }); refresh() }}>+ 添加</button>
-    </div>
+        onClick={() => { pairs.push({ key: '', value: '', enabled: true }); refresh() }}>添加</button>
+    </fieldset>
   )
 }
 
@@ -51,6 +56,7 @@ export function AssertionEditor({ assertions }) {
   }
   return (
     <div className="nk-asserts">
+      {!assertions.length && <div className="nk-empty pk-empty-state is-compact"><span>暂无断言</span></div>}
       {assertions.map((rule, index) => {
         const path = rule.type === 'jsonPathExists' || rule.type === 'jsonPathNotExists'
         const field = path ? 'target' : 'expected'
@@ -68,7 +74,7 @@ export function AssertionEditor({ assertions }) {
               {rule.result ? (rule.result.pass ? '通过' : '未通过') : '—'}
             </span>
             <button className="del" type="button" title="删除" aria-label={`删除断言 ${index + 1}`}
-              onClick={() => { assertions.splice(index, 1); refresh() }}>✕</button>
+              onClick={() => { assertions.splice(index, 1); refresh() }}>移除</button>
           </div>
         )
       })}

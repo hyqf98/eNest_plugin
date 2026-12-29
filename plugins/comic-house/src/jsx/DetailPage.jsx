@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadImage, loadProgress, saveHistoryEntry, isFavorited, toggleFavorite } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
-import { ChapterList, ErrorBox, Loading } from './widgets.jsx'
+import { ChapterList, ComicProgress, ErrorBox, Loading, RefreshButton } from './widgets.jsx'
 import { chIcon } from '../js/icons.js'
 
 /** 详情页：封面 + 简介 + 标签 + 章节列表 + 缓存整部 */
@@ -99,6 +99,8 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
     }
   }
 
+  const { progress } = cacheState
+  const downloadingImages = progress?.phase === 'image'
   const progressText = cacheState.progress
     ? cacheState.progress.phase === 'done'
       ? `已缓存 ${cacheState.progress.doneChapters}/${cacheState.progress.totalChapters} 章`
@@ -114,8 +116,9 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
       <div className="ch-detail-bar">
         <button className="pk-iconbtn pk-iconbtn--sm" title="返回" aria-label="返回" onClick={onBack} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
         <span className="ch-detail-title">{loading ? '' : info?.title || ''}</span>
+        <RefreshButton label="刷新章节和详情" disabled={loading || cacheState.busy} onClick={reloadInfo} />
       </div>
-      {loading && <Loading label="加载详情中…" />}
+      {loading && <Loading label="正在加载详情…" />}
       {error && <ErrorBox message={error} onRetry={() => void reloadInfo()} />}
       {!loading && !error && info && (
         <div className="ch-detail-body">
@@ -167,11 +170,16 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
                     data-tone="danger"
                     title="删除缓存"
                     aria-label="删除缓存"
-                    onClick={() => void call('cache.remove', [sourceKey, comicId]).then(() => setCacheState(prev => ({ ...prev, cachedChapters: [] })))}
+                    onClick={() => void call('cache.remove', [sourceKey, comicId]).then(() => setCacheState(prev => ({ ...prev, cachedChapters: [] }))).catch(notifyError)}
                     dangerouslySetInnerHTML={{ __html: pkIcon('trash') }}
                   />
                 )}
               </div>
+              {cacheState.busy && progress && <ComicProgress
+                label={downloadingImages ? '下载图片' : '缓存章节'}
+                done={downloadingImages ? progress.doneImages : progress.doneChapters}
+                total={downloadingImages ? progress.totalImages : progress.totalChapters}
+              />}
               {progressText && <p className="pk-muted ch-cache-progress">{progressText}</p>}
             </div>
           </div>
@@ -184,7 +192,7 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
                 cachedChapters={cacheState.cachedChapters}
               />
             )
-            : <div className="ch-empty">该漫画没有章节信息</div>}
+            : <div className="pk-empty-state is-compact"><span>该漫画没有章节信息</span></div>}
         </div>
       )}
       {/* 封面大图查看器 */}

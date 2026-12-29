@@ -81,7 +81,7 @@
 .wb-editor-tabs { flex: none; min-height: 32px; } .wb-editor-tabs button { min-height: 28px; padding: 4px 8px; white-space: nowrap; }
 .wb-editor-message { overflow-wrap:anywhere; } .wb-editor-message:empty { display:none; }
 .wb-editor-path { display:flex;align-items:center;min-width:0;padding:4px 8px;color:var(--ssh-muted); } .wb-editor-path span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font:inherit; } .wb-editor-path small { flex:none;font:inherit; }
-.wb-editor-host { overflow: auto; min-width: 0; } .wb-editor-host:has(.wb-media-preview) { display: grid; place-items: center; }
+.wb-editor-host { overflow: auto; min-width: 0; } .wb-editor-host:has(.wb-media-preview, .enest-progress) { display: grid; place-items: center; }
 .wb-media-preview { display: block; max-width: 100%; max-height: 100%; object-fit: contain; } .wb-media-preview:is(audio,video) { width: 100%; }
 .wb-text-preview { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; margin: 0; font: var(--ssh-ui-size)/1.6 var(--mono); user-select: text; }
 .wb-preview-empty { padding: 16px; color: var(--text-2); }
@@ -122,7 +122,6 @@
 .wb-data-table td code { font: calc(var(--ssh-ui-size) * 0.846154) var(--mono); }
 .wb-tool-tabs nav { scrollbar-width: thin; }
 .wb-tool-toolbar input { min-width: 100px; width: min(260px, 48%); }
-.wb-tool-body .wb-empty { padding-block: 28px; }
 .app[data-workbench] .drawer { position:absolute; left: var(--ssh-rail); right: auto; top: 0; width: min(340px, calc(100% - var(--ssh-rail))); border: 1px solid var(--wb-rule, var(--border)); border-radius: var(--wb-card-radius, var(--radius-lg)); transform: translateX(-110%); box-shadow: var(--ssh-overlay-shadow); visibility: hidden; transition: transform 160ms cubic-bezier(.2,.8,.2,1), visibility 160ms; }
 .app[data-workbench] .drawer.open { transform: none; visibility: visible; transition-property: transform; }
 .app[data-workbench] .drawer-scrim { position:absolute; top: 0; left: var(--ssh-rail); background: color-mix(in srgb, var(--scrim) 7%, transparent); }

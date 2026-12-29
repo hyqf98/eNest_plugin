@@ -20,51 +20,39 @@ html[data-pk-glass] .pb-head {
 /* 锁屏和空态图标按内容居中。 */
 html[data-pk-glass] :is(.pb-empty-glyph, .pb-lock-icon) > .pb-icon { vertical-align: 0; }
 
-/* ── 标签芯片行 ────────────────────────────────────────────── */
-
-html[data-pk-glass] .pb-chips {
+/* 桌面标题直接切换标签，快捷小窗只保留搜索框。 */
+#root .pb-app:not(.pb-quick, .pb-locked) { padding: clamp(12px, 1.6vw, 20px); gap: 12px; }
+#root .pb-tag-trigger {
+  min-width: 0;
+  max-width: 30%;
   flex: none;
-  gap: var(--glass-space-2);
-  padding: 0 var(--glass-space-1);
-  border: 0;
-  background: transparent;
-}
-
-/* 芯片是 button，圆角规则同样要带 #root 压过 kit 的 (0,5,0)。 */
-#root .pb-chip {
-  min-height: 26px;
-  padding: var(--glass-space-1) var(--glass-space-3);
-  color: var(--text-2);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-pill);
-  background: transparent;
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-medium);
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-
-#root .pb-chip:hover {
+  height: 36px;
+  gap: 8px;
+  padding: 0 12px;
   color: var(--text);
-  background: var(--glass-row-hover);
+  font-size: 13px;
+  font-weight: 650;
 }
-
-#root .pb-chip.active {
+#root .pb-tag-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#root .pb-vault-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
   color: var(--glass-accent-ink);
-  border-color: transparent;
-  background: var(--glass-row-selected);
-  font-weight: var(--glass-weight-semibold);
+  background: linear-gradient(145deg, var(--glass-row-selected), color-mix(in srgb, var(--accent) 22%, transparent));
+  border-radius: 11px;
 }
-
-#root .pb-chip:active:not(:disabled) { transform: scale(0.96); }
-
-html[data-pk-glass] .pb-chip-count {
-  font-family: var(--pb-mono);
-  font-size: var(--glass-text-xs);
-  opacity: 0.8;
+#root .pb-app:not(.pb-quick) .pb-search { max-width: 500px; height: 36px; border-radius: 12px; }
+.pb-tag-menu.pk-menu { min-width: 200px; max-width: min(90vw, 320px); }
+.pb-tag-count { margin-left: 6px; color: var(--text-2); font-size: 11px; }
+@media (max-width: 640px) {
+  #root .pb-app:not(.pb-quick) { gap: 10px; }
+  #root .pb-vault-mark { display: none; }
+  #root .pb-tag-trigger { font-size: 13px; padding-inline: 4px; gap: 4px; }
+  #root .pb-head, #root .pb-head-actions { gap: 4px; }
 }
-
-#root .pb-chip-add { color: var(--text); background: var(--pk-action-bg); }
-#root .pb-chip-add:hover { background: var(--pk-action-hover); }
 
 html[data-pk-glass] .pb-body {
   gap: var(--glass-frame-gap);
@@ -90,3 +78,16 @@ html[data-pk-glass] .pb-foot-note {
 }
 
 html[data-pk-glass] .pb-foot-note svg { display: block; }
+
+#root .pb-head-actions { margin-left: auto; flex: none; }
+#root .pb-head .pk-btn, #root .pb-head .pk-segmented-item { min-height: 32px; white-space: nowrap; }
+#root .pb-head .pb-search { min-width: 0; flex: 1 1 200px; }
+#root .pb-search .pk-btn { min-height: 28px; flex: none; padding-inline: 8px; }
+#root .pb-quick .pb-foot { gap: 8px; }
+#root .pb-foot-status { min-width: 0; }
+@media (max-width: 560px) {
+  #root .pb-head { flex-wrap: wrap; }
+  #root .pb-app:not(.pb-quick) .pb-head .pb-search { flex-basis: 100%; order: 2; }
+  #root .pb-app:not(.pb-quick) .pb-tag-trigger { max-width: 45%; }
+  #root .pb-foot-note { display: none; }
+}

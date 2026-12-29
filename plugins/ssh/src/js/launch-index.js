@@ -51,3 +51,12 @@ export const sshIndexedView = createIndexedView({
   onError: error => report(error?.message || 'SSH 工作台启动失败，请重新打开插件')
 })
 sshIndexedView.isForeground = () => foreground
+
+// 仅启动失败时结束骨架中的等待，后续单次连接失败仍由原来的提示处理。
+export function failSshStartup(error) {
+  sshIndexedView.fail(error)
+  for (const node of document.querySelectorAll('#term-empty.pk-loading-state, #tree > .pk-loading-state, #right-body > .pk-loading-state')) {
+    node.classList.replace('pk-loading-state', 'pk-empty-state')
+    node.textContent = '工作区加载失败，请重新打开插件。'
+  }
+}

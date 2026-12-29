@@ -7,11 +7,12 @@
  */
 
 import { requestHost, postEvent, logMessage } from './runtime.ts'
+import { acquireTargetAccess } from './targetAccess.ts'
 import { providerOf } from './providers/index.ts'
 import { hex } from './sign.ts'
 import { http, readImageSize } from './http.ts'
-import { addGalleryItem, getSettings, listBeds, listGallery, removeGalleryItems } from './store.ts'
-import type { Bed, GalleryItem, UploadTask } from '../src/shared/contracts.ts'
+import { addGalleryItem, getSettings, listBeds, listGallery, removeGalleryItems, reserveRemoteRemovals } from './store.ts'
+import type { Bed, GalleryItem, RemovalTarget, UploadTask } from '../src/shared/contracts.ts'
 import { MemorySource, ProviderError, type ByteSource, type UploadContext } from './providers/types.ts'
 
 const tasks = new Map<string, UploadTask>()
@@ -148,12 +149,15 @@ export async function runUpload(input: { bedId: string; handleId?: string; bytes
   }
   let source: ByteSource | null = null
   let releasable: HandleSource | null = null
+  let release: (() => Promise<void>) | undefined
   try {
     const bed = (await listBeds()).find(item => item.id === input.bedId)
     if (!bed) throw new ProviderError('图床不存在或已被删除')
     const provider = providerOf(bed.kind)
     if (!provider) throw new ProviderError(`不支持的图床类型：${bed.kind}`)
 
+    release = await acquireTargetAccess('upload', [bed], controller.signal)
+    controller.signal.throwIfAborted()
     if (input.handleId) {
       releasable = new HandleSource(input.handleId, input.fileName, input.mime)
       source = releasable
@@ -175,11 +179,12 @@ export async function runUpload(input: { bedId: string; handleId?: string; bytes
     const fileName = targetFileName(settings.naming, input.fileName, input.mime, digest)
     progress(10)
 
+    controller.signal.throwIfAborted()
     const result = await provider.upload(contextFor(bed, fileName, controller, percent => progress(10 + percent * 0.8)), source)
     if (!result.url) throw new ProviderError('图床没有返回图片地址')
     const image = readImageSize(head.subarray(0, Math.min(head.length, 256 * 1024)))
     const item = await addGalleryItem({
-      bedId: bed.id, bedKind: bed.kind, fileName, url: result.url,
+      bedId: bed.id, bedKind: bed.kind, fileName, url: result.url, uploadedWith: bedRevision(bed),
       width: result.width ?? image?.width ?? 0, height: result.height ?? image?.height ?? 0,
       bytes: size, mime: input.mime || image?.mime || 'application/octet-stream', createdAt: Date.now(), remote: result.remote
     })
@@ -201,6 +206,7 @@ export async function runUpload(input: { bedId: string; handleId?: string; bytes
     throw error instanceof ProviderError ? error : new ProviderError(message)
   } finally {
     if (taskId) aborts.delete(taskId)
+    await release?.()
     await releasable?.release()
   }
 }
@@ -222,29 +228,141 @@ async function readAll(source: ByteSource): Promise<Uint8Array> {
 
 /* ---------------- 删除 ---------------- */
 
-/** 删除相册记录；deleteRemote 为真时先删远端，远端失败则保留记录并报错 */
-export async function removeItems(ids: string[], deleteRemote: boolean): Promise<{ removed: GalleryItem[]; failed: Array<{ id: string; error: string }> }> {
-  const items = (await listGallery()).filter(item => ids.includes(item.id))
-  const failed: Array<{ id: string; error: string }> = []
-  const removed: GalleryItem[] = []
-  const beds = await listBeds()
-  for (const item of items) {
-    if (deleteRemote) {
-      const provider = providerOf(item.bedKind)
-      const bed = beds.find(candidate => candidate.id === item.bedId)
-      if (provider?.remove && bed) {
+/** 只在后端核对配置和凭据引用，页面只收到不可读的版本标识。 */
+function bedRevision(bed: Bed): string {
+  return hex('sha256', JSON.stringify([bed.id, bed.kind, bed.createdAt, bed.config, bed.secrets]))
+}
+
+function hasObject(item: GalleryItem): boolean {
+  const remote = item.remote ?? {}
+  const has = (key: string) => {
+    const value = remote[key]
+    return typeof value === 'string' && !!value.trim()
+  }
+  switch (item.bedKind) {
+    case 'github': return ['owner', 'name', 'key', 'sha'].every(has)
+    case 's3': return has('key') && has('bucket')
+    case 'webdav': return has('path')
+    case 'piclist': return !!remote.fullResult && typeof remote.fullResult === 'object' && Object.keys(remote.fullResult).length > 0
+    case 'imgur': case 'smms': return has('hash')
+    default: return false
+  }
+}
+
+/** S3 和 WebDAV 的删除按路径生效，同一路径上的旧记录无法指明要删哪次上传。 */
+export function sharedObjectIds(gallery: GalleryItem[], beds: Bed[]): Set<string> {
+  const configs = new Map(beds.map(bed => [bed.id, bed.config]))
+  const first = new Map<string, string>()
+  const shared = new Set<string>()
+  for (const item of gallery) {
+    if (item.bedKind !== 's3' && item.bedKind !== 'webdav') continue
+    const config = configs.get(item.bedId)
+    if (!config || !hasObject(item)) continue
+    let target: string
+    try {
+      if (item.bedKind === 's3') {
+        const endpoint = config.endpoint.trim()
+        const host = new URL(/^https?:\/\//i.test(endpoint) ? endpoint : 'https://' + endpoint).host
+        target = JSON.stringify(['s3', host, item.remote.bucket, item.remote.key])
+      } else {
+        const base = config.host.trim().replace(/\/+$/, '')
+        const path = String(item.remote.path).split('/').map(encodeURIComponent).join('/')
+        const url = new URL(base + path)
+        target = JSON.stringify(['webdav', url.host, url.pathname])
+      }
+    } catch {
+      // 旧配置不可解析时，至少核对同一图床下的对象标识。
+      target = JSON.stringify([item.bedId, item.remote.bucket, item.remote.key, item.remote.path])
+    }
+    const other = first.get(target)
+    if (other === undefined) first.set(target, item.id)
+    else { shared.add(other); shared.add(item.id) }
+  }
+  return shared
+}
+
+export function removalInfo(item: GalleryItem, bed: Bed | undefined, sharedObject: boolean): NonNullable<GalleryItem['removal']> {
+  const provider = providerOf(item.bedKind)
+  const config = bed && bedRevision(bed)
+  const canDelete = !!bed && bed.kind === item.bedKind && !!provider?.canDelete && !!provider.remove && hasObject(item)
+    && !!item.uploadedWith && config === item.uploadedWith && !item.remoteRemovalPending && !sharedObject
+    && !provider.validate(bed.config, Object.keys(bed.secrets))
+  const revision = hex('sha256', JSON.stringify([item, config, bed?.name, canDelete]))
+  return { revision, canDelete, sharedObject, bedName: bed?.name ?? '图床已移除' }
+}
+
+async function removalBatch(unique: Set<string>, targets: RemovalTarget[] | false) {
+  const [gallery, beds] = await Promise.all([listGallery(), listBeds()])
+  const items = gallery.filter(item => unique.has(item.id))
+  if (targets && (items.length !== unique.size || targets.length !== unique.size)) throw new Error('相册已变，请刷新后重新选择')
+  const shared = targets && sharedObjectIds(gallery, beds)
+  return items.map(item => {
+    const bed = beds.find(candidate => candidate.id === item.bedId)
+    const target = targets && targets.find(candidate => candidate.id === item.id)
+    if (targets) {
+      const info = removalInfo(item, bed, !!shared && shared.has(item.id))
+      if (!target || target.revision !== info.revision || (target.remote && !info.canDelete)) throw new Error('图片或图床已变，请重新核对')
+    }
+    return { item, bed, remote: !!target && target.remote === true }
+  })
+}
+
+const removing = new Set<string>()
+
+/** 整批先核对，再按已确认的图床与对象处理。服务和配置清理仅能提交本地记录。 */
+export async function removeItems(ids: string[], targets: RemovalTarget[] | false) {
+  const unique = new Set(ids)
+  if (unique.size !== ids.length || ids.some(id => removing.has(id))) throw new Error('有记录正在移除，请刷新相册后核对')
+  for (const id of ids) removing.add(id)
+  let release: (() => Promise<void>) | undefined
+  try {
+    let batch = await removalBatch(unique, targets)
+    const destinations = batch.flatMap(entry => entry.remote && entry.bed ? [entry.bed] : [])
+    if (destinations.length) {
+      release = await acquireTargetAccess('remove', destinations)
+      // 等待期间可能有同名上传完成，须从完整相册重新核对配置、路径冲突和确认版本。
+      batch = await removalBatch(unique, targets)
+    }
+    const pending = batch.filter(entry => entry.remote).map(entry => entry.item)
+    if (pending.length) await reserveRemoteRemovals(pending)
+    const failed: Array<{ id: string; error: string }> = []
+    const accepted: string[] = []
+    const remote: string[] = []
+    for (const { item, bed, remote: requested } of batch) {
+      if (requested) {
+        const provider = providerOf(item.bedKind)
+        if (!provider?.remove || !bed) {
+          failed.push({ id: item.id, error: '图床不可用，请重新核对' })
+          continue
+        }
         try {
           await provider.remove(contextFor(bed, item.fileName, new AbortController(), () => undefined), item.remote)
+          remote.push(item.id)
         } catch (error) {
           failed.push({ id: item.id, error: error instanceof Error ? error.message : String(error) })
           continue
         }
       }
+      accepted.push(item.id)
     }
-    removed.push(item)
+    let removed: GalleryItem[] = []
+    try {
+      if (accepted.length) removed = await removeGalleryItems(accepted)
+    } catch (error) {
+      if (!targets) throw error
+      // 分片可能已部分写入。保留服务端已确认的删除回执，再独立核对本地记录。
+      const current = await listGallery().catch(() => null)
+      const remaining = current && new Set(current.map(item => item.id))
+      for (const { item } of batch) {
+        if (!accepted.includes(item.id)) continue
+        if (remaining && !remaining.has(item.id)) removed.push(item)
+        else failed.push({ id: item.id, error: remaining ? '相册记录移除失败' : '相册记录状态待核对' })
+      }
+    }
+    if (removed.length || pending.length) postEvent('gallery.changed', { removed: removed.map(item => item.id) })
+    return { removed, remote, failed }
+  } finally {
+    await release?.()
+    for (const id of ids) removing.delete(id)
   }
-  if (removed.length) await removeGalleryItems(removed.map(item => item.id))
-  if (removed.length) postEvent('gallery.changed', { removed: removed.map(item => item.id) })
-  return { removed, failed }
 }
-

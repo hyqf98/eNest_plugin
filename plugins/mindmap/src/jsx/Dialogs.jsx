@@ -5,8 +5,9 @@
  * 宿主的选择器，插件自己不能凭路径读文件。这些组件不直接改数据。
  */
 import { useEffect, useState } from 'react'
+import { readPickedFile } from '@enest/plugin-kit/file-inputs'
 import { Dialog, DialogOverlay, DialogContent, DialogTitle, DialogDescription, Button, MoreMenu } from '../ui/index.jsx'
-import { ExportIcon, ImportIcon, PlusIcon } from './icons.jsx'
+import { ImportIcon, PlusIcon } from './icons.jsx'
 
 /* 导入文件的大小上限：大纲文本远远用不到，主要是挡住误选的大文件。 */
 const IMPORT_MAX_BYTES = 5 * 1024 * 1024
@@ -27,7 +28,10 @@ export function ExportDialog({ open, onOpenChange, onExport }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogOverlay />
       <DialogContent className="mm-dialog">
-        <DialogTitle>导出</DialogTitle>
+        <div className="mm-export-head">
+          <DialogTitle>导出</DialogTitle>
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>关闭</Button>
+        </div>
         <DialogDescription>选择一种格式，文件会保存到你指定的位置。</DialogDescription>
         <div className="mm-export-grid">
           {[EXPORT_IMAGE, EXPORT_TEXT].map((group, index) => (
@@ -39,7 +43,6 @@ export function ExportDialog({ open, onOpenChange, onExport }) {
                     <span className="mm-export-option-name">{name}</span>
                     <span className="mm-export-option-desc">{desc}</span>
                   </span>
-                  <ExportIcon size={15} />
                 </button>
               ))}
             </div>
@@ -64,8 +67,7 @@ export function ImportDialog({ open, onOpenChange, onImportOutline, onImportFile
     try {
       const [file] = await localFiles.pick({ kind: 'file', access: 'read' })
       if (!file) return
-      if (file.size > IMPORT_MAX_BYTES) throw new Error('文件不能超过 5 MB')
-      const content = await localFiles.read({ handleId: file.id, encoding: 'text', maxBytes: IMPORT_MAX_BYTES })
+      const content = await readPickedFile(localFiles, file, { maxBytes: IMPORT_MAX_BYTES, tooLarge: '文件不能超过 5 MB' })
       onImportFile?.(content, file.name)
       onOpenChange(false)
     } catch (error) {

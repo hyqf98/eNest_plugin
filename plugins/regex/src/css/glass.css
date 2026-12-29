@@ -26,18 +26,18 @@
 
 
 /* 对齐输入和预览的行距，限制矮窗中的示例高度，给替换字段留出位置。 */
-.regex-app .result-panel h2 .pk-iconbtn { margin-inline-start: auto; }
+.regex-app .result-panel h2 .copy-matches { margin-inline-start: auto; }
 .regex-app .pane-input > .field { flex-shrink: 0; }
 .regex-app .result-split { min-height: 150px; }
 .regex-app .match-list li:has([aria-current="true"]) { background: color-mix(in srgb, var(--accent) 11%, transparent); }
 @media (max-height: 480px), (max-width: 640px) {
-  .regex-app .topbar { padding-bottom: 4px; gap: 4px; }
   html[data-mode] .regex-app .workbench .pane { padding: 6px 8px; gap: 6px; }
   html[data-mode] .regex-app #samples { height: clamp(66px, 24vh, 120px); min-height: 66px; line-height: 1.5; }
   .regex-app .result-panel { padding: 6px; }
   .regex-app .result-split { gap: 5px; }
   .regex-app .pane-input .field-head { margin-bottom: 2px; }
   .regex-app .highlight-view { min-height: 56px; max-height: 24vh; }
+  .regex-app .replace-output > .pk-empty-state { flex-direction: row; padding-block: 2px; }
 }
 
 .regex-app .match-nav { display: flex; align-items: center; gap: 2px; font: 12px var(--mono-font); white-space: nowrap; }

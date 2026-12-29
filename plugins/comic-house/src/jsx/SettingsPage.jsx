@@ -28,7 +28,7 @@ export function SettingsPage() {
     )
   }, [])
 
-  if (!settings) return <Loading label="加载设置中…" />
+  if (!settings) return <Loading label="正在读取设置…" />
 
   const update = async (patch) => {
     setSettings(prev => ({ ...prev, ...patch }))
@@ -170,7 +170,7 @@ export function SettingsPage() {
           </div>
           <div className="ch-set-control">
             <button className="pk-btn pk-btn-sm ch-danger" disabled={busy === 'cache' || !cacheInfo.count} onClick={() => void clearAllCache()}>
-              {busy === 'cache' ? '清理中…' : '清空缓存'}
+              {busy === 'cache' ? <><span className="enest-runner" aria-hidden="true" />清理中…</> : '清空缓存'}
             </button>
           </div>
         </div>

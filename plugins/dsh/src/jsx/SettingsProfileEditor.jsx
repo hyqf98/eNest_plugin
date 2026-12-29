@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Button, Input, Select, Segmented } from '@dsh/ui/index.jsx'
+import { Button, Input, Select } from '@dsh/ui/index.jsx'
 import { Field, InlineMessage, Panel } from './SettingsPrimitives.jsx'
 
 const ENVIRONMENT_KEYS = [
@@ -72,11 +72,13 @@ export function SettingsProfileEditor({ profile, controller, onSaved, onDirtyCha
       detail: `profiles/${profile.name}；环境变量仅用于此 Profile 的子进程。`,
       label: '备份并保存', operation: '保存 Profile',
       task: async () => {
-        await controller.call('profiles.update', { name: profile.name, bundles: parsedBundles, patch, environment: environmentMap })
-        await controller.refreshHost({ settings: true })
-        await controller.requireLoad(controller.loadProfiles())
-        await controller.requireLoad(controller.loadBackups())
-        await onSaved(profile.name)
+        await controller.apply('profiles.update', { name: profile.name, bundles: parsedBundles, patch, environment: environmentMap })
+        await Promise.all([
+          onSaved(profile.name),
+          controller.refreshHost({ settings: true }),
+          controller.requireLoad(controller.loadProfiles()),
+          controller.requireLoad(controller.loadBackups()),
+        ])
       },
       success: 'Profile 已备份并保存。Web 与 SDK 已停止，请按需手动启动。',
     })
@@ -93,7 +95,8 @@ export function SettingsProfileEditor({ profile, controller, onSaved, onDirtyCha
     >
       <form className="dsh-settings-form" onSubmit={save}>
         <div className="dsh-settings-editor-navigation">
-          <Segmented value={tool} options={TOOLS} onChange={setTool} ariaLabel="Profile 编辑内容" disabled={Boolean(controller.pending)} />
+          <span className="dsh-settings-label">编辑内容</span>
+          <Select value={tool} options={TOOLS} onChange={setTool} ariaLabel="Profile 编辑内容" disabled={Boolean(controller.pending)} />
         </div>
         {tool === 'bundles' && (
           <div className="dsh-settings-editor-section">

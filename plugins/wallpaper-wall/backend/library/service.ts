@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
-import { access, mkdir, mkdtemp, rename, rm, stat, unlink } from 'node:fs/promises'
+import { access, copyFile, link, lstat, mkdir, mkdtemp, rm, stat, unlink } from 'node:fs/promises'
 import { constants as fsConstants, createReadStream, createWriteStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
-import { join, resolve } from 'node:path'
+import { extname, join, resolve } from 'node:path'
 import type {
   DownloadJobStart,
   DownloadProgress,
@@ -17,11 +17,11 @@ import type {
 } from '@backend/contracts'
 import { resolveFileHandle, postEvent, acquireActivity, onShutdown, logMessage } from '@backend/runtime'
 import { downloadToFile } from '@backend/net'
-import { pluginPaths, suggestedLibraryPath } from '@backend/paths'
+import { comparablePath, pluginPaths, resolveLibraryFile, suggestedLibraryPath } from '@backend/paths'
 import { libraryStore, loadSettings, updateSettings } from '@backend/store'
 import { resolveAsset } from '@backend/sources/registry'
 import { staticWallpaperService } from '@backend/wallpaper'
-import { getLibraryPreview, getLibraryThumbnail, getPreview, getThumbnail } from '@backend/thumbs'
+import { getLibraryPreview, getLibraryThumbnail, getPreview, getThumbnail, removeThumbnail } from '@backend/thumbs'
 import { selectVideoVariant } from '@backend/contracts'
 import {
   errorMessage,
@@ -102,7 +102,7 @@ async function importLocalFile(request: ImportLocalRequest, signal: AbortSignal)
   signal.throwIfAborted()
   const digest = createHash('sha256')
   const stage = await mkdtemp(join(root, '.enest-import-')), stagedFile = join(stage, 'content')
-  let bytes = 0, hash: string, fileName: string, target: string
+  let bytes = 0
   try {
     await pipeline(createReadStream(sourcePath), async function* (chunks) {
       for await (const chunk of chunks) {
@@ -113,42 +113,24 @@ async function importLocalFile(request: ImportLocalRequest, signal: AbortSignal)
       }
     }, createWriteStream(stagedFile, { flags: 'wx' }), { signal })
     signal.throwIfAborted()
-    hash = digest.digest('hex')
-    const existing = libraryStore.list().find(item => item.sha256 === hash)
-    if (existing) return existing
+    const hash = digest.digest('hex')
     const extension = sourcePath.includes('.') ? sourcePath.slice(sourcePath.lastIndexOf('.')).toLowerCase() : mediaType === 'video' ? '.mp4' : '.jpg'
-    fileName = uniqueFileName(root, `local-${shortHash(hash)}${safeExtension(extension)}`)
-    target = join(root, fileName)
-    await rename(stagedFile, target)
+    const fileName = safeFileName(`local-${shortHash(hash)}${safeExtension(extension)}`)
+    const item: WallpaperItem = {
+      sourceId: 'local',
+      remoteId: hash,
+      title: request.title?.trim() || safeFileName(sourcePath, '本地壁纸'),
+      mediaType,
+      thumbUrl: '',
+      previewUrl: '',
+      fullUrl: '',
+      license: '用户本地文件',
+      downloadAllowed: true,
+      exportAllowed: true,
+      meta: { originalName: safeFileName(sourcePath) },
+    }
+    return await addStagedFile(root, stagedFile, fileName, item, bytes, hash)
   } finally { await rm(stage, { recursive: true, force: true }) }
-  const item: WallpaperItem = {
-    sourceId: 'local',
-    remoteId: hash,
-    title: request.title?.trim() || safeFileName(sourcePath, '本地壁纸'),
-    mediaType,
-    thumbUrl: '',
-    previewUrl: '',
-    fullUrl: '',
-    width: undefined,
-    height: undefined,
-    author: undefined,
-    license: '用户本地文件',
-    downloadAllowed: true,
-    exportAllowed: true,
-    meta: { originalName: safeFileName(sourcePath) },
-  }
-  const libraryItem: LibraryItem = {
-    id: newId('lib'),
-    item,
-    fileName,
-    bytes,
-    sha256: hash,
-    createdAt: Date.now(),
-    favorite: false,
-    displayPath: target,
-    mediaType,
-  }
-  return libraryStore.add(libraryItem)
 }
 
 export async function importUrlWallpaper(request: ImportUrlRequest): Promise<LibraryItem> {
@@ -163,11 +145,7 @@ export async function importUrlWallpaper(request: ImportUrlRequest): Promise<Lib
   const tempPath = join(pluginPaths().downloads, `${newId('url')}${extension}`)
   const result = await downloadToFile(url, { targetPath: tempPath, maxBytes: MAX_DOWNLOAD_BYTES, timeoutMs: 120_000 })
   try {
-    const existing = libraryStore.list().find(item => item.sha256 === result.sha256)
-    if (existing) return existing
-    const fileName = uniqueFileName(root, `url-${shortHash(result.sha256)}${extension}`)
-    const target = join(root, fileName)
-    await rename(tempPath, target)
+    const fileName = safeFileName(`url-${shortHash(result.sha256)}${extension}`)
     const item: WallpaperItem = {
       sourceId: 'url',
       remoteId: result.sha256,
@@ -183,17 +161,7 @@ export async function importUrlWallpaper(request: ImportUrlRequest): Promise<Lib
       exportAllowed: true,
       mime: result.contentType || undefined,
     }
-    return libraryStore.add({
-      id: newId('lib'),
-      item,
-      fileName,
-      bytes: result.bytes,
-      sha256: result.sha256,
-      createdAt: Date.now(),
-      favorite: false,
-      displayPath: target,
-      mediaType,
-    })
+    return await addStagedFile(root, tempPath, fileName, item, result.bytes, result.sha256)
   } finally {
     await rm(tempPath, { force: true }).catch(() => {})
   }
@@ -213,18 +181,40 @@ export async function removeLibraryItem(id: string, deleteFile: boolean): Promis
   await libraryStore.load()
   const item = libraryStore.get(id)
   if (!item) return false
-  if (deleteFile) {
+  const removed = await libraryStore.remove(id, async current => {
+    if (!deleteFile) return
     const settings = await loadSettings()
-    if (settings.libraryPath) {
-      const target = resolve(join(settings.libraryPath, item.fileName))
-      const current = await staticWallpaperService.current().catch(() => [])
-      const normalize = (value: string) => process.platform === 'win32' ? resolve(value).toLowerCase() : resolve(value)
-      const inUse = current.some(entry => entry.path && normalize(entry.path) === normalize(target))
-      if (inUse) fail('INVALID_ARGUMENT', '当前壁纸正在使用该文件，请先切换到其它壁纸再删除')
-      await unlink(target).catch(() => {})
+    const path = await resolveLibraryFile(settings.libraryPath, current, true)
+    if (!path) return
+    const inUse = await staticWallpaperService.current().catch(() => [])
+    if (inUse.some(entry => entry.path && comparablePath(entry.path) === comparablePath(path))) {
+      fail('INVALID_ARGUMENT', '当前壁纸正在使用该文件，请先切换到其它壁纸再删除')
     }
+    return prepareRemoval(path, current)
+  })
+  const thumb = item.item.thumbUrl
+  if (removed && thumb && !libraryStore.list().some(other => other.item.thumbUrl === thumb)) {
+    await removeThumbnail(thumb).catch(error => {
+      void logMessage('warn', 'library', '缩略图清理失败：' + errorMessage(error))
+    })
   }
-  return libraryStore.remove(id)
+  return removed
+}
+
+// 用户可以在壁纸库目录里替换同名文件，删除时还需检查文件内容及校验期间的身份变化。
+async function prepareRemoval(path: string, item: LibraryItem): Promise<() => Promise<void>> {
+  const info = await lstat(path)
+  if (!info.isFile() || info.size !== item.bytes) fail('LIBRARY_PATH_INVALID', '壁纸文件已被替换，已停止删除')
+  const digest = createHash('sha256')
+  for await (const chunk of createReadStream(path)) digest.update(chunk)
+  if (digest.digest('hex') !== item.sha256) fail('LIBRARY_PATH_INVALID', '壁纸内容已更改，已停止删除')
+  return async () => {
+    const current = await lstat(path)
+    if (info.dev !== current.dev || info.ino !== current.ino || info.ctimeMs !== current.ctimeMs) {
+      fail('LIBRARY_PATH_INVALID', '壁纸文件已更改，已停止删除')
+    }
+    await unlink(path)
+  }
 }
 
 export async function setFavorite(id: string, favorite: boolean): Promise<LibraryItem | null> {
@@ -236,7 +226,7 @@ export async function libraryThumbnail(id: string): Promise<ThumbResult> {
   const item = libraryStore.get(id)
   if (!item) fail('LIBRARY_FILE_MISSING', '本地库项目不存在')
   const settings = await loadSettings()
-  const filePath = settings.libraryPath ? join(settings.libraryPath, item.fileName) : null
+  const filePath = settings.libraryPath ? await resolveLibraryFile(settings.libraryPath, item, true) : null
   return getLibraryThumbnail(item, filePath)
 }
 
@@ -245,7 +235,7 @@ export async function libraryPreview(id: string): Promise<MediaPreviewResult> {
   const item = libraryStore.get(id)
   if (!item) fail('LIBRARY_FILE_MISSING', '本地库项目不存在')
   const settings = await loadSettings()
-  const filePath = settings.libraryPath ? join(settings.libraryPath, item.fileName) : null
+  const filePath = settings.libraryPath ? await resolveLibraryFile(settings.libraryPath, item, true) : null
   return getLibraryPreview(item, filePath)
 }
 
@@ -276,10 +266,6 @@ export async function useDefaultLibraryFolder(): Promise<LibraryFolderResult> {
   await mkdir(path, { recursive: true })
   await updateSettings({ libraryPath: path })
   return folderStatus(path)
-}
-
-export function libraryFilePath(item: LibraryItem): string | null {
-  return item.displayPath || null
 }
 
 export function shutdownDownloads(): void {
@@ -321,28 +307,11 @@ async function runDownload(job: Job): Promise<void> {
     })
     if (job.controller.signal.aborted) throw new DOMException('已取消', 'AbortError')
     emit({ jobId: job.id, sourceId: job.item.sourceId, remoteId: job.item.remoteId, title: job.item.title, phase: 'verifying', percent: 99 })
-    const existing = libraryStore.list().find(item => item.sha256 === result.sha256)
-    if (existing) {
-      emit({ jobId: job.id, sourceId: job.item.sourceId, remoteId: job.item.remoteId, title: job.item.title, phase: 'done', percent: 100, libraryId: existing.id, message: '已存在相同文件' })
-      return
-    }
     const extension = extensionFor({ mediaType: job.item.mediaType, mime: result.contentType, fullUrl: downloadUrl })
-    const fileName = uniqueFileName(root, `${job.item.sourceId}-${job.item.remoteId}-${shortHash(result.sha256, 10)}${extension}`)
-    const target = join(root, fileName)
-    await rename(tempPath, target)
-    const libraryItem: LibraryItem = {
-      id: newId('lib'),
-      item: { ...job.item, mime: job.item.mime || result.contentType },
-      fileName,
-      bytes: result.bytes,
-      sha256: result.sha256,
-      createdAt: Date.now(),
-      favorite: false,
-      displayPath: target,
-      mediaType: job.item.mediaType,
-    }
-    await libraryStore.add(libraryItem)
-    emit({ jobId: job.id, sourceId: job.item.sourceId, remoteId: job.item.remoteId, title: job.item.title, phase: 'done', percent: 100, libraryId: libraryItem.id })
+    const fileName = safeFileName(`${job.item.sourceId}-${job.item.remoteId}-${shortHash(result.sha256, 10)}${extension}`)
+    const item = { ...job.item, mime: job.item.mime || result.contentType }
+    const saved = await addStagedFile(root, tempPath, fileName, item, result.bytes, result.sha256)
+    emit({ jobId: job.id, sourceId: job.item.sourceId, remoteId: job.item.remoteId, title: job.item.title, phase: 'done', percent: 100, libraryId: saved.id })
   } catch (error) {
     const cancelled = job.controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')
     if (!cancelled) void logMessage('warn', 'download', `下载失败 ${job.item.title}：${errorMessage(error)}`)
@@ -396,8 +365,49 @@ async function ensureLibraryRoot(path: string): Promise<string> {
   return root
 }
 
-function uniqueFileName(_root: string, fileName: string): string {
-  return safeFileName(fileName, 'wallpaper')
+/** 下载和导入共用入库队列。已有同名文件时换名，新文件独占创建，跨磁盘时复制。 */
+async function addStagedFile(root: string, staged: string, name: string, item: WallpaperItem, bytes: number, sha256: string): Promise<LibraryItem> {
+  const entry: LibraryItem = {
+    id: newId('lib'), item, bytes, sha256, createdAt: Date.now(), favorite: false, mediaType: item.mediaType,
+    fileName: name, displayPath: join(root, name),
+  }
+  let created = false
+  try {
+    return await libraryStore.add(entry, async () => {
+      const extension = extname(name)
+      const base = name.slice(0, name.length - extension.length)
+      for (let attempt = 1; attempt <= 100; attempt++) {
+        if (attempt > 1) entry.fileName = `${base}-${attempt}${extension}`
+        entry.displayPath = join(root, entry.fileName)
+        try {
+          try { await link(staged, entry.displayPath) }
+          catch (error) {
+            if (!['EXDEV', 'EPERM', 'ENOTSUP'].includes((error as NodeJS.ErrnoException).code || '')) throw error
+            await copyFile(staged, entry.displayPath, fsConstants.COPYFILE_EXCL)
+          }
+          created = true
+          return
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        }
+      }
+      fail('LIBRARY_PATH_INVALID', '同名文件过多，请更换壁纸库目录')
+    })
+  } catch (error) {
+    if (created) {
+      // 只有能读回索引且确认未提交时才删除本次创建的副本。
+      try {
+        await libraryStore.load()
+        if (!libraryStore.get(entry.id)) {
+          const remove = await prepareRemoval(entry.displayPath, entry)
+          await remove()
+        }
+      } catch (cleanupError) {
+        void logMessage('warn', 'library', '未能确认导入副本的状态：' + errorMessage(cleanupError))
+      }
+    }
+    throw error
+  }
 }
 
 function safeExtension(extension: string): string {

@@ -9,11 +9,11 @@
  */
 import { useEffect, useId, useRef, useState } from 'react'
 import { SIZE_OPTIONS } from '../js/params.mjs'
-import { addImageFile, discardAttachment } from '../js/attachments.mjs'
+import { addImageFile } from '../js/attachments.mjs'
 import { GIF_FRAME_COUNT, GIF_FRAME_DURATION_MS } from '../js/gifOutput.mjs'
 import { Input, Select } from '../ui/index.jsx'
 import {
-  ArrowUpIcon, ChevronDownIcon, MinusIcon, PaperclipIcon, PlusIcon, SettingsIcon, SparklesIcon, SquareIcon, XIcon
+  ChevronDownIcon, MinusIcon, PlusIcon, SettingsIcon, XIcon
 } from '../ui/icons.jsx'
 
 const MAX_ATTACHMENTS = 4
@@ -117,8 +117,7 @@ export function Composer({
     onSend()
   }
 
-  /* ⌘V 粘贴图片（clipboardData）：每张先落插件私有资源，再进附件列表。
-     这样参考图在刷新/重开会话后还在，删附件时也删得掉对应文件。 */
+  /* 粘贴的参考图仅作预览，发送时再随消息保存。 */
   const onPaste = (event) => {
     const files = [...(event.clipboardData?.items ?? [])]
       .filter(i => i.kind === 'file' && i.type.startsWith('image/'))
@@ -142,14 +141,11 @@ export function Composer({
         toast(error?.message || '添加图片失败', 'error')
       }
     }
-    if (added.length) onAttachmentsChange([...attachments, ...added])
+    if (added.length) onAttachmentsChange(previous => [...previous, ...added].slice(0, MAX_ATTACHMENTS))
   }
 
   const removeAttachment = (id) => {
-    const target = attachments.find(a => a.id === id)
-    // 先清界面再删资源：删除失败不该把条目留在列表里点不动。
-    onAttachmentsChange(attachments.filter(a => a.id !== id))
-    if (target) void discardAttachment(target)
+    onAttachmentsChange(previous => previous.filter(a => a.id !== id))
   }
   const canSend = Boolean(value.trim() || attachments.length)
 
@@ -214,8 +210,8 @@ export function Composer({
           )}
 
           <div className="ig-composer-foot">
-            <button type="button" className="ig-icon-btn pk-iconbtn" title="添加图片" aria-label="添加图片" onClick={onPickFiles}>
-              <PaperclipIcon size={16} />
+            <button type="button" className="pk-btn" onClick={onPickFiles}>
+              添加参考图
             </button>
 
             {/* 输出类型与尺寸都收成下拉：原先四段尺寸按钮并排会把这一行挤满，
@@ -239,15 +235,15 @@ export function Composer({
 
             <div className="ig-composer-actions">
               <span className="ig-tpl-anchor" ref={tplRef}>
-                <button type="button" className="ig-icon-btn pk-iconbtn" title="提示词模板" aria-label="提示词模板"
+                <button type="button" className="pk-btn" title="提示词模板" aria-label="提示词模板"
                   data-on={tplOpen ? '' : undefined} aria-expanded={tplOpen}
                   onClick={() => setTplOpen(v => !v)}>
-                  <SparklesIcon size={16} />
+                  模板
                 </button>
                 {tplOpen && (
                   <div className="ig-tpl-menu" role="menu" aria-label="提示词模板">
                     {templates.length === 0 && (
-                      <div className="ig-tpl-empty">还没有模板。在设置里存几条常用提示词，这里就能一键追加。</div>
+                      <div className="pk-empty-state is-compact"><span>在设置中添加提示词模板后，可在这里选用。</span></div>
                     )}
                     {templates.map(t => (
                       <button key={t.id} type="button" role="menuitem" className="ig-tpl-item"
@@ -264,17 +260,17 @@ export function Composer({
               </span>
 
               {busy ? (
-                <button type="button" className="ig-send-btn" data-busy="" aria-label="停止生成" title="停止生成" onClick={onStop}>
-                  <SquareIcon size={14} strokeWidth={2.4} />
+                <button type="button" className="ig-send-btn" data-busy="" title="停止等待本次响应，远端可能仍在生成" onClick={onStop}>
+                  停止等待
                 </button>
               ) : (
                 <button type="button" className="ig-send-btn"
-                  aria-label={gifBlocked ? '当前渠道不支持生成 GIF 动图' : hasProvider ? '发送' : '先配置渠道'}
+                  aria-label={gifBlocked ? '当前渠道不支持生成 GIF 动图' : hasProvider ? '生成' : '先配置渠道'}
                   aria-describedby={gifBlocked ? gifHintId : undefined}
-                  title={gifBlocked ? '当前渠道不支持生成 GIF 动图' : hasProvider ? '发送' : '先配置渠道'}
+                  title={gifBlocked ? '当前渠道不支持生成 GIF 动图' : hasProvider ? '生成' : '先配置渠道'}
                   disabled={!canSend || gifBlocked}
                   onClick={send}>
-                  <ArrowUpIcon size={18} strokeWidth={2.2} />
+                  生成
                 </button>
               )}
             </div>

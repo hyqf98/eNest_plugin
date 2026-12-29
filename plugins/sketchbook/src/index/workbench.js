@@ -128,7 +128,8 @@ function iconsPage() {
   const size = h('input', { type: 'range', class: 'sk-range', 'aria-label': '图标大小', min: 16, max: 40, value: 24 })
   const value = h('output')
   const grid = h('div', { class: 'sk-icons' })
-  const empty = h('p', { role: 'status' })
+  const empty = h('div', { class: 'sk-icons-empty', role: 'status', hidden: true },
+    icon('search', 24), h('span', null, '找不到这个图标，换个名字试试。'))
   const cells = SKETCH_ICON_NAMES.map(name => {
     const label = ICON_LABELS[name] || name
     const cell = h('div', { class: 'sk-icon-cell', title: name }, icon(name, 24), label)
@@ -138,7 +139,7 @@ function iconsPage() {
   search.addEventListener('input', () => {
     const query = search.value.trim().toLowerCase()
     for (const { cell, keywords } of cells) cell.hidden = !keywords.includes(query)
-    empty.textContent = cells.some(({ cell }) => !cell.hidden) ? '' : '找不到这个图标，换个名字试试。'
+    empty.hidden = cells.some(({ cell }) => !cell.hidden)
   })
   function resize() {
     value.textContent = size.value + ' px'
@@ -153,51 +154,73 @@ function iconsPage() {
 
 function colorPage() {
   const grid = h('div', { class: 'sk-swatches' })
-  const feedback = h('div', { class: 'sk-copy-feedback', role: 'status' })
+  const feedback = h('span', { class: 'sk-copy-feedback', role: 'status' })
+  let request = 0
   const clipboard = (window.enest || window.zapi)?.clipboard
   const values = THEME_TOKENS.map(([token, label]) => {
     const code = h('code')
+    const sample = h('i', { 'aria-hidden': 'true' })
     const swatch = h(clipboard?.writeText ? 'button' : 'div', { class: 'sk-swatch' },
-      h('i', { style: { backgroundColor: 'var(' + token + ')' } }), label, code)
+      sample, label, code)
     if (clipboard?.writeText) {
       swatch.type = 'button'
       swatch.title = '复制' + label + '色值'
       swatch.addEventListener('click', async () => {
         const color = code.textContent
         if (!color) return
+        const current = ++request
+        swatch.append(feedback)
+        setText(feedback, '复制中…')
         try {
-          await clipboard.writeText(color)
-          setText(feedback, '已复制' + label + ' ' + color)
+          const copied = await clipboard.writeText(color)
+          if (current === request) setText(feedback, copied === false ? '失败，点此重试' : '已复制')
         } catch {
-          setText(feedback, '复制失败，请选中色值后手动复制')
+          if (current === request) setText(feedback, '失败，点此重试')
         }
       })
     }
     grid.append(swatch)
-    return { token, code }
+    return { token, code, sample }
   })
-  grid.append(feedback)
   return {
     grid,
     sync(tokens) {
-      for (const { token, code } of values) setText(code, tokens[token])
+      request++
+      feedback.remove()
+      for (const { token, code, sample } of values) {
+        // 宿主可能覆盖同名变量，色样与复制值以本页预览的配色为准。
+        const color = tokens[token] || ''
+        sample.style.backgroundColor = color
+        setText(code, color)
+      }
     },
   }
 }
 
-/** 试写和检索的内容随页签保留，键盘焦点只进入当前页。 */
+/** 右页的彩色书签只切换显示，试写和检索内容留在各自的纸页上。 */
 function samplePages(pages) {
-  const tabs = h('div', { class: 'sk-tabs sk-index', role: 'tablist', 'aria-label': '样式预览' })
+  const tabs = h('div', { class: 'sk-index', role: 'tablist', 'aria-label': '样式预览' })
+  const compact = matchMedia('(max-width: 760px)')
+  function orient() {
+    tabs.setAttribute('aria-orientation', compact.matches ? 'horizontal' : 'vertical')
+  }
+  compact.addEventListener('change', orient)
+  orient()
   const scroll = h('div', { class: 'sk-work-scroll' })
-  const buttons = pages.map(([name, label, content], index) => {
-    const button = h('button', { type: 'button', role: 'tab', id: 'sk-tab-' + name, 'aria-controls': 'sk-page-' + name }, label)
+  const buttons = pages.map(([name, label, glyph, content], index) => {
+    const button = h('button', {
+      type: 'button', role: 'tab', id: 'sk-tab-' + name, 'aria-controls': 'sk-page-' + name,
+      'aria-label': label, title: label,
+    }, icon(glyph, 17), h('span', null, label))
     const page = h('section', { id: 'sk-page-' + name, role: 'tabpanel', 'aria-labelledby': button.id, tabIndex: 0 }, content)
     tabs.append(button)
     scroll.append(page)
     button.addEventListener('click', () => select(index))
     button.addEventListener('keydown', event => {
       const last = pages.length - 1
-      const keys = { Home: 0, End: last, ArrowLeft: index ? index - 1 : last, ArrowRight: index === last ? 0 : index + 1 }
+      const previous = index ? index - 1 : last
+      const following = index === last ? 0 : index + 1
+      const keys = { Home: 0, End: last, ArrowUp: previous, ArrowDown: following, ArrowLeft: previous, ArrowRight: following }
       if (!Object.hasOwn(keys, event.key)) return
       event.preventDefault()
       const next = keys[event.key]
@@ -215,7 +238,10 @@ function samplePages(pages) {
     scroll.scrollTop = 0
   }
   select(0)
-  return h('main', { class: 'sk-work-main' }, tabs, scroll)
+  return {
+    element: h('main', { class: 'sk-work-main' }, tabs, scroll),
+    dispose() { compact.removeEventListener('change', orient) },
+  }
 }
 
 export function mountWorkbench(container, { onMode, previewMode, palettes = [], onPalette }) {
@@ -225,15 +251,17 @@ export function mountWorkbench(container, { onMode, previewMode, palettes = [], 
   const rail = h('aside', { class: 'sk-work-rail', 'aria-label': '主题样式预览' },
     modePicker(previewMode, onMode), desks.group)
   const main = samplePages([
-    ['note', '便签试写', notePage()], ['icons', '手绘图标', iconsPage()], ['colors', '主题色板', colors.grid],
+    ['note', '便签试写', 'pen', notePage()],
+    ['icons', '手绘图标', 'spark', iconsPage()],
+    ['colors', '主题色板', 'layers', colors.grid],
   ])
-  const root = h('div', { class: 'sk-work' }, createSketchPaper(), h('div', { class: 'sk-work-inner' }, rail, main))
+  const root = h('div', { class: 'sk-work' }, createSketchPaper(), h('div', { class: 'sk-work-inner' }, rail, main.element))
   container.replaceChildren(root)
   return {
     sync(appearance) {
       desks.sync(appearance.background?.palette)
       colors.sync(appearance.tokens)
     },
-    dispose() { root.remove() },
+    dispose() { main.dispose(); root.remove() },
   }
 }

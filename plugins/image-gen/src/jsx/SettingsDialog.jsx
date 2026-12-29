@@ -109,14 +109,14 @@ function ModelCombo({ value, onChange, provider, apiKind }) {
           aria-label="模型名称" />
         <Button size="sm" variant="ghost" disabled={loading || !provider?.baseUrl} onClick={fetchModels}
           title={provider?.baseUrl ? '从接口拉取模型列表' : '先填写接口地址'}>
-          {loading ? <span className="ig-spin" aria-hidden="true" /> : '拉取列表'}
+          {loading ? <><span className="enest-runner" aria-hidden="true" />拉取中…</> : '拉取列表'}
         </Button>
       </div>
       {error && <div className="ig-form-note" data-tone="error">{error}</div>}
       {open && (
         <>
           <div className="ig-combo-list" role="listbox" aria-label="可用模型">
-            {filtered.length === 0 && <div className="ig-form-note" style={{ padding: 8 }}>没有匹配的模型</div>}
+            {filtered.length === 0 && <div className="pk-empty-state is-compact"><span>没有匹配的模型</span></div>}
             {filtered.map(m => (
               <button key={m} type="button" role="option" aria-selected={m === value} className="ig-combo-row"
                 onClick={() => { onChange(m); setOpen(false) }}>
@@ -176,15 +176,10 @@ function ProviderSection({ providers, onChange, toast }) {
         apiKind: draft.apiKind, isDefault: draft.isDefault || makingDefault
       }, apiKey)
       onChange()
-      // 保存后自动测试：失败提示「保存但标记不可用」
-      if (!skipTest) {
-        try { await getProtocol(record.apiKind).test(record) }
-        catch (err) {
-          toast(`渠道已保存，但测试未通过：${err instanceof Error ? err.message : String(err)}`, 'error')
-        }
-      }
       reset()
-      if (providers.length > 0) setFormOpen(false)
+      setFormOpen(false)
+      toast('渠道已保存', 'success')
+      if (!skipTest) await test(record)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally { setBusy(false) }
@@ -204,7 +199,7 @@ function ProviderSection({ providers, onChange, toast }) {
     <div className="ig-set-section">
       <div className="ig-prov-list">
         {providers.length === 0 && (
-          <div className="ig-form-note">还没有渠道。填下面这张表加一个，添加时会自动测试连通性。</div>
+          <div className="pk-empty-state is-compact"><span>暂无渠道，添加时会自动测试连接。</span></div>
         )}
         {providers.map(p => {
           const result = testResult?.id === p.id ? testResult : null
@@ -227,23 +222,23 @@ function ProviderSection({ providers, onChange, toast }) {
               </div>
               <div className="ig-prov-acts">
                 {testing === p.id
-                  ? <span className="ig-prov-status"><span className="ig-spin" /></span>
-                  : <button type="button" className="ig-act-btn" title="测试连接" aria-label="测试连接"
-                      onClick={() => test(p)}>测试</button>}
+                  ? <span className="ig-prov-status" role="status" aria-label="测试连接中"><span className="enest-runner" aria-hidden="true" /></span>
+                  : <button type="button" className="ig-act-btn" title="测试连接" disabled={busy || Boolean(testing)}
+                      onClick={() => test(p)}>{result && !result.ok ? '重试测试' : '测试'}</button>}
                 {!p.isDefault && (
                   <button type="button" className="ig-act-btn"
                     onClick={async () => { await upsertProvider({ ...p, isDefault: true }); onChange() }}>设默认</button>
                 )}
-                <button type="button" className="ig-act-btn ig-act-icon" aria-label="编辑渠道" title="编辑"
-                  onClick={() => openForm({ id: p.id, name: p.name, baseUrl: p.baseUrl, model: p.model, apiKind: p.apiKind, isDefault: p.isDefault, _hasKey: Boolean(p.secretRef) })}><PencilIcon size={14} /></button>
+                <button type="button" className="ig-act-btn" disabled={busy} aria-label="编辑渠道" title="编辑"
+                  onClick={() => openForm({ id: p.id, name: p.name, baseUrl: p.baseUrl, model: p.model, apiKind: p.apiKind, isDefault: p.isDefault, _hasKey: Boolean(p.secretRef) })}>编辑</button>
                 {confirmDelete === p.id
                   ? <>
                       <button type="button" className="pk-btn pk-btn-sm pk-btn-danger"
                         onClick={async () => { await removeProvider(p.id); setConfirmDelete(''); onChange() }}>确认删除</button>
                       <button type="button" className="ig-act-btn" onClick={() => setConfirmDelete('')}>取消</button>
                     </>
-                  : <button type="button" className="ig-act-btn ig-act-icon" aria-label="删除渠道" title="删除"
-                      onClick={() => setConfirmDelete(p.id)}><TrashIcon size={13} /></button>}
+                  : <button type="button" className="ig-act-btn" disabled={busy} aria-label="删除渠道" title="删除"
+                      onClick={() => setConfirmDelete(p.id)}>删除</button>}
               </div>
             </div>
           )
@@ -291,7 +286,7 @@ function ProviderSection({ providers, onChange, toast }) {
             <div className="ig-form-actions">
               {draft.id && <Button size="sm" variant="ghost" onClick={reset}>取消编辑</Button>}
               <Button size="sm" variant="primary" disabled={busy} onClick={() => addOrUpdate()}>
-                {busy && <span className="ig-spin" />}
+                {busy && <span className="enest-runner" aria-hidden="true" />}
                 {draft.id ? '保存修改' : '添加渠道'}
               </Button>
             </div>
@@ -377,7 +372,7 @@ function TemplateSection({ templates, onChange }) {
           ))}
         </div>
       )}
-      {templates.length === 0 && <div className="ig-form-note">还没有模板。</div>}
+      {templates.length === 0 && <div className="pk-empty-state is-compact"><span>暂无模板</span></div>}
 
       <div className="ig-form-section">
         <div className="ig-form-section-title">{draft.id ? '编辑模板' : '新增模板'}</div>
@@ -559,7 +554,7 @@ function OptimizerSection({ llm, imageModel, onChange, toast }) {
           {/* 次要按钮用共享 .pk-btn：与右侧「保存」同高（28px）。ig-act-btn 是 22px 的文字小按钮，
               用在卡片悬浮条/详情底部合适，和主按钮并排会矮一截 */}
           <button type="button" className="pk-btn" disabled={testing || busy || !isLlmConfigured(draft)} onClick={() => void test()}>
-            {testing ? <span className="ig-spin" /> : '测试连接'}
+            {testing ? <><span className="enest-runner" aria-hidden="true" />测试中…</> : '测试连接'}
           </button>
           <button type="button" className="pk-btn pk-btn-primary" disabled={busy} onClick={() => void save()}>保存</button>
         </div>
@@ -616,7 +611,7 @@ function OptimizerSection({ llm, imageModel, onChange, toast }) {
               规则与模板只影响「一键优化」，不改动你输入的提示词本身。
             </span>
             <button type="button" className="pk-btn pk-btn-primary" disabled={stdBusy} onClick={() => void saveStandard()}>
-              {stdBusy ? '保存中…' : '保存标准'}
+              {stdBusy ? <><span className="enest-runner" aria-hidden="true" />保存中…</> : '保存标准'}
             </button>
           </div>
         </div>
@@ -663,22 +658,25 @@ export function SettingsDialog({ open, onOpenChange, section, onSectionChange, p
                 <XIcon size={15} />
               </button>
             </div>
-            <div className="ig-set-content" key={active.id}>
-              {section === 'providers' && <ProviderSection providers={providers} onChange={onProvidersChanged} toast={toast} />}
-              {section === 'optimizer' && (
-                <OptimizerSection llm={llm} imageModel={imageModel} onChange={onLlmChanged} toast={toast} />
-              )}
-              {section === 'saveDir' && (
-                <SaveDirSection saveDir={localSaveDir}
-                  onChange={async next => { setLocalSaveDir(next); onSaveDirChanged(next) }}
-                  toast={toast} />
-              )}
-              {section === 'templates' && (
-                <TemplateSection templates={localTemplates}
-                  onChange={next => { setLocalTemplates(next); onTemplatesChanged(next) }} />
-              )}
-              {section === 'defaults' && <DefaultsSection prefs={prefs} onChange={onPrefsChanged} />}
-            </div>
+            {/* 切换分组保留各自的输入与滚动位置，关闭设置后释放草稿。 */}
+            {SECTIONS.map(({ id }) => (
+              <div className="ig-set-content" key={id} hidden={active.id !== id}>
+                {id === 'providers' && <ProviderSection providers={providers} onChange={onProvidersChanged} toast={toast} />}
+                {id === 'optimizer' && (
+                  <OptimizerSection llm={llm} imageModel={imageModel} onChange={onLlmChanged} toast={toast} />
+                )}
+                {id === 'saveDir' && (
+                  <SaveDirSection saveDir={localSaveDir}
+                    onChange={async next => { setLocalSaveDir(next); onSaveDirChanged(next) }}
+                    toast={toast} />
+                )}
+                {id === 'templates' && (
+                  <TemplateSection templates={localTemplates}
+                    onChange={next => { setLocalTemplates(next); onTemplatesChanged(next) }} />
+                )}
+                {id === 'defaults' && <DefaultsSection prefs={prefs} onChange={onPrefsChanged} />}
+              </div>
+            ))}
           </div>
         </div>
       </DialogContent>
