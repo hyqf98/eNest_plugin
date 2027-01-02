@@ -67,7 +67,7 @@ export class DatabaseDashboard {
     this.root.addEventListener('click', event => {
       const target = event.target.closest('button')
       if (!target) return
-      void this.click(target).catch(error => this.wb.ctx.message(error.message, 'error'))
+      void this.click(target).catch(error => this.wb.ctx.message(error, 'error', '操作失败，请重试。'))
     })
     this.sync()
     page.scrollTop = this.scroll
@@ -148,7 +148,7 @@ export class DatabaseDashboard {
       if (!existing && !session.editors.some(editor => editor.dirty) && !getWorkspace().tabs.some(tab => tab.consoleId === session.id)) deleteSession(session.id)
       if (getConnection(id) && generation === (rt.consoleGenerations.get(session.id) || 0) && !/取消|cancel/i.test(error.message)) {
         this.failures.set(id, /denied|authentication|认证/i.test(error.message) ? '认证失败' : '连接失败')
-        this.wb.ctx.message(error.message || '连接失败，请检查连接配置', 'error')
+        this.wb.ctx.message(error, 'error', '连接失败，请检查连接配置后重试。')
       }
     } finally {
       this.pending.delete(id)

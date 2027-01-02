@@ -83,7 +83,7 @@ export function VodPage({ params, onOpenVod }) {
       })
       setPage(next)
     } catch (e) {
-      kit?.toast(`加载更多失败：${e?.message || e}`)
+      kit?.toast(`加载更多失败：${e?.message || e}`, 'error')
     } finally {
       if (seq === reqRef.current) setLoading(false)
     }

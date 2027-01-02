@@ -95,7 +95,7 @@ export function openCtxMenu(ev, items, onPick) {
       closeCtxMenu()
       Promise.resolve().then(() => onPick?.(key)).catch((error) => {
         const message = error?.message || String(error)
-        if (typeof rt.ui.showLocalToast === 'function') rt.ui.showLocalToast(message, 'error')
+        if (typeof rt.ui.showLocalToast === 'function') rt.ui.showLocalToast(error, 'error', '操作失败，请重试。')
         else document.dispatchEvent(new CustomEvent('database-action-error', { detail: { message, error } }))
       })
     })

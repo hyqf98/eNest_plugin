@@ -72,7 +72,7 @@ export function bindResizers() {
 export async function boot() {
   refreshDom()
   document.addEventListener('database-action-error', (event) => {
-    rt.ui.showLocalToast?.(event.detail?.message || '操作失败', 'error')
+    rt.ui.showLocalToast?.(event.detail?.error ?? event.detail?.message, 'error', '操作失败，请重试。')
   })
   // 先把所有跨文件 UI 回调注入 rt.ui，再创建控件（控件回调里会直接引用 rt.ui.xxx）
   wireUi()
@@ -272,7 +272,7 @@ export async function boot() {
   bindResizers()
   bindChrome()
 
-  initAiLauncher({ onError: error => rt.ui.showLocalToast('AI 助手加载失败：' + (error?.message || error), 'warn') })
+  initAiLauncher({ onError: error => rt.ui.showLocalToast(error, 'warn', '助手加载失败，请重新打开。') })
   initWorkspace()
   await loadDialects()
   rt.workbench = new DatabaseWorkbench({

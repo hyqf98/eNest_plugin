@@ -57,7 +57,7 @@ export function DetailPage({ params, onBack, onPlay }) {
       const list = await call('site.findSame', [detail.vod_name, siteKey], { timeoutMs: 60_000 })
       setSameList(list)
     } catch (e) {
-      kit?.toast(`换源失败：${e?.message || e}`)
+      kit?.toast(`换源失败：${e?.message || e}`, 'error')
       setSameList([])
     } finally {
       setSameLoading(false)

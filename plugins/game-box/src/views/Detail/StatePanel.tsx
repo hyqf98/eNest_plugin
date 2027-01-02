@@ -10,7 +10,7 @@ import { DownloadSimple, FolderOpen, Pause, Play, Trash, X } from '@phosphor-ico
 import type { DetailData, Task } from '../../shared/contracts'
 import { STATE_LABELS } from '../../shared/contracts'
 import { useApp } from '../../js/state'
-import { Progress, Spinner, StatusBadge } from '../../components/base'
+import { Progress, Spinner, StatusBadge, taskErrorMessage } from '../../components/base'
 import { ConfirmDialog } from '../../components/ext'
 import { Glyph } from '../../components/Glyph'
 import * as api from '../../js/api'
@@ -115,11 +115,9 @@ export function StatePanel({ detail, task, onDownload }: {
 
       {state === 'installing' ? <Spinner compact label="正在解压，请稍候…" /> : null}
 
-      {state === 'install_failed' || state === 'failed' ? (
+      {task && (state === 'install_failed' || state === 'failed') ? (
         <div className="gh-state-error" role="alert">
-          {state === 'install_failed'
-            ? `安装失败： ${task?.installError || task?.error || '未知错误'}`
-            : `下载失败： ${task?.error || '未知错误'}`}
+          {taskErrorMessage(task)}
         </div>
       ) : null}
 

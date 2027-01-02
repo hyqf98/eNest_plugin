@@ -89,7 +89,8 @@ export function createSessionApi(api) {
     if (low.includes('host and username required')) {
       return '连接配置无效：缺少主机或用户名'
     }
-    return '连接失败：' + msg
+    // 未识别的错误交给展示层匹配，保留原文供复制，避免中文前缀掩盖技术报错。
+    return msg
   }
 
   return { sshConnect, sshWrite, sshResize, sshDisconnect, sshListSessions, sshExec, sshTest, friendlyConnectError }

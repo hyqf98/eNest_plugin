@@ -37,7 +37,7 @@ export async function loadDialects() {
   if (revision !== rt.driverLoadRevision) return false
   setDriverDirectory(dialects, failure)
   try { await refreshDriverPreferences(api?.storage) }
-  catch (error) { if (revision === rt.driverLoadRevision) rt.ui.showLocalToast(`读取驱动设置失败：${error?.message || error}`, 'warn') }
+  catch (error) { if (revision === rt.driverLoadRevision) rt.ui.showLocalToast(error, 'warn', '读取驱动设置失败，请重试。') }
   return revision === rt.driverLoadRevision
 }
 
@@ -103,7 +103,7 @@ export async function onSessionAction(id, act) {
     if (s) await exportSessions([s])
   } else if (act === 'del') {
     if (await rt.ui.requestDialog({ title: '删除控制台会话', message: '删除此会话及其查询文档？', confirm: '删除' })) {
-      try { await closeConsole(state.sessions.find((session) => session.id === id)) } catch (error) { rt.ui.showLocalToast(error.message, 'warn'); return }
+      try { await closeConsole(state.sessions.find((session) => session.id === id)) } catch (error) { rt.ui.showLocalToast(error, 'warn', '控制台关闭失败，请重试。'); return }
       for (const tab of [...getWorkspace().tabs]) if (tab.consoleId === id) { rt.editor.releaseDocument(tab.editorId); state.results.delete(tab.editorId); removeWorkspaceTab(tab.id) }
       deleteSession(id)
       rt.workbench.activateTab(getWorkspace().activeTabId); rt.ui.renderAll()
@@ -143,10 +143,10 @@ export async function onConnectionAction(id, act) {
       else if (act === 'import') await rt.workbench?.openImportTask(context)
       else await rt.workbench?.openComparison()
     } catch (error) {
-      rt.ui.showLocalToast(error.message || String(error), 'warn')
+      rt.ui.showLocalToast(error, 'warn', '操作失败，请检查连接后重试。')
     }
   } else if (act === 'disconnect') {
-    try { const sessions = state.sessions.filter((item) => item.connectionId === id); if (sessions.some((session) => session.transactionActive)) throw new Error('此连接仍有事务，请先提交或回滚'); if (sessions.some((session) => state.runtime.activeQuery?.consoleId === session.id || state.runtime.activeQuery?.consoleIds?.includes(session.id))) throw new Error('此连接仍有任务，请先取消或等待完成'); for (const session of sessions) await closeConsole(session); invalidateConnectionCompletion(id, '连接已断开'); await rt.side?.invalidateConnection?.(id); rt.ui.renderAll() } catch (error) { rt.ui.showLocalToast(error.message, 'warn') }
+    try { const sessions = state.sessions.filter((item) => item.connectionId === id); if (sessions.some((session) => session.transactionActive)) throw new Error('此连接仍有事务，请先提交或回滚'); if (sessions.some((session) => state.runtime.activeQuery?.consoleId === session.id || state.runtime.activeQuery?.consoleIds?.includes(session.id))) throw new Error('此连接仍有任务，请先取消或等待完成'); for (const session of sessions) await closeConsole(session); invalidateConnectionCompletion(id, '连接已断开'); await rt.side?.invalidateConnection?.(id); rt.ui.renderAll() } catch (error) { rt.ui.showLocalToast(error, 'warn', '断开连接失败，请重试。') }
   } else if (act === 'favorite') {
     const conn = getConnection(id); if (conn) { await saveConnection({ ...conn, favorite: !conn.favorite }); rt.side.render() }
   } else if (act === 'edit') {
@@ -172,7 +172,7 @@ export async function onConnectionAction(id, act) {
   } else if (act === 'del') {
     if (await rt.ui.requestDialog({ title: '删除连接', message: '删除连接配置及保存的凭据？数据库内容不会删除。', confirm: '删除' })) {
       const conn = getConnection(id)
-      try { const sessions = state.sessions.filter((session) => session.connectionId === id); if (sessions.some((session) => session.transactionActive)) throw new Error('此连接仍有事务，请先提交或回滚'); for (const session of sessions) await closeConsole(session) } catch (error) { rt.ui.showLocalToast(error.message, 'warn'); rt.ui.renderAll(); return }
+      try { const sessions = state.sessions.filter((session) => session.connectionId === id); if (sessions.some((session) => session.transactionActive)) throw new Error('此连接仍有事务，请先提交或回滚'); for (const session of sessions) await closeConsole(session) } catch (error) { rt.ui.showLocalToast(error, 'warn', '无法关闭连接，请稍后重试。'); rt.ui.renderAll(); return }
       await rt.side?.invalidateConnection?.(id)
       invalidateConnectionCompletion(id, '连接已删除', false)
       rt.connectionConfigRevisions.delete(id)
@@ -196,12 +196,10 @@ export async function testConnectionById(id) {
   if (!driverDescriptor(conn.driver)) return rt.ui.offerDriverMarket(conn.driver)
   try {
     const res = await DbHost.test(toConnectionInput(conn))
-    rt.ui.showLocalToast(
-      res?.ok ? `连接成功 · ${res.message || ''} ${res.version || ''}` : `连接失败：${res?.message || '未知'}`,
-      res?.ok ? 'success' : 'error'
-    )
+    if (res?.ok) rt.ui.showLocalToast(`连接成功 · ${res.message || ''} ${res.version || ''}`, 'success')
+    else rt.ui.showLocalToast(res, 'error', '连接失败，请检查连接配置后重试。')
   } catch (e) {
-    rt.ui.showLocalToast(hostLag(e) ? '功能未就绪' : String(e.message || e), 'warn')
+    rt.ui.showLocalToast(hostLag(e) ? '功能未就绪' : e, 'warn', '连接失败，请检查连接配置后重试。')
   }
 }
 
@@ -214,7 +212,7 @@ export async function saveSessionNow() {
     ed.cursor = rt.editor.getCursor()
   }
   if (s) s.updatedAt = Date.now()
-  try { await saveSessionsImmediate() } catch (error) { if (ed) ed.dirty = true; rt.ui.renderEditorTabs(); rt.ui.showLocalToast(error.message, 'error'); return }
+  try { await saveSessionsImmediate() } catch (error) { if (ed) ed.dirty = true; rt.ui.renderEditorTabs(); rt.ui.showLocalToast(error, 'error', '保存会话失败，请重试。'); return }
   if (ed) ed.dirty = false
   rt.ui.renderEditorTabs()
   try {
@@ -231,7 +229,7 @@ export async function toggleConnect(forceOpen, sourceSession = currentSession())
     if (state.runtime.consoleSessionKeys.has(sourceSession.id) && !forceOpen) { await closeConsole(sourceSession); rt.ui.showLocalToast('已断开此控制台') }
     else if (!state.runtime.consoleSessionKeys.has(sourceSession.id) && conn && !driverDescriptor(conn.driver)) await rt.ui.offerDriverMarket(conn.driver)
     else { await ensureConsoleConnected({ session: sourceSession, connection: conn }); rt.ui.showLocalToast('连接已打开', 'success') }
-  } catch (error) { rt.ui.showLocalToast(error.message, 'error') }
+  } catch (error) { rt.ui.showLocalToast(error, 'error', '操作失败，请检查连接配置后重试。') }
   rt.ui.renderToolbar(); rt.side?.render()
 }
 

@@ -9,7 +9,7 @@ import {
   Warning,
 } from '@phosphor-icons/react'
 import type { Task } from '../../shared/contracts'
-import { Cover, Progress, StatusBadge } from '../../components/base'
+import { Cover, Progress, StatusBadge, taskErrorMessage } from '../../components/base'
 import { Button } from '../../ui'
 import { Glyph } from '../../components/Glyph'
 import { useApp } from '../../js/state'
@@ -102,9 +102,7 @@ export function TaskCard({ task, onRemove, onRelogin }: {
         {/* 错误说明是整张卡的内容，通栏铺满：留在左列会被挤窄折成多行，右侧还空出一大块 */}
         {task.state === 'install_failed' || task.error ? (
           <div className="gh-dl-error" role="alert">
-            {task.state === 'install_failed'
-              ? `安装失败：${task.installError || '未知错误'}`
-              : task.error}
+            {taskErrorMessage(task)}
           </div>
         ) : null}
 

@@ -92,7 +92,7 @@ export function App() {
         cover: h.vodPic || detail.vod_pic, resumeSec: h.positionSec || 0,
       })
     } catch (e) {
-      kit?.toast(`续播失败：${e?.message || e}`)
+      kit?.toast(`续播失败：${e?.message || e}`, 'error')
     }
   }, [kit])
 

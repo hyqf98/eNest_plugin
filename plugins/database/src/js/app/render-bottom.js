@@ -100,7 +100,7 @@ export function renderBottomHead() {
         const connection = currentConnection()
         const error = button.closest('.ide-msg')?.querySelector('pre')?.textContent || ''
         if (!connection || !error) return rt.ui.showLocalToast('当前没有可分析的错误', 'warn')
-        void openAssistantWithContext({ kind: 'error', connectionId: connection.id, prompt: '请分析这个错误，并给出可行的修改建议。', payload: error }, { mode: 'send' }).catch((cause) => rt.ui.showLocalToast(cause.message, 'error'))
+        void openAssistantWithContext({ kind: 'error', connectionId: connection.id, prompt: '请分析这个错误，并给出可行的修改建议。', payload: error }, { mode: 'send' }).catch((cause) => rt.ui.showLocalToast(cause, 'error', '无法将错误信息发送给助手，请重试。'))
       }
     })
     rt.dom.results.classList.add('ide-showing-messages')

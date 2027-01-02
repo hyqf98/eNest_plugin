@@ -291,7 +291,7 @@ export async function openSqlFile(handle) {
   try {
     text = await api.localFiles.read({ handleId: handle.id, encoding: 'text' })
   } catch (error) {
-    rt.ui.showLocalToast(`无法读取 ${handle.name || '文件'}：${error?.message || error}`, 'error')
+    rt.ui.showLocalToast(error, 'error', '无法读取文件，请重新选择。')
     return
   }
   // 新建控制台时 createSession 自带一个空白标签，直接复用它，避免多出一个空标签
@@ -330,9 +330,9 @@ export async function showDriverMarket(onClose) {
       const market = await openDriverMarket({ target: 'database', call: extensionCall, hasSettings: id => hasDriverSettings(driverDescriptor(id)), onSettings: showDriverSettings, onReadStatus: syncDriverReadStatus, onChange: async () => {
         if (await refreshDriverDirectory()) rt.workbench.renderDriverSettings()
       } })
-      if (onClose) market.dialog.addEventListener('close', () => { void onClose().catch(error => rt.ui.showLocalToast(error.message, 'warn')) }, { once: true })
+      if (onClose) market.dialog.addEventListener('close', () => { void onClose().catch(error => rt.ui.showLocalToast(error, 'warn', '驱动市场关闭后未能刷新，请重试。')) }, { once: true })
     })
-  } catch (error) { rt.ui.showLocalToast(error.message, 'warn') }
+  } catch (error) { rt.ui.showLocalToast(error, 'warn', '无法打开驱动市场，请重试。') }
 }
 
 export async function offerDriverMarket(driver, onClose) {
@@ -358,7 +358,7 @@ export async function showDriverSettings(id, viewId) {
       if (view) await openDriverSettingsPage({ call: extensionCall, extensionId: id, view, fields, load, save, isCurrent })
       else await openDriverSettings({ title: `${driver.label} 驱动设置`, fields, values: await load(), onSave: save })
     })
-  } catch (error) { rt.ui.showLocalToast(error.message, 'warn') }
+  } catch (error) { rt.ui.showLocalToast(error, 'warn', '无法打开驱动设置，请重试。') }
 }
 
 export async function showDriverView(viewId) {
@@ -374,7 +374,7 @@ export async function showDriverView(viewId) {
         return DbHost.workbench('driver.view', { sessionKey, viewToken: token, operation, input })
       } })
     })
-  } catch (error) { rt.ui.showLocalToast(error.message, 'warn') }
+  } catch (error) { rt.ui.showLocalToast(error, 'warn', '无法打开驱动页面，请重试。') }
 }
 
 export function extensionCall(method, args, options) {
@@ -397,7 +397,7 @@ export async function importRedisConnection() {
   try {
     const record = await importLegacyRedisConnection()
     if (record) await rt.ui.openConnectionForm(null, record)
-  } catch (error) { rt.ui.showLocalToast(error.message, 'warn') }
+  } catch (error) { rt.ui.showLocalToast(error, 'warn', '导入连接失败，请重新选择文件。') }
 }
 
 /**

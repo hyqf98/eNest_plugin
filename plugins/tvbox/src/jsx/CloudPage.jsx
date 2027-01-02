@@ -76,7 +76,7 @@ export function CloudPage() {
       if (String(e?.message).includes('401')) {
         setStates(prev => ({ ...prev, [account.id]: { state: 'expired' } }))
         setLoginPrompt({ id: account.id })
-      } else kit?.toast(`播放失败：${e?.message || e}`)
+      } else kit?.toast(`播放失败：${e?.message || e}`, 'error')
     }
   }
 

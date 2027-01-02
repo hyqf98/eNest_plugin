@@ -313,7 +313,7 @@ export function App() {
         ok: false
       })
       bump()
-      if (!payload?.wasConnected) toast(`${profile.name}：${payload?.reason || '连接失败'}`, 'error')
+      if (!payload?.wasConnected) toast(`${profile.name}：${friendlyError(payload?.reason)}`, 'error')
       else logWarn('session', `${profile.name}（${profile.host}:${profile.port}）连接断开：${payload?.reason || '未知原因'}`)
     })
 

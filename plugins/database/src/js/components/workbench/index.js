@@ -39,7 +39,7 @@ export class DatabaseWorkbench {
       onPick: (key) => {
         const item = this.navigationItems().find((entry) => entry.key === key)
         if (!item || item.disabled) return
-        return Promise.resolve().then(() => key === 'newQuery' ? this.registry.run('newQuery') : this.navigate(key)).catch((error) => this.ctx.message(error.message || String(error), 'error'))
+        return Promise.resolve().then(() => key === 'newQuery' ? this.registry.run('newQuery') : this.navigate(key)).catch((error) => this.ctx.message(error, 'error', '页面打开失败，请重试。'))
       }
     })
     this.ctx.editor().fontSize = state.ui.editorFontSize || 13
@@ -224,7 +224,7 @@ export class DatabaseWorkbench {
   }
   async openShellAnd(page, run) {
     if (this.mode === 'quick') {
-      try { const opened = await api?.ui?.openInShell?.(); if (opened === false || opened === undefined) throw new Error('无法打开完整工作台，请更新宿主后重试'); this.setMode('shell') } catch (error) { this.ctx.message(error.message, 'error'); return }
+      try { const opened = await api?.ui?.openInShell?.(); if (opened === false || opened === undefined) throw new Error('无法打开完整工作台，请更新宿主后重试'); this.setMode('shell') } catch (error) { this.ctx.message(error, 'error', '无法打开完整工作台，请重试。'); return }
     }
     if (page) this.navigate(page); await run?.()
   }
