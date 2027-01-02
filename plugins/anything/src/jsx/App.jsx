@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import { backend, backendReady } from '../js/backend.js'
@@ -198,7 +199,7 @@ export function App() {
         setHasMore(false)
         offsetRef.current = 0
       }
-      statusText(error.message, 'error')
+      statusText(pluginErrorMessage(error, '搜索失败，请调整关键词或检查搜索引擎。'), 'error')
       previewApiRef.current?.placeholder('搜索失败，请调整关键词或检查引擎设置')
       if (!reset && st.mode === 'quick') kitRef.current?.toast(error.message, 'error')
     } finally {
@@ -379,7 +380,7 @@ export function App() {
       } else renderIdle()
     } catch (error) {
       if (revision !== probeRevision.current) return
-      statusText(`引擎探测失败：${error.message}`, 'error')
+      statusText(pluginErrorMessage(error, '搜索引擎探测失败，请检查引擎设置。'), 'error')
     }
   }, [renderIdle, runSearch])
 

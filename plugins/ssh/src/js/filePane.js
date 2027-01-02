@@ -2,6 +2,7 @@
  * filePane.js — 工作台文件编辑器面板：Monaco 挂载、语法着色、脏状态与保存
  */
 import { escapeHtml as esc, loadMonaco } from '@enest/plugin-kit/workbench'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { darkSyntax } from './commandHighlight.js'
 
 const nameOf = path => path.split('/').at(-1) || path
@@ -35,7 +36,10 @@ export function createFilePane(element, { session, read, reveal, back, terminal,
     if (!visible(doc) || doc.saving || !doc.dirty || doc.readOnly) return
     const value = doc.content; doc.saving = true; syncDirty(doc)
     try { const result = await read(doc,'files.write',{content:value,expectedHash:doc.hash}); if (!owns(doc)) return; doc.hash = result.hash; doc.saved = value; if (visible(doc)) element.querySelector('.wb-editor-message').textContent = '已保存' }
-    catch (failure) { if (visible(doc)) element.querySelector('.wb-editor-message').textContent=failure.message; throw failure }
+    catch (failure) {
+      if (visible(doc)) element.querySelector('.wb-editor-message').textContent = pluginErrorMessage(failure, '文件保存失败，请检查写入权限后重试。')
+      throw failure
+    }
     finally { doc.saving = false; syncDirty(doc);updateResume() }
   }
   async function open(path,{readOnly=false,handleId,sessionId=session()?.sessionId,valid=()=>true}={}) {
@@ -104,7 +108,9 @@ export function createFilePane(element, { session, read, reveal, back, terminal,
       if (info.kind==='image') media.alt=nameOf(doc.path); else {media.controls=true;media.preload='metadata'}
       media.onerror=()=>{if(current())status.textContent='此设备无法解码该媒体，可下载或在系统中打开'}
       doc.url=URL.createObjectURL(new Blob(parts,{type:info.mime})); media.src=doc.url; target.append(media); status.textContent=info.mime
-    } catch (failure) { if (current()) status.textContent=failure.message }
+    } catch (failure) {
+      if (current()) status.textContent = pluginErrorMessage(failure, '文件预览失败，请重新打开文件。')
+    }
     finally { progress.remove() }
   }
   element.addEventListener('keydown',event=>{ if (!event.isComposing && (event.metaKey||event.ctrlKey) && !event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='s' && active) { event.preventDefault(); event.stopPropagation(); void save(active).catch(error) } },true)

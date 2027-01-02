@@ -5,6 +5,7 @@
  * 进程/服务/容器操作二次确认后带 confirmed:true。
  */
 import { createDialog, escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { icon } from '../icons.js'
 import { transferProgressHtml } from '../templates/sftp.js'
 
@@ -72,7 +73,11 @@ export function createDock(ctx) {
         ;[data, platform] = await Promise.all([request(`system.${selectedTool}`, { sessionId }), ctx.lastSample || ctx.snapshotSession(sessionId).catch(() => null)])
       }
       if (revision === ctx.toolRevision) { ctx.toolData = data; if (platform) ctx.lastSample = platform; renderTool(); if (silent) body.scrollTop = scroll }
-    } catch (e) { if (revision === ctx.toolRevision) body.innerHTML = `<div class="wb-inline-error">${esc(e.message)}<p>请检查当前账号权限及服务器工具是否可用。</p></div>` }
+    } catch (error) {
+      if (revision !== ctx.toolRevision) return
+      const message = pluginErrorMessage(error, '读取失败，请检查当前账号权限及服务器工具是否可用。')
+      body.innerHTML = `<div class="wb-inline-error">${esc(message)}</div>`
+    }
   }
 
   const more = `<button type="button" class="wb-icon-action" data-row-menu aria-label="更多操作" title="更多操作" aria-haspopup="menu" aria-expanded="false">${icon('more', { size: 16 })}</button>`
@@ -105,7 +110,16 @@ export function createDock(ctx) {
     if (ctx.tool === 'docker') body.innerHTML = table(['容器', '镜像', '状态', '端口', '操作'], rows.map(x =>
       `<tr><td>${esc(x.Names)}</td><td>${esc(x.Image)}</td><td>${esc(x.Status)}</td><td>${esc(x.Ports)}</td><td>${more}</td></tr>`))
     if (ctx.tool === 'history') body.innerHTML = table(['命令','时间','操作'], rows.map((x,i) => `<tr><td><code>${esc(x.command)}</code></td><td>${new Date(x.ts).toLocaleString()}</td><td><button data-history="${i}">填入终端</button></td></tr>`))
-    if (ctx.tool === 'transfers') body.innerHTML = table(['传输','来源 → 目标','进度','状态','操作'], rows.map(x => `<tr><td>${({ upload: '上传', download: '下载', copy: '服务器复制', move: '移动' })[x.direction] || x.direction}</td><td title="${esc(x.source)} → ${esc(x.destination)}">${esc(x.source.split(/[\\/]/).pop())} → ${esc(x.destination)}</td><td>${bytes(x.transferred)} / ${x.total ? bytes(x.total) : '计算中'}${x.status === 'running' ? transferProgressHtml(x.transferred, x.total) : ''}</td><td title="${esc(x.error || '')}">${({ queued:'等待中',running:'传输中',completed:'完成',failed:'失败',cancelled:'已取消' })[x.status]}${x.error ? `<small>${esc(x.error)}</small>` : ''}</td><td>${['running','queued'].includes(x.status) ? `<button data-cancel-transfer="${esc(x.id)}">取消</button>` : ['failed','cancelled'].includes(x.status) && x.canRetry !== false ? `<button data-retry-transfer="${esc(x.id)}">${x.resumable ? '校验并续传' : '重试'}</button>${x.resumable ? `<button data-restart-transfer="${esc(x.id)}">重新开始…</button>` : ''}${/已存在/.test(x.error || '') ? `<button data-overwrite-transfer="${esc(x.id)}">覆盖重试…</button>` : ''}` : ''}</td></tr>`))
+    if (ctx.tool === 'transfers') body.innerHTML = table(['传输','来源 → 目标','进度','状态','操作'], rows.map(x => {
+      const message = x.error ? esc(pluginErrorMessage(x.error, '文件传输失败，请重试。')) : ''
+      return `<tr>
+        <td>${({ upload: '上传', download: '下载', copy: '服务器复制', move: '移动' })[x.direction] || x.direction}</td>
+        <td title="${esc(x.source)} → ${esc(x.destination)}">${esc(x.source.split(/[\\/]/).pop())} → ${esc(x.destination)}</td>
+        <td>${bytes(x.transferred)} / ${x.total ? bytes(x.total) : '计算中'}${x.status === 'running' ? transferProgressHtml(x.transferred, x.total) : ''}</td>
+        <td title="${message}">${({ queued:'等待中',running:'传输中',completed:'完成',failed:'失败',cancelled:'已取消' })[x.status]}${message ? `<small>${message}</small>` : ''}</td>
+        <td>${['running','queued'].includes(x.status) ? `<button data-cancel-transfer="${esc(x.id)}">取消</button>` : ['failed','cancelled'].includes(x.status) && x.canRetry !== false ? `<button data-retry-transfer="${esc(x.id)}">${x.resumable ? '校验并续传' : '重试'}</button>${x.resumable ? `<button data-restart-transfer="${esc(x.id)}">重新开始…</button>` : ''}${/已存在/.test(x.error || '') ? `<button data-overwrite-transfer="${esc(x.id)}">覆盖重试…</button>` : ''}` : ''}</td>
+      </tr>`
+    }))
     bindRowActions(body, rows)
   }
 

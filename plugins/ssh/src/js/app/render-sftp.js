@@ -2,6 +2,7 @@
  * render-sftp.js — 目录列表与传输进度渲染，只持有刷新目录和条目菜单两项动作
  */
 import { $, escapeHtml, activeSession, bindCtx } from './core.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 
 import { joinPath } from '../services/paths.js'
 import { transferListHtml, directoryTableHtml } from '../templates/sftp.js'
@@ -45,9 +46,10 @@ export function renderSftp() {
     return
   }
   if (pathInput && document.activeElement !== pathInput) pathInput.value = s.sftp.path || '.'
+  const error = s.sftp.error ? pluginErrorMessage(s.sftp.error, '无法读取远程目录，请重新连接后重试。') : ''
   if (meta) {
     meta.textContent =
-      s.sftp.error ||
+      error ||
       (s.sftp.entries && s.sftp.entries.length
         ? s.sftp.entries.length + ' 项' + (s.sftp.selected ? ' · 已选 ' + s.sftp.selected : '')
         : '')
@@ -56,7 +58,7 @@ export function renderSftp() {
   if (!entries.length) {
     body.innerHTML =
       '<div class="empty">' +
-      (s.sftp.error ? escapeHtml(s.sftp.error) : s.sessionId ? '空目录' : '未连接') +
+      (error ? escapeHtml(error) : s.sessionId ? '空目录' : '未连接') +
       '</div>'
     return
   }

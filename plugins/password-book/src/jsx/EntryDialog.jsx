@@ -1,5 +1,6 @@
 /** 新建/编辑弹层：标题、站点、用户名、密码（可生成）、标签、备注；实时强度提示。 */
 import { useEffect, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Button, Input, Checkbox, Slider, Dialog, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 import { StrengthDot } from './EntryList.jsx'
@@ -24,7 +25,7 @@ function GeneratorInline({ defaultLength, onAdopt, replacing }) {
     setConfirm(false)
     void backend.generatePassword({ length, symbols, digits, uppercase, ambiguous }).then(value => {
       if (current) setResult(value.password)
-    }).catch(error => { if (current) setError(error.message) })
+    }).catch(error => { if (current) setError(pluginErrorMessage(error, '密码生成失败，请重试。')) })
     return () => { current = false }
   }, [length, symbols, digits, uppercase, ambiguous, generation])
 
@@ -128,7 +129,7 @@ export function EntryDialog({ open, onOpenChange, entry, tags, onSave, defaultLe
       })
       onOpenChange(false)
     } catch (e) {
-      setError(e.message || String(e))
+      setError(pluginErrorMessage(e, '密码条目保存失败，请重试。'))
     } finally { saving.current = false; setBusy(false) }
   }
 

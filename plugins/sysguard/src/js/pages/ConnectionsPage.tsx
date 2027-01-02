@@ -6,6 +6,7 @@
  * macOS 不支持断开单条连接，断开按钮置灰并说明原因，结束进程不受影响。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { act, backendMethods, call } from '../backend'
 import { RefreshIcon } from '../icons'
 import type { ConnectionInfo } from '../../shared/contracts'
@@ -43,7 +44,7 @@ export function ConnectionsPage({ search, platform, onKill }: ConnectionsPagePro
     try {
       setConnections(await call<ConnectionInfo[]>(backendMethods.connectionsList))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '无法读取网络连接，请刷新列表。'))
     } finally {
       setLoading(false)
     }
@@ -108,10 +109,10 @@ export function ConnectionsPage({ search, platform, onKill }: ConnectionsPagePro
     setBusy(token)
     try {
       const result = await act(backendMethods.connectionDisconnect, [token])
-      if (!result.ok && !result.cancelled) setError(result.message ?? '断开失败')
+      if (!result.ok && !result.cancelled) setError(pluginErrorMessage(result.message, '断开失败，请刷新连接列表后重试。'))
       if (result.ok) await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '断开失败，请刷新连接列表后重试。'))
     } finally {
       setBusy(null)
     }

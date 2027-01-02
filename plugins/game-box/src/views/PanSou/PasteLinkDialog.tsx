@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Check, FileArrowDown, FolderOpen } from '@phosphor-icons/react'
 import type { DirTarget, ShareFileEntry } from '../../shared/contracts'
 import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, Switch } from '../../ui'
@@ -112,7 +113,7 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
       setSelected(new Set(result.files.map(file => file.id)))
     } catch (error) {
       if (generation !== parseGeneration.current) return
-      setParseError(error instanceof Error ? error.message : String(error))
+      setParseError(pluginErrorMessage(error, '读取分享失败，请检查链接和提取码。'))
     } finally { if (generation === parseGeneration.current) setParsing(false) }
   }
 

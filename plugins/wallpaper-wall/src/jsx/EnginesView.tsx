@@ -1,3 +1,4 @@
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import type { EngineListItem, EngineSettings, WallpaperCapabilities } from '../shared/contracts'
 import { DEFAULT_ENGINE_SETTINGS, FPS_LIMITS, VIDEO_QUALITIES } from '../shared/contracts'
 import type { I18nKey } from '../i18n'
@@ -13,6 +14,15 @@ interface EnginesViewProps {
   onDiagnostics: (engineId: string) => void
   onCloseDiagnostics: () => void
   onApplySettings: (patch: Partial<EngineSettings>) => void
+}
+
+// 引擎回退成功时仍处于运行状态。通知和引擎页只显示回退结果，省去附在后面的原始异常。
+export function engineStatusMessage({ message, state }: { state: string; message?: string }, t: EnginesViewProps['t']) {
+  if (!message) return ''
+  if (message.includes('启动失败，已回退内置引擎：')) return t('message.engineFallback')
+  if (state !== 'error') return message
+  if (message.startsWith('helper ')) return t('error.engine')
+  return pluginErrorMessage(message, t('error.engine'))
 }
 
 // 设置页和引擎页使用相同的播放选项，并按当前引擎能力显示自动暂停开关。
@@ -78,6 +88,7 @@ export function EnginesView({
   if (!capabilities) return <div className="wh-view"><div className="pk-loading-state" role="status">{t('state.loading')}</div></div>
   const engine = capabilities.engines.find(item => item.descriptor.id === capabilities.activeEngineId) ?? capabilities.engines[0]
   const status = engine?.status ?? capabilities.engineStatus
+  const message = engineStatusMessage(status, t)
   const running = status.state === 'running' || status.state === 'paused'
   const statusLabel = {
     starting: t('state.loading'),
@@ -102,7 +113,7 @@ export function EnginesView({
               {running && <Button onClick={onStop}><Icon name="stop" />{t('action.stop')}</Button>}
             </div>
           </header>
-          {status.message && <p className="wh-hint">{status.message}</p>}
+          {message && <p className="wh-hint">{message}</p>}
           {engine && <div className="wh-engine-caps">
             <span>{t('label.capabilities')}</span>
             {engine.capabilities.mediaTypes.map(type => <span key={type}>{t(('media.' + type) as I18nKey)}</span>)}

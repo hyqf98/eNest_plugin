@@ -10,13 +10,14 @@ import { importUserThemeFromPicker, saveUserTheme, deleteUserTheme } from '../js
 import { TOKEN_VAULT_KEY } from '../js/migration.js'
 import { modLabel } from '@enest/plugin-kit/workbench'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Button, Input, Select, Switch } from '../ui/index.jsx'
 import '../css/settings.css'
 
 const MOD = modLabel()
 
 function api() { return (window).enest || (window).zapi }
-function reportSaveFailure(error) { alert(`保存失败：${error.message}`) }
+function reportSaveFailure(error) { alert(pluginErrorMessage(error, '设置保存失败，请重试。')) }
 
 const SECTIONS = [
   { id: 'uploaders', label: '图床', icon: 'image' },
@@ -198,7 +199,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
       setLocalImageDir(path)
       onSettingChange?.('localImageDir', path)
     } catch (error) {
-      if (!String(error.message).includes('operation cancelled')) setDirectoryError(error.message || '请选择可写的图片目录')
+      if (!String(error.message).includes('operation cancelled')) setDirectoryError(pluginErrorMessage(error, '请选择可写的图片目录。'))
     } finally {
       setChoosingDir(false)
     }
@@ -258,7 +259,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
       setTokenInput(current => current === tokenInput ? '' : current)
       setTokenMsg({ ok: true, message: '令牌已存入密钥库' })
     } catch (e) {
-      setTokenMsg({ ok: false, message: `保存失败：${e.message}` })
+      setTokenMsg({ ok: false, message: pluginErrorMessage(e, '个人访问令牌保存失败，请重试。') })
     }
   }, [tokenInput, save])
 
@@ -273,7 +274,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
       setTokenInput('')
       setTokenMsg({ ok: true, message: '已清除' })
     } catch (e) {
-      setTokenMsg({ ok: false, message: `清除失败：${e.message}` })
+      setTokenMsg({ ok: false, message: pluginErrorMessage(e, '个人访问令牌清除失败，请重试。') })
     }
   }, [save])
 
@@ -300,7 +301,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
       const r = await call('uploader.test', which)
       setTestResult({ which, ok: true, message: `连通，测试图地址：${String(r.url).slice(0, 72)}` })
     } catch (e) {
-      setTestResult({ which, ok: false, message: e.message })
+      setTestResult({ which, ok: false, message: pluginErrorMessage(e, '图片上传失败，请检查上传设置后重试。') })
     } finally {
       setTesting('')
     }
@@ -320,7 +321,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
       await onThemesChanged?.()
       onThemeChange(saved.id)
     } catch (e) {
-      setThemeMsg({ ok: false, message: `导入失败：${e.message}` })
+      setThemeMsg({ ok: false, message: pluginErrorMessage(e, '主题导入失败，请检查样式内容后重试。') })
     } finally {
       setThemeBusy(false)
     }
@@ -337,7 +338,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
       await onThemesChanged?.()
       onThemeChange(saved.id)
     } catch (e) {
-      setThemeMsg({ ok: false, message: `导入失败：${e.message}` })
+      setThemeMsg({ ok: false, message: pluginErrorMessage(e, '主题导入失败，请检查样式文件后重试。') })
     } finally {
       setThemeBusy(false)
     }
@@ -352,7 +353,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
       if (theme.id === activeTheme) onThemeChange(null)
       setThemeMsg({ ok: true, message: '已删除' })
     } catch (e) {
-      setThemeMsg({ ok: false, message: `删除失败：${e.message}` })
+      setThemeMsg({ ok: false, message: pluginErrorMessage(e, '主题删除失败，请重试。') })
     } finally {
       setThemeBusy(false)
     }

@@ -22,6 +22,7 @@
     "./glass.css": "./glass.css",
     "./responsive.css": "./responsive.css",
     "./file-inputs": "./file-inputs.js",
+    "./plugin-error-message": "./plugin-error-message.js",
     "./launch-index": "./launch-index.js",
     "./mode-mirror": "./mode-mirror.js",
     "./log": "./log.js",

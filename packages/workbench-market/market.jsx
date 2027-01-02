@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import * as ToggleGroup from '@radix-ui/react-toggle-group'
 import { createDialog } from '@enest/plugin-kit/workbench'
 import { releaseHandles } from '@enest/plugin-kit/file-inputs'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { driverIdentity } from './driverIdentity.js'
 import { catalogEntries, catalogFailureSource, driverBadge, readPackageFolder } from './catalog.js'
 import './style.css'
@@ -20,6 +21,22 @@ const marketAuthority = () => ({ ready: false, reading: false, refreshing: false
 const listOf = (value, valid) => Array.isArray(value) && value.every(valid)
 const isText = value => typeof value === 'string'
 const isDriver = item => item && [item.id, item.name, item.version, item.source].every(value => isText(value) && value.length)
+
+// 驱动操作的提示只用于界面。后端状态判定与 onReadStatus 仍使用原始错误。
+const driverMessages = new Map([
+  ['This eNest version does not provide a private extension store; update eNest', '当前版本无法保存驱动，请先更新 eNest。'],
+  ['The driver has active sessions or views; close them first', '驱动仍在使用中，请先关闭相关连接和窗口。'],
+  ['Expected GitHub OWNER/REPO', '请按「所有者/仓库名」填写 GitHub 仓库。'],
+  ['The official source cannot be removed', '无法移除官方来源。'],
+  ['The extension source changed while its index was downloading; retry from the market', '下载时来源已更改，请刷新目录后重试。'],
+  ['The driver or source changed while the ZIP was downloading; retry from the market', '下载时驱动或来源已更改，请刷新目录后重试。'],
+  ['No approved prior driver version is available', '没有可回退的驱动版本，请刷新目录后选择其他版本。'],
+  ['Unused driver files could not be cleaned; retry from the market.', '暂时无法清理旧驱动文件，请稍后在驱动市场重试。']
+])
+
+function driverErrorMessage(error, fallback = '驱动操作失败，请刷新目录后重试。') {
+  return driverMessages.get(errorText(error)) ?? pluginErrorMessage(error, fallback)
+}
 
 function marketState(result) {
   if (!result || !listOf(result.installed, isDriver) || !listOf(result.catalog, isDriver) || !listOf(result.sources, source => source && isText(source.id) && source.id.length && (source.label === undefined || isText(source.label))) || !listOf(result.errors, isText)) throw new Error('驱动市场返回了不兼容的数据，请更新工作台。')
@@ -91,7 +108,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
 
   async function reportReadStatus(scope, issue) {
     try { await onReadStatus?.(issue) }
-    catch (error) { if (!issue && active(scope)) setMessage(errorText(error)) }
+    catch (error) { if (!issue && active(scope)) setMessage(driverErrorMessage(error, '无法同步驱动状态，请稍后重试。')) }
   }
 
   function invalidate(scope, error) {
@@ -99,7 +116,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
     authority.current = marketAuthority()
     releaseFolder(scope, true)
     const issue = { denied: permissionDenied(error), code: error?.code, detail: errorText(error) }
-    setSnapshot({ state: null, problem: issue })
+    setSnapshot({ state: null, problem: { denied: issue.denied, detail: driverErrorMessage(error, '请重新打开工作台后重试。') } })
     setFolder(null); setFolderError(''); setRefreshError(''); setMessage('')
     setRepository(''); setSearch(''); setRefreshing(false)
     showBusy(authority.current)
@@ -137,7 +154,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
     } catch (error) {
       if (active(scope)) {
         if (backendUnavailable(error)) invalidate(scope, error)
-        else setMessage(errorText(error))
+        else setMessage(driverErrorMessage(error))
       }
     } finally {
       if (remote) scope.remote.delete(resource)
@@ -179,7 +196,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
       try { marketState(await call('extensions.refresh', [{ ifStale }], { timeoutMs: 60000 })) }
       catch (error) {
         const current = await reconcileFailure(scope, error)
-        if (current && active(scope)) setRefreshError(errorText(error))
+        if (current && active(scope)) setRefreshError(driverErrorMessage(error, '请检查网络和驱动来源后重试。'))
         return
       }
       const current = await reconcile(scope)
@@ -249,7 +266,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
     if (!active(scope)) return
     releaseFolder(scope, true)
     setFolder(null)
-    setFolderError(errorText(error))
+    setFolderError(driverErrorMessage(error, '请检查所选目录是否仍可访问。'))
   }
 
   async function readFolder(scope, handleId) {
@@ -372,8 +389,12 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
     <div role="status" aria-live="polite" className="dm-status">{message}</div>
     <div className="dm-results" ref={results} role="region" tabIndex={0} aria-label={tab === 'sources' ? '驱动来源' : '驱动列表'}>
       {tab !== 'installed' && <>
-        {onlineErrors.length > 0 && <details className="dm-notice" open={emptyCatalog}><summary>在线来源读取失败</summary>{onlineErrors.map((error, index) => <small key={index}>{errorText(error)}</small>)}</details>}
-        {catalogErrors.length > 0 && <details className="dm-notice"><summary>驱动目录提示</summary>{catalogErrors.map((error, index) => <small key={index}>{errorText(error)}</small>)}</details>}
+        {onlineErrors.length > 0 && <details className="dm-notice" open={emptyCatalog}><summary>在线来源读取失败</summary>
+          {onlineErrors.map((error, index) => <small key={index}>
+            {sourceLabel(catalogFailureSource(error))} · {driverErrorMessage(error.slice(error.indexOf(':') + 1).trim(), '请检查网络和驱动来源后重试。')}
+          </small>)}
+        </details>}
+        {catalogErrors.length > 0 && <details className="dm-notice"><summary>驱动目录提示</summary>{catalogErrors.map((error, index) => <small key={index}>{driverErrorMessage(error)}</small>)}</details>}
         {refreshError && <details className="dm-notice" open={emptyCatalog}><summary>未能刷新在线来源</summary><small>{refreshError}</small></details>}
         {folderError && <details className="dm-notice"><summary>无法读取本地目录，请重新选择</summary><small>{folderError}</small></details>}
       </>}
@@ -453,7 +474,7 @@ function SettingsForm({ fields, values, onSave, close }) {
         const value = settingValue(field, draft[field.key]); return value === undefined ? [] : [[field.key, value]]
       }))
       await onSave(output); close()
-    } catch (reason) { setError(errorText(reason)); setBusy(false) }
+    } catch (reason) { setError(driverErrorMessage(reason, '无法保存驱动设置，请检查填写的内容。')); setBusy(false) }
   }}>
     <div className="dm-fields" role="region" aria-label="驱动设置字段" tabIndex={0}>{fields.map(field => {
       const id = `${formId}-field-${field.key}`, hintId = `${formId}-hint-${field.key}`, boolean = field.type === 'boolean'

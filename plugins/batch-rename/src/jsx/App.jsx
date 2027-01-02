@@ -7,6 +7,7 @@ import '@enest/plugin-kit/tool-settings.css'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { startActivity } from '@enest/plugin-kit/activity'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { applyRules, hasBlocked } from '../js/core.mjs'
 
 const api = window.enest || window.zapi
@@ -205,7 +206,7 @@ export function App() {
         currentRules.filter((rule) => rule.enabled !== false),
       )
     } catch (err) {
-      setRuleError(`规则参数错误：${err.message}`)
+      setRuleError(pluginErrorMessage(err, '重命名规则有误，请检查替换内容。'))
       computed = currentFiles.map((f) => ({ id: f.handleId, oldName: f.name, newName: f.name, changed: false, error: null }))
     }
     rowsRef.current = computed
@@ -309,7 +310,8 @@ export function App() {
       if (result.failed > 0) {
         kitRef.current?.toast(`完成：成功 ${result.succeeded}，失败 ${result.failed}`, 'warn')
         const failedRows = result.results.filter((r) => !r.ok)
-        setStatusText(`失败明细：${failedRows.map((r) => `${r.newName}（${r.error}）`).join('；')}`)
+        const reasons = failedRows.map(row => `${row.newName}（${pluginErrorMessage(row.error, '请检查文件名和写入权限。')}）`)
+        setStatusText(`失败明细：${reasons.join('；')}`)
       } else {
         kitRef.current?.toast(`已改名 ${result.succeeded} 个文件`, 'success')
         setStatusText('')

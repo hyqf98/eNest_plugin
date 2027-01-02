@@ -61,21 +61,26 @@ for(const [file,content]of [[join(repository,'packages/plugin-sdk/index.d.ts'),t
 const schemaPath=join(repository,'docs/plugin-manifest.schema.json')
 const schema=JSON.parse(fs.readFileSync(schemaPath,'utf8'))
 const sdkSchema=join(repository,'packages/plugin-sdk/src/manifest-schema.json')
-const mcpValidatorSource=fs.readFileSync(join(host,'src/shared/mcp/tools.ts'),'utf8')
-const mcpValidatorText='/** Generated from the host shared MCP declaration validator. Do not edit. */\n'+ts.transpileModule(mcpValidatorSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
-const mcpValidatorPath=join(repository,'packages/plugin-sdk/src/mcp-tools.mjs')
-if(check){if(!fs.existsSync(mcpValidatorPath)||fs.readFileSync(mcpValidatorPath,'utf8')!==mcpValidatorText){console.error(`Out of date: ${mcpValidatorPath}`);stale=true}}
-else fs.writeFileSync(mcpValidatorPath,mcpValidatorText)
-const commandValidatorSource=fs.readFileSync(join(host,'src/shared/plugin/commands.ts'),'utf8')
-const commandValidatorText='/** Generated from the host shared launch declaration validator. Do not edit. */\n'+ts.transpileModule(commandValidatorSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
-const commandValidatorPath=join(repository,'packages/plugin-sdk/src/plugin-commands.mjs')
-if(check){if(!fs.existsSync(commandValidatorPath)||fs.readFileSync(commandValidatorPath,'utf8')!==commandValidatorText){console.error(`Out of date: ${commandValidatorPath}`);stale=true}}
-else fs.writeFileSync(commandValidatorPath,commandValidatorText)
-const marketAssetSource=fs.readFileSync(join(host,'src/shared/plugin/marketAssets.ts'),'utf8')
-const marketAssetText='/** Generated from the host shared market asset standard (icon and screenshot). Do not edit. */\n'+ts.transpileModule(marketAssetSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
-const marketAssetPath=join(repository,'packages/plugin-sdk/src/market-assets.mjs')
-if(check){if(!fs.existsSync(marketAssetPath)||fs.readFileSync(marketAssetPath,'utf8')!==marketAssetText){console.error(`Out of date: ${marketAssetPath}`);stale=true}}
-else fs.writeFileSync(marketAssetPath,marketAssetText)
+// 插件仓可以独立构建。宿主的纯函数在同步时派生，运行时只引用本仓文件。
+const sharedModules = [
+ ['mcp/tools.ts', 'plugin-sdk/src/mcp-tools.mjs', 'MCP declaration validator'],
+ ['plugin/commands.ts', 'plugin-sdk/src/plugin-commands.mjs', 'launch declaration validator'],
+ ['plugin/marketAssets.ts', 'plugin-sdk/src/market-assets.mjs', 'market asset standard (icon and screenshot)'],
+ ['plugin/pluginErrorMessage.ts', 'plugin-kit/plugin-error-message.js', 'plugin error messages'],
+]
+const compilerOptions = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 }
+for (const [source, target, description] of sharedModules) {
+ const input = fs.readFileSync(join(host, 'src/shared', source), 'utf8')
+ const output = join(repository, 'packages', target)
+ const header = `/** Generated from the host shared ${description}. Do not edit. */\n`
+ const content = header + ts.transpileModule(input, { compilerOptions }).outputText
+ if (check) {
+  if (!fs.existsSync(output) || fs.readFileSync(output, 'utf8') !== content) {
+   console.error(`Out of date: ${output}`)
+   stale = true
+  }
+ } else fs.writeFileSync(output, content)
+}
 const schemaText=JSON.stringify(schema,null,2)+'\n'
 for(const schemaCopy of [join(host,'src/shared/plugin/schemas/plugin-manifest.schema.json'),sdkSchema]){
  if(check){if(!fs.existsSync(schemaCopy)||fs.readFileSync(schemaCopy,'utf8')!==schemaText){console.error(`Out of date: ${schemaCopy}`);stale=true}}

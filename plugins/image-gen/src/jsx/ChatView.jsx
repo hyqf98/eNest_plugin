@@ -4,6 +4,7 @@
  * 自动滚动：新内容贴底，上滚 >120px 暂停并显示「回到最新」。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Composer } from './Composer.jsx'
 import { usageLabel } from '../js/params.mjs'
 import { assetPreviewUrl } from '../js/assets.mjs'
@@ -106,7 +107,7 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
               </button>
             </span>
           </div>
-          <div className="ig-error-detail">{message.error}</div>
+          <div className="ig-error-detail">{pluginErrorMessage(message.error, '请检查生图渠道和模型设置后重试。')}</div>
         </div>
       </div>
     </div>

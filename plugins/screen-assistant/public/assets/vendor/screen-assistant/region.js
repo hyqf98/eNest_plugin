@@ -1,4 +1,5 @@
 import { displayRectInViewport, projectRect, rasterSize, sameDisplay, toolbarPosition, viewportRectOnDisplay, visibleWorkArea } from './geometry.js'
+import { pluginErrorMessage } from '../native-surfaces/plugin-error-message.js'
 
 const api = window.enestAux
 const ownerAttached = new Promise(resolve => {
@@ -732,7 +733,7 @@ async function confirmImage(action) {
     handoff = true
   } catch (error) {
     working = false
-    showHint(`未保存，请重试：${error?.message || '截图传输中断'}`)
+    showHint(pluginErrorMessage(error, '截图传输中断，请重新保存。'))
   }
 }
 

@@ -6,6 +6,7 @@ import { showLoading } from '@db/loading.js'
 
 import { createDialog } from '@enest/plugin-kit/workbench'
 import { createSettingsNotice } from '@enest/plugin-kit/paper-settings'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { rt } from '../../runtime.js'
 import { renderDriverSettingsList } from '@enest/workbench-market'
 import { StorageKeys, storageSet, saveTextFile } from '../../api.js'
@@ -29,8 +30,8 @@ export function renderSettings(wb) {
     if (input.dataset.pref === 'statusBarVisible') rt.ui.renderToolbar()
   })
   wb.bindShortcutSettings()
-  void wb.bindAiSettings().catch(error => wb.ctx.message(error.message, 'error'))
-  void wb.bindCompletionSettings().catch(error => wb.ctx.message(error.message, 'error'))
+  void wb.bindAiSettings().catch(error => wb.ctx.message(error, 'error', '助手设置加载失败，请重新打开设置页。'))
+  void wb.bindCompletionSettings().catch(error => wb.ctx.message(error, 'error', '补全设置加载失败，请重新打开设置页。'))
   const defaults = { leftWidth: 236, rightWidth: 280, bottomHeight: 300, bottomRatio: null, bottomHidden: false, rightOpen: false, sidebarCollapsed: false, statusBarVisible: true }
   const undo = wb.pageRoot.querySelector('[data-undo-layout]')
   const applyLayout = layout => {
@@ -60,7 +61,7 @@ export function renderSettings(wb) {
     }
     if (count !== state.queryHistory.length) { updateCount(); wb.ctx.message('查询历史已变化，请重新核对', 'warn'); return }
     try { await storageSet(StorageKeys.queryHistory, []); state.queryHistory = []; updateCount(); wb.ctx.message('查询历史已清空', 'success') }
-    catch (error) { wb.ctx.message(error.message, 'error') }
+    catch (error) { wb.ctx.message(error, 'error', '清空查询历史失败，请重试。') }
   }
   wb.pageRoot.querySelector('[data-driver-market]').onclick = () => wb.ctx.openDriverMarket?.()
   wb.renderDriverSettings()
@@ -87,7 +88,7 @@ export function renderDriverSettings(wb) {
     showLoading(retry, '正在重试…')
     retry.setAttribute('aria-disabled', 'true')
     try { await wb.ctx.refreshDriverDirectory() }
-    catch (error) { wb.ctx.message(error.message, 'error') }
+    catch (error) { wb.ctx.message(error, 'error', '驱动目录刷新失败，请重试。') }
     finally {
       wb.retryingDriverDirectory = false
       if (wb.page === 'settings') {
@@ -307,7 +308,7 @@ export async function bindAiSettings(wb) {
           if (!list) { list = document.createElement('datalist'); list.id = 'ai-model-options'; body.append(list) }
           list.innerHTML = modelOptionsMarkup(models)
           hint.textContent = models.length ? `拉取到 ${models.length} 个模型，输入框可选择` : '网关未返回模型列表'
-        } catch (error) { hint.textContent = `拉取失败：${error.message}` }
+        } catch (error) { hint.textContent = pluginErrorMessage(error, '读取模型列表失败，请检查服务地址和密钥。') }
         button.disabled = false
       }
       body.querySelector('[data-act=save]').onclick = async (event) => {
@@ -316,7 +317,7 @@ export async function bindAiSettings(wb) {
         try {
           await saveProvider(draft())
           modal.close(); message('供应商已保存', 'success'); await render()
-        } catch (error) { hint.textContent = error.message; button.disabled = false }
+        } catch (error) { hint.textContent = pluginErrorMessage(error, '保存供应商失败，请重试。'); button.disabled = false }
       }
       get('name').focus()
     }
@@ -337,5 +338,5 @@ export async function bindAiSettings(wb) {
       target.focus({ preventScroll: true })
     }
   }
-  await render().catch((error) => message(error.message, 'error'))
+  await render().catch((error) => wb.ctx.message(error, 'error', '读取供应商设置失败，请重试。'))
 }

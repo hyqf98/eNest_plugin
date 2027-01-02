@@ -3,7 +3,8 @@
  * 骨架的 DOM 结构 / 类名 / id 必须与引擎查询的节点逐字一致；生成型 DOM（树/标签/SFTP/右键菜单/补全浮层）
  * 仍由引擎 innerHTML 渲染到对应容器，React 不接管其子树。原生 <select> 保留，由 plugin-kit 升级。
  */
-import { useEffect } from 'react'
+import { Component, useEffect } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { failSshStartup } from '@ssh/js/launch-index.js'
 import { icon } from '@ssh/js/icons.js'
 
@@ -372,15 +373,29 @@ function AppSkeleton() {
   )
 }
 
-export function App() {
-  useEffect(() => {
-    const kit = PluginKit.create({ title: 'SSH', height: 420 })
-    return () => kit.destroy()
-  }, [])
+// 首次渲染和同步初始化失败时，通知宿主结束等待工作台就绪。
+export class App extends Component {
+  state = { message: '' }
 
+  static getDerivedStateFromError(error) {
+    return { message: pluginErrorMessage(error, 'SSH 工作台加载失败，请重新打开插件。') }
+  }
+
+  componentDidCatch(error) {
+    failSshStartup(error)
+  }
+
+  render() {
+    if (this.state.message) return <div className="pk-empty-state" role="alert">{this.state.message}</div>
+    return <Workbench />
+  }
+}
+
+function Workbench() {
   /* 静态骨架就位后按原 script 执行顺序引导业务引擎（模块 import 去重，只会运行一次）。
      app.js 的 boot 依赖以上静态节点；workbench.js 等 ssh-workbench-ready 后自举。 */
   useEffect(() => {
+    const kit = PluginKit.create({ title: 'SSH', height: 420 })
     let alive = true
     void (async () => {
       await import('@ssh/js/tips-global.js')
@@ -393,8 +408,8 @@ export function App() {
       await import('@ssh/js/term.js')
       await import('@ssh/js/app.js')
       await import('@ssh/js/workbench.js')
-    })().catch(failSshStartup)
-    return () => { alive = false }
+    })().catch(error => { if (alive) failSshStartup(error) })
+    return () => { alive = false; kit.destroy() }
   }, [])
 
   return <div className="ssh-workbench-surface"><AppSkeleton /></div>

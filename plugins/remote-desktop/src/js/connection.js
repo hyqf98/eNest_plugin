@@ -1,4 +1,5 @@
 import { createSshHost } from '@enest/ssh-backend/client'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 
 /**
  * com.github.eNest.remote-desktop — 连接传输层
@@ -20,7 +21,7 @@ import { createSshHost } from '@enest/ssh-backend/client'
     if (/ETIMEDOUT|timeout/i.test(raw)) return '连接超时（网络不可达或被防火墙拦截）'
     if (/EHOSTUNREACH|ENETUNREACH/i.test(raw)) return '网络不可达'
     if (/socket limit/i.test(raw)) return '并发连接数已达上限（8），请先关闭部分会话'
-    return raw
+    return pluginErrorMessage(err, '远程连接失败，请检查地址和登录信息后重试。')
   }
 
   /**

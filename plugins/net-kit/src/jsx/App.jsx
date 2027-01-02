@@ -9,6 +9,7 @@ import { SessionSwitcher } from './SessionSwitcher.jsx'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import '@enest/plugin-kit/tool-settings.css'
 import { AssertionEditor, PairEditor, SessionInput } from './SessionFields.jsx'
 import {
@@ -805,7 +806,7 @@ export function App() {
       setEnvVersion(value => value + 1)
       kitRef.current?.toast('环境变量已保存', 'success')
     } catch (error) {
-      setEnvError(error.message || '保存失败，请重试。')
+      setEnvError(pluginErrorMessage(error, '环境变量保存失败，请重试。'))
     } finally { envPending.current = false; setEnvSaving(false) }
   }
 

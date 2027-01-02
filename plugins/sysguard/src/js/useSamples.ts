@@ -3,6 +3,7 @@
  * 内存约束：曲线只留固定长度，进程表每次整表替换（不累积），历史不在前端缓存。
  */
 import { useEffect, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { backendMethods, call, onBackendExit, onFrame } from './backend'
 import { inactive } from './display'
 import type { FastFrame, MediumFrame, ProcessSample, SampleInterval } from '../shared/contracts'
@@ -81,7 +82,7 @@ export function useSamples(options: { wantProcesses: boolean; hidden: boolean; p
     let alive = true
     const command = options.paused ? call(backendMethods.sampleStop) : call(backendMethods.sampleStart, [options.intervalMs])
     void command.catch(error => {
-      if (alive) setState(prev => ({ ...prev, error: error instanceof Error ? error.message : String(error) }))
+      if (alive) setState(prev => ({ ...prev, error: pluginErrorMessage(error, '采样状态更新失败，请重新打开插件。') }))
     })
     return () => { alive = false }
   }, [options.paused, options.intervalMs])

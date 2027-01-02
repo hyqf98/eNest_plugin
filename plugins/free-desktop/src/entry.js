@@ -6,6 +6,7 @@ import './shell.css'
 import './canvas/manager.css'
 import '@enest/plugin-kit'
 import { pkIconNode } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { mountCanvasManager } from './canvas/manager.js'
 import { mountDesktop } from './desktop/studio.js'
 
@@ -47,7 +48,7 @@ function startCanvas() {
     const line = canvasRoot.querySelector('.canvas-grid > .pk-loading-state') || document.createElement('p')
     line.className = 'canvas-status'
     line.setAttribute('role', 'alert')
-    line.textContent = error?.message || '画布没有成功读取。'
+    line.textContent = pluginErrorMessage(error, '画布读取失败，请重新打开画布。')
     if (!line.isConnected) canvasRoot.append(line)
   })
 }

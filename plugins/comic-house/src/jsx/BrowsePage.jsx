@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { call, loadSearchHistory, saveSearchTerm, removeSearchTerm, clearSearchHistory } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { ComicGrid, ComicProgress, Loading, CoverImage, FavToggle, RefreshButton } from './widgets.jsx'
@@ -317,7 +318,7 @@ function SearchResults({ keyword, onOpen, onLoading }) {
       </div>}
       {idle && failed.length > 0 && (
         <div className="ch-agg-failed pk-muted">
-          {failed.map(f => `${f.sourceName}: ${f.error}`).join(' · ')}
+          {failed.map(f => `${f.sourceName}：${pluginErrorMessage(f.error, '该漫画源暂时不可用，请切换来源。')}`).join(' · ')}
         </div>
       )}
     </div>

@@ -2,9 +2,10 @@
  * providerSettings.mjs — AI 供应商设置区块（即插即用）：列表 / 添加 / 编辑 / 删除 / 设为默认 / 拉取模型。
  * 业务插件在自己的设置页里留一个容器，调 mountProviderSettings(root, { requestDialog }) 即可；
  * 存储与密钥经 models.mjs 走 createAiAssistant({ namespace }) 指定的命名空间，这里不额外传。
- * 不依赖 plugin-kit：弹窗是本模块自建的原生 <dialog>，样式只用 --dbai-* 变量（providers.css）。
+ * 弹窗是本模块自建的原生 <dialog>，样式只用 --dbai-* 变量（providers.css）。
  */
 
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { listProviders, saveProvider, removeProvider, setDefaultProvider, fetchModels, normalizeBaseUrl } from './models.mjs'
 import { svgIcon } from './panel/icons.mjs'
 
@@ -112,7 +113,7 @@ export async function mountProviderSettings(root, { requestDialog, notify } = {}
         await refresh()
       }
     } catch (error) {
-      setStatus(error?.message || String(error), 'error')
+      setStatus(pluginErrorMessage(error, '无法更新供应商设置，请稍后重试。'), 'error')
     }
   }
 
@@ -168,7 +169,7 @@ export async function mountProviderSettings(root, { requestDialog, notify } = {}
         body.querySelector('#dbai-provider-models').innerHTML = models.map((model) => `<option value="${esc(model)}"></option>`).join('')
         hint.textContent = models.length ? `拉取到 ${models.length} 个模型，输入框可选择` : '网关未返回模型列表'
       } catch (error) {
-        hint.textContent = `拉取失败：${error?.message || error}`
+        hint.textContent = pluginErrorMessage(error, '无法拉取模型列表，请检查服务地址和密钥。')
       } finally {
         button.disabled = false
       }
@@ -182,7 +183,7 @@ export async function mountProviderSettings(root, { requestDialog, notify } = {}
         notify?.('供应商已保存')
         await refresh()
       } catch (error) {
-        hint.textContent = error?.message || String(error)
+        hint.textContent = pluginErrorMessage(error, '无法保存供应商，请检查填写的内容。')
         button.disabled = false
       }
     }

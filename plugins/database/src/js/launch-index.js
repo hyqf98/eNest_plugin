@@ -2,6 +2,7 @@
  * launch-index.js — Quick 启动目录：把已保存连接注册为可搜索入口，并处理「打开连接」启动码进入视图。
  */
 import { createIndexedView, createLaunchIndex } from '@enest/plugin-kit/launch-index'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 
 const api = window.enest || window.zapi
 export const DATABASE_CONNECT_CODE = 'connect-connection'
@@ -38,5 +39,5 @@ export const databaseLaunchIndex = createLaunchIndex({
 export const databaseIndexedView = createIndexedView({
   api, index: databaseLaunchIndex,
   acceptsEnter: event => event?.code === DATABASE_CONNECT_CODE,
-  onError: error => report(error?.message || '数据库工作台启动失败，请重新打开插件')
+  onError: error => report(pluginErrorMessage(error, '数据库工作台启动失败，请重新打开插件。'))
 })

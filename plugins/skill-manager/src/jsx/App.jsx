@@ -1,6 +1,7 @@
 /** 列表保留在来源页，详情与编辑独占可操作区域。 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { logError } from '@enest/plugin-kit/log'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { TooltipProvider } from '../ui/index.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
 import { backend } from '../js/backend.js'
@@ -58,7 +59,7 @@ export function App() {
       return result
     } catch (e) {
       logError(SOURCE, `扫描本机技能失败：${e?.message ?? e}`)
-      if (alive.current && id === scanId.current) setError(`扫描失败：${e?.message ?? e}`)
+      if (alive.current && id === scanId.current) setError(pluginErrorMessage(e, '本机技能扫描失败，请检查目录权限后重试。'))
     }
   }, [])
 

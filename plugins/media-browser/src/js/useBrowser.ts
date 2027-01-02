@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import type { FolderNode, MediaItem, RootEntry, ScanStatus } from '../shared/contracts'
 import { browser, roots, toast, type TreeRoot } from './api'
 import { applySelection } from './selection'
@@ -42,9 +43,9 @@ export function useBrowser() {
   const [treeAnchor, setTreeAnchor] = useState<string | null>(null)
 
   const reportError = useCallback((cause: unknown, fallback: string) => {
-    const message = cause instanceof Error ? cause.message : String(cause)
-    setError(message || fallback)
-    void toast(message || fallback, 'error')
+    const message = pluginErrorMessage(cause, fallback)
+    setError(message)
+    void toast(message, 'error')
   }, [])
 
   /** 刷新根节点后让子树按新的目录内容重新展开。 */
@@ -170,7 +171,7 @@ export function useBrowser() {
       } else if (next.length) await openFolder(next[0].node)
       else if (list.length) await readPages(null, list[0].rootId)
     } catch (cause) {
-      if (seq === requestSeq.current) reportError(cause, '初始化失败')
+      if (seq === requestSeq.current) reportError(cause, '媒体库打开失败，请点「刷新」重试。')
     } finally {
       // 已进入分页读取时，由新请求在末页或失败后结束加载。
       if (seq === requestSeq.current) setLoading(false)

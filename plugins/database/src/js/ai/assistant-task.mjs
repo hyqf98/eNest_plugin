@@ -8,6 +8,7 @@ import { svgIcon } from '../icons.js'
 import { activeWorkspaceTab, openWorkspaceTab } from '../workspaceState.js'
 import { initAiLauncher } from './launcher.mjs'
 import { relativeTime } from '@enest/ai-assistant'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import '../../css/assistant-task.css'
 
 function el(tag, className, text) {
@@ -83,9 +84,9 @@ export function mountSessionList(container, { panel = null, onSelect } = {}) {
   let noticeTimer = null
   let lastActiveId = null
 
-  function showNotice(message) {
+  function showNotice(message, fallback) {
     clearTimeout(noticeTimer)
-    notice.textContent = String(message || '')
+    notice.textContent = pluginErrorMessage(message, fallback)
     notice.hidden = !notice.textContent
     if (notice.textContent) noticeTimer = setTimeout(() => { notice.hidden = true }, 5000)
   }
@@ -194,7 +195,7 @@ export function mountSessionList(container, { panel = null, onSelect } = {}) {
       return
     }
     const result = await instance.selectSession(id)
-    if (!result?.ok) showNotice(result?.reason || '无法切换会话')
+    if (!result?.ok) showNotice(result?.reason, '无法切换会话，请重试。')
     else {
       confirmingId = null
       onSelect?.({ id, active: true })
@@ -204,7 +205,7 @@ export function mountSessionList(container, { panel = null, onSelect } = {}) {
   newBtn.onclick = async () => {
     if (!instance) return
     const result = await instance.createSession()
-    if (!result?.ok) showNotice(result?.reason || '无法新建会话')
+    if (!result?.ok) showNotice(result?.reason, '无法新建会话，请重试。')
     else {
       confirmingId = null
       onSelect?.({ id: result.session?.id || null, active: true })
@@ -229,7 +230,7 @@ export function mountSessionList(container, { panel = null, onSelect } = {}) {
     if (rename) {
       if (!instance) return
       const result = await instance.promptRenameSession(rename.dataset.renameSession)
-      if (!result?.ok && !result?.cancelled) showNotice(result?.reason || '无法重命名会话')
+      if (!result?.ok && !result?.cancelled) showNotice(result?.reason, '无法重命名会话，请重试。')
       return
     }
     const remove = event.target.closest('[data-delete-session]')
@@ -253,7 +254,7 @@ export function mountSessionList(container, { panel = null, onSelect } = {}) {
       const id = confirm.dataset.deleteConfirm
       const result = await instance?.removeSession(id)
       confirmingId = null
-      if (!result?.ok) showNotice(result?.reason || '无法删除会话')
+      if (!result?.ok) showNotice(result?.reason, '无法删除会话，请重试。')
       else onSelect?.({ id: result.activeId || null, active: true })
       renderRows()
     }
@@ -276,7 +277,7 @@ export function mountSessionList(container, { panel = null, onSelect } = {}) {
   const ready = (panel
     ? Promise.resolve(panel)
     : initAiLauncher().ensurePanel().catch((error) => {
-        if (!disposed) showNotice(error?.message || '无法加载会话列表')
+        if (!disposed) showNotice(error, '无法加载会话列表，请重试。')
         return null
       })
   ).then((panelInstance) => {
@@ -393,7 +394,7 @@ export function mountAssistantTask(page, { wb = null, tab = null, sessionHost: e
         const failure = el('div', 'db-assistant-load-error')
         failure.setAttribute('role', 'alert')
         failure.append(el('strong', '', '无法打开 AI 助手'))
-        failure.append(el('span', '', error?.message || '助手面板没有加载完成'))
+        failure.append(el('span', '', pluginErrorMessage(error, '助手面板没有加载完成，请重试。')))
         const retry = button('db-assistant-retry', '重新加载助手', '重试')
         retry.onclick = () => {
           failure.remove()

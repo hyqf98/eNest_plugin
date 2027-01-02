@@ -2,6 +2,7 @@
  * sftp.js — render-sftp 的纯 HTML 模板，不访问 DOM 或应用状态
  */
 import { escapeHtml } from '../services/display.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { fmtBytes } from '../services/metrics.js'
 
 function fmtMtime(m) {
@@ -58,7 +59,7 @@ export function transferListHtml(items) {
             (t.total > 0 ? ' / ' + fmtBytes(t.total) : '') +
             '</span></div>' +
             (t.done || t.error ? '' : transferProgressHtml(t.transferred, t.total)) +
-            (t.error ? '<div class="xfer-error">' + escapeHtml(t.error) + '</div>' : '') +
+            (t.error ? '<div class="xfer-error">' + escapeHtml(pluginErrorMessage(t.error, '文件传输失败，请重试。')) + '</div>' : '') +
             '</div>'
           )
         })

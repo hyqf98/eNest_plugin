@@ -1,4 +1,5 @@
 import { showLoading } from '@db/loading.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { DEFAULT_CONFIG, normalizeConfig, validateConfig, fingerprintConfig, mergeConfig, configConnectionIds, CONFIG_LIMITS } from '@db/sql-intelligence/configuration/index.js'
 import { clone, esc, options } from './formMarkup.js'
 import { settingsMarkup } from './settingsMarkup.js'
@@ -14,7 +15,7 @@ export function mountCompletionSettings(root, callbacks) {
   let draft
   let initialIssue = ''
   try { draft = normalizeConfig(callbacks.getConfig?.() || {}) }
-  catch (error) { draft = clone(callbacks.getConfig?.() || {}); initialIssue = error.message }
+  catch (error) { draft = clone(callbacks.getConfig?.() || {}); initialIssue = pluginErrorMessage(error, '无法加载补全设置，请检查配置内容。') }
   let savedFingerprint = fingerprintConfig(draft)
   let saving = false
   let destroyed = false
@@ -82,7 +83,11 @@ export function mountCompletionSettings(root, callbacks) {
       status.textContent = fingerprintConfig(draft) === fingerprint ? '已保存，查询编辑器立即生效。' : '已保存提交时的配置，当前还有新的修改。'
       status.dataset.error = 'false'
     } catch (error) {
-      if (!destroyed) { status = root.querySelector('[data-save-state]'); status.textContent = `保存失败，草稿仍保留：${error.message || error}`; status.dataset.error = 'true' }
+      if (!destroyed) {
+        status = root.querySelector('[data-save-state]')
+        status.textContent = '保存失败，草稿已保留。' + pluginErrorMessage(error, '请稍后重试。')
+        status.dataset.error = 'true'
+      }
     } finally { saving = false; if (!destroyed) root.querySelector('[data-save-completion]').disabled = false }
   }
 
@@ -99,7 +104,9 @@ export function mountCompletionSettings(root, callbacks) {
       root.querySelector('[data-completion-json]').closest('details').open = true
       root.querySelector('[data-json-issues]').textContent = '校验通过，已应用到草稿。保存后生效。'
       root.querySelector('[data-apply-completion-json]').focus({ preventScroll: true })
-    } catch (error) { status.textContent = `配置无效：${error.message || error}` }
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? '请检查配置中的引号、逗号和括号是否正确。' : pluginErrorMessage(error, '配置无效，请检查配置内容。')
+    }
   }
 
   async function importFile(file) {
@@ -110,7 +117,7 @@ export function mountCompletionSettings(root, callbacks) {
       const input = JSON.parse(await file.text())
       if (destroyed) return
       const issues = validateConfig(input)
-      if (issues.length) throw new Error(`${issues[0].path}：${issues[0].message}`)
+      if (issues.length) { status.textContent = `${issues[0].path}：${issues[0].message}`; return }
       pendingImport = input
       const connections = context.getConnections()
       const connectionIds = configConnectionIds(input)
@@ -119,7 +126,9 @@ export function mountCompletionSettings(root, callbacks) {
       preview.hidden = false
       preview.innerHTML = `<h4>导入预览</h4><p>${Object.values(input).filter(Array.isArray).reduce((sum, list) => sum + list.length, 0)} 条规则；${conflicts.length} 个 ID 与当前配置重叠。</p>${conflicts.length ? `<p class="muted">${esc(conflicts.slice(0, 12).join('、'))}</p>` : ''}<label class="wb-prefs-row"><span>相同 ID 的处理</span><select class="db-prefs-control" data-import-strategy>${options([['replace', '使用导入值覆盖'], ['keep', '保留当前值']], 'replace')}</select></label>${connectionIds.map(id => `<label class="wb-prefs-row"><span>连接映射：${esc(id)}</span><select class="db-prefs-control" data-map-connection="${esc(id)}">${options([['', '请选择本机连接'], ...connections.map(connection => [connection.id, connection.name || connection.id])], connections.some(connection => connection.id === id) ? id : '')}</select></label>`).join('')}<div class="sql-inline-actions"><button class="btn" data-apply-import>合并到草稿</button><button class="btn" data-cancel-import>取消导入</button></div>`
       status.textContent = connectionIds.length ? '确认连接映射后合并；不会自动连接数据库。' : '确认冲突处理后合并；保存后才会生效。'
-    } catch (error) { status.textContent = `导入失败：${error.message || error}` }
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? '文件格式有误，请选择有效的补全配置文件。' : pluginErrorMessage(error, '导入失败，请检查文件后重试。')
+    }
   }
 
   function applyImport() {
@@ -154,7 +163,7 @@ export function mountCompletionSettings(root, callbacks) {
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       }
       if (!destroyed) status.textContent = '配置已导出。'
-    } catch (error) { if (!destroyed) status.textContent = `导出失败：${error.message || error}` }
+    } catch (error) { if (!destroyed) status.textContent = pluginErrorMessage(error, '导出配置失败，请重新选择保存位置。') }
   }
 
   function change(event) {
@@ -181,7 +190,11 @@ export function mountCompletionSettings(root, callbacks) {
     if (target.hasAttribute('data-apply-import')) applyImport()
     if (target.hasAttribute('data-cancel-import')) { pendingImport = null; root.querySelector('[data-import-preview]').hidden = true; root.querySelector('[data-import-completion]').focus({ preventScroll: true }) }
     if (target.hasAttribute('data-reset-completion')) { draft = clone(DEFAULT_CONFIG); jsonDirty = false; render(); changed(); root.querySelector('[data-reset-completion]').focus({ preventScroll: true }) }
-    if (target.hasAttribute('data-clear-completion-usage')) Promise.resolve(callbacks.clearUsage?.()).then(() => { if (!destroyed) root.querySelector('[data-save-state]').textContent = '补全学习记录已清除。' }).catch(error => { if (!destroyed) root.querySelector('[data-save-state]').textContent = `清除失败：${error.message || error}` })
+    if (target.hasAttribute('data-clear-completion-usage')) Promise.resolve(callbacks.clearUsage?.()).then(() => {
+      if (!destroyed) root.querySelector('[data-save-state]').textContent = '补全学习记录已清除。'
+    }).catch(error => {
+      if (!destroyed) root.querySelector('[data-save-state]').textContent = pluginErrorMessage(error, '清除补全学习记录失败，请重试。')
+    })
   }
   root.addEventListener('change', change); root.addEventListener('input', input); root.addEventListener('click', click)
   render()

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import type {
   AppSettings,
   DiagnosticsReport,
@@ -10,7 +11,7 @@ import type {
   WallpaperCapabilities,
   WallpaperFit,
 } from '../shared/contracts'
-import { DEFAULT_ENGINE_SETTINGS } from '../shared/contracts'
+import { DEFAULT_ENGINE_SETTINGS, parseWallpaperError } from '../shared/contracts'
 import type { I18nKey } from '../i18n'
 import { Button, Input, Select, Switch } from '../ui'
 import { EngineControls } from './EnginesView'
@@ -118,7 +119,7 @@ export function SettingsView({
               {rotation.enabled && <div className="wh-rotation-state" role="status">
                 <span>{t(rotationState?.running ? 'state.running' : 'state.paused')} · {t('label.applied')} {rotationState?.appliedCount ?? 0}</span>
                 {rotationState?.nextAt && <span>{t('label.nextAt')} {new Date(rotationState.nextAt).toLocaleString()}</span>}
-                {rotationState?.message && <span>{rotationState.message}</span>}
+                {rotationState?.message && <span>{pluginErrorMessage(rotationState.message, t('message.wallpaperFailed'))}</span>}
                 {!settings?.backgroundEnabled ? <span>{t('hint.background')}</span> : !rotationState?.running && (
                   <Button onClick={() => onUpdateRotation({ enabled: true })} disabled={busy}>{t('action.resume')}</Button>
                 )}
@@ -196,7 +197,7 @@ export function SettingsView({
                   <strong>{script.name}</strong>
                   <span>{formatDate(script.installedAt)}</span>
                   {script.legacyPending ? <span>{t('hint.legacyScript')}</span> : null}
-                  {script.error ? <span>{script.error}</span> : null}
+                  {script.error ? <span>{pluginErrorMessage(parseWallpaperError(script.error).message, t('error.script'))}</span> : null}
                 </div>
                 <Switch checked={script.enabled} onCheckedChange={value => onToggleScript(script.id, value)} disabled={busy} aria-label={script.name} />
                 <Button size="sm" variant="ghost" aria-label={t('action.remove') + ' ' + script.name} onClick={() => onRemoveScript(script.id)} disabled={busy}>{t('action.remove')}</Button>

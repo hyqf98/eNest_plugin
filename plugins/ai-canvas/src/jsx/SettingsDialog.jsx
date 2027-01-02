@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import '@enest/plugin-kit/tool-settings.css'
 import { normalizeBaseUrl, upsertProvider, removeProvider, PROVIDER_KIND } from '../js/providers.mjs'
 import { openaiImagesProtocol, openaiChatProtocol } from '../js/providers.mjs'
@@ -69,7 +70,7 @@ function ProviderSection({ kind, providers, onChange }) {
       onChange()
       reset()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '供应商设置保存失败，请检查名称和地址后重试。'))
     } finally { setBusy(false) }
   }
 
@@ -79,7 +80,7 @@ function ProviderSection({ kind, providers, onChange }) {
       await meta.test(provider)
       setTestResult({ id: provider.id, ok: true, message: '连接成功' })
     } catch (err) {
-      setTestResult({ id: provider.id, ok: false, message: err instanceof Error ? err.message : String(err) })
+      setTestResult({ id: provider.id, ok: false, message: pluginErrorMessage(err, '连接失败，请检查供应商地址和密钥后重试。') })
     } finally { setTesting('') }
   }
 

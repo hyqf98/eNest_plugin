@@ -3,6 +3,7 @@
  * 数据从后端的按天文件里读，前端不缓存，只留当前视图的曲线点。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { MetricChart } from '../chart'
 import { backendMethods, call } from '../backend'
 import { formatBytes, formatDateTime, formatPercent } from '../format'
@@ -65,7 +66,7 @@ export function HistoryPage() {
       setSeries(result.series)
       setFrameCount(result.frameCount)
     } catch (err) {
-      if (id === requestId.current) setError(err instanceof Error ? err.message : String(err))
+      if (id === requestId.current) setError(pluginErrorMessage(err, '无法读取历史记录，请重新选择时间范围。'))
     } finally {
       if (id === requestId.current) setLoading(false)
     }
@@ -104,7 +105,7 @@ export function HistoryPage() {
       const result = await call<Moment | null>(backendMethods.historyMoment, [Math.round(at)])
       if (id === requestId.current) setMoment(result)
     } catch (err) {
-      if (id === requestId.current) setError(err instanceof Error ? err.message : String(err))
+      if (id === requestId.current) setError(pluginErrorMessage(err, '无法读取进程记录，请重新选择时间点。'))
     }
   }, [series])
 

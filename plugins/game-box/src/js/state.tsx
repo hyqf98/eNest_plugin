@@ -8,6 +8,7 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AppSettings, AuthInfo, ManagedEntry, Task } from '../shared/contracts'
 import { createTransferActivity } from '@enest/plugin-kit/activity'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { ACTIVE_STATES } from '../shared/contracts'
 import * as api from './api'
 
@@ -172,7 +173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         offs.push(hostApi?.onEnter?.(event => { if (event.code === 'settings') { setDetailId(''); setNav('settings') } }) ?? (() => undefined))
         setReady(true)
       } catch (error) {
-        if (!disposed) setBootError(error instanceof Error ? error.message : String(error))
+        if (!disposed) setBootError(pluginErrorMessage(error, '游戏盒子加载失败，请重新打开插件。'))
       }
     })()
     return () => {

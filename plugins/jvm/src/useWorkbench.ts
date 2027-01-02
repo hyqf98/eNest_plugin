@@ -1,5 +1,6 @@
 /** 会话控制器。异步回包只对发起时的会话有效；切换目标会结束旧连接上的采样任务。 */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import type {} from '@enest/plugin-sdk'
 import {
   limits,
@@ -21,7 +22,7 @@ export function call<T>(method: string, ...args: unknown[]) {
   if (!api?.backend) return Promise.reject(new Error('请在 eNest 中加载插件，以访问本机和文件。'))
   return api.backend.call<T>('jvm.' + method, args, { timeoutMs: 360000 })
 }
-export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+export const errorText = (error: unknown) => pluginErrorMessage(error, '操作失败，请检查应用和连接状态后重试。')
 const profileKey = 'insight.profiles'
 const rateKey = (id: string) => 'insight.rate.' + id
 export function persist(key: string, value: unknown) {
@@ -132,7 +133,7 @@ export function useWorkbench() {
         return
       }
       if (value.error || !value.result) {
-        report(value.error || '没有返回分析结果')
+        report(pluginErrorMessage(value.error, '没有返回分析结果，请重新发起分析。'))
         return
       }
       const result = value.result
@@ -183,7 +184,7 @@ export function useWorkbench() {
         if (data.error) {
           stop(true)
           release()
-          report(data.error)
+          report(pluginErrorMessage(data.error, '采集已停止，请刷新列表并重新选择应用。'))
           setReplay(0)
         } else setSession((old) => (old?.id === data.session ? append(old!, data) : old))
       }

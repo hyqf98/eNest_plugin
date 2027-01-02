@@ -5,6 +5,7 @@
  * workbench/index.js 在 ssh-workbench-ready 后消费它。改成员名等于改跨层契约。
  */
 import { applyWorkbenchPaper } from '@enest/plugin-kit/paper-settings'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { sshIndexedView, sshLaunchIndex, savedProfileId } from '../launch-index.js'
 import { decodeTerminalData } from '../terminalData.js'
 import {
@@ -101,7 +102,7 @@ function bindSshEvents() {
     const message = d.message || d.error || 'SSH 错误'
     const s = eventSession(d)
     if (s) {
-      s.error = String(message)
+      s.error = pluginErrorMessage(message, '连接出现异常，请尝试重新连接。')
       s.term?.writeln('\r\n\x1b[31m[SSH]\x1b[0m ' + s.error)
       mountActiveTerminal()
     }
@@ -402,12 +403,7 @@ export async function boot() {
 
   state.hostSshReady = api.hasHostSsh()
 
-  try {
-    await Promise.all([store.loadAll(), serverHistory.load()])
-  } catch (e) {
-    toast('加载失败：' + err(e), 'error')
-    throw e
-  }
+  await Promise.all([store.loadAll(), serverHistory.load()])
   applyWorkbenchPaper(store.state.ui.paper)
 
   // MCP 工具面：profiles 已加载即注册（不等页面可见——MCP 冷启动页面是隐藏的）。

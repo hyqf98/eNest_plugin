@@ -5,6 +5,7 @@
  * 采样数据形状由 services/metrics.normalizeMetrics 收敛；阈值回退值取 constants。
  */
 import { $, store, statusLabel, escapeHtml, activeSession } from './core.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { WARN_THRESHOLD, DANGER_THRESHOLD } from '../constants.js'
 import { sparkSeries } from '../services/metrics.js'
 import { metricsPanelHtml } from '../templates/metrics.js'
@@ -75,7 +76,7 @@ export function renderMetrics() {
     return
   }
   if (last.error) {
-    body.innerHTML = '<div class="empty">' + escapeHtml(last.error) + '</div>'
+    body.innerHTML = '<div class="empty">' + escapeHtml(pluginErrorMessage(last.error, '资源采集失败，请重新开启监控。')) + '</div>'
     return
   }
 

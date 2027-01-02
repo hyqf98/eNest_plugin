@@ -5,6 +5,7 @@
 import * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import '@enest/plugin-kit/tool-settings.css'
 import * as UI from '../ui/index.jsx'
 import { backend, onBackendEvent } from '../js/backend.js'
@@ -72,7 +73,9 @@ export function App() {
   const seqRef = useRef(0)
 
   // 面板的加载依赖状态回调。搜索输入、任务日志和错误提示都不能触发重复探测。
-  const say = useCallback((text, kind = '') => setStatus({ text, kind }), [])
+  const say = useCallback((text, kind = '') => {
+    setStatus({ text: kind === 'error' ? pluginErrorMessage(text, '操作失败，请查看任务日志后重试。') : text, kind })
+  }, [])
   const reloadDetail = useCallback(() => setReloadCount(count => count + 1), [])
 
   const loadCustom = useCallback(async () => {

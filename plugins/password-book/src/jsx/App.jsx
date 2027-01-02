@@ -9,6 +9,7 @@ import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { Button, Dialog, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import '@enest/plugin-kit/tool-settings.css'
 import * as store from '../js/store.js'
 import { EntryList, TagMenu } from './EntryList.jsx'
@@ -69,6 +70,11 @@ export function App() {
 
   const quick = mode === 'quick'
 
+  const showLoadError = useCallback(error => {
+    setLoadError(pluginErrorMessage(error, '密码本读取失败，请重试。'))
+    setLoading(false)
+  }, [])
+
   const refresh = useCallback(() => {
     const snap = store.snapshot()
     setEntries(snap.entries)
@@ -89,9 +95,9 @@ export function App() {
         refresh(); setLoading(false)
         if (result?.migrated) setStatus(`已迁移 ${result.migrated} 条旧密码到加密存储`)
       })
-      .catch(error => { setLoadError(error?.message || String(error)); setLoading(false) })
+      .catch(showLoadError)
     return () => { off() }
-  }, [refresh])
+  }, [refresh, showLoadError])
 
   const updateKeyword = useCallback((value, fromHost = false) => {
     latestKeyword.current = value
@@ -130,7 +136,7 @@ export function App() {
 
   const toast = useCallback((message, kind) => {
     kit?.toast?.(message, kind || 'success')
-    setStatus(message)
+    setStatus(kind === 'error' ? pluginErrorMessage(message, '密码本操作失败，请重试。') : message)
   }, [])
 
   const counts = useMemo(() => {
@@ -310,7 +316,11 @@ export function App() {
             : loadError ? (
               <div className="pk-empty-state" role="alert">
                 <p className="pk-empty-title">加载失败</p><p className="pk-empty-hint">{loadError}</p>
-                <Button onClick={() => { setLoading(true); setLoadError(''); void store.load().then(() => { refresh(); setLoading(false) }).catch(e => { setLoadError(e.message); setLoading(false) }) }}>重试</Button>
+                <Button onClick={() => {
+                  setLoading(true)
+                  setLoadError('')
+                  void store.load().then(() => { refresh(); setLoading(false) }).catch(showLoadError)
+                }}>重试</Button>
               </div>
             ) : entries.length === 0 ? (
               <div className="pk-empty-state">

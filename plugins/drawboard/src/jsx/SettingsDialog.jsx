@@ -5,6 +5,7 @@
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import '@enest/plugin-kit/tool-settings.css'
 import { THEMES, GRID_MODES, GRID_LABELS } from '../js/theme.mjs'
 
@@ -13,7 +14,8 @@ const { Segmented, Slider, Switch } = UI
 
 export function SettingsDialog({ open, onOpenChange, settings, setSettings, desktopEnabled, desktopPending, desktopStatus, desktopAvailable, onDesktopChange }) {
   return (
-    <SettingsFrame open={open} onClose={() => onOpenChange(false)} title="画板设置" closeLabel="关闭" status={desktopStatus?.error ? { error: true, message: desktopStatus.error } : undefined}>
+    <SettingsFrame open={open} onClose={() => onOpenChange(false)} title="画板设置" closeLabel="关闭"
+      status={desktopStatus?.error ? { error: true, message: pluginErrorMessage(desktopStatus.error, '桌面工具切换失败，请重试。') } : undefined}>
       {desktopAvailable && <SettingsGroup title="桌面组件">
         <SettingsRow label="桌面浮动工具" note={desktopPending ? <><span className="enest-runner" aria-hidden="true" />正在切换…</> : undefined}>
             <Switch aria-label="桌面浮动工具" checked={desktopEnabled} disabled={desktopPending} onCheckedChange={onDesktopChange} />

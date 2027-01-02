@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { call } from '../js/api.js'
 import { Card } from './HomePage.jsx'
 import { Empty } from './widgets.jsx'
@@ -68,7 +69,7 @@ export function CollectPage({ params, onOpenVod, onBack }) {
               if (v.siteKey?.startsWith('openlist:')) {
                 void call('openlist.play', [v.siteKey.slice(9), decodeURIComponent(v.vod_id.replace(/^file:[^:]*:/, ''))], { timeoutMs: 30_000 })
                   .then(play => window.open(play.url, '_blank'))
-                  .catch(e => alert(`网盘播放失败：${e?.message || e}`))
+                  .catch(e => alert(pluginErrorMessage(e, '网盘播放失败，请检查网盘授权后重试。')))
                 return
               }
               onOpenVod(v)

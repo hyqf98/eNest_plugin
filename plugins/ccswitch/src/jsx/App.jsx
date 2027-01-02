@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { MoreMenu, PromptDialog, Select } from '../ui/index.jsx'
 import { ApplicationGuide, Navigation } from './Navigation.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
@@ -114,7 +115,7 @@ function EmptyState({ title, hint, role, children }) {
   return (
     <div className="pk-empty-state" role={role}>
       <strong className="pk-empty-title">{title}</strong>
-      {hint && <p className="pk-empty-hint">{hint}</p>}
+      {hint && <p className="pk-empty-hint">{role === 'alert' ? pluginErrorMessage(hint, '请检查应用配置后重试。') : hint}</p>}
       {children}
     </div>
   )
@@ -184,7 +185,7 @@ export function App() {
   const showToast = useCallback((msg, type) => {
     AToast(msg, type)
     const id = Math.random().toString(36).slice(2)
-    setToasts((prev) => [...prev, { id, msg, type: type || '' }])
+    setToasts((prev) => [...prev, { id, msg: type === 'error' ? pluginErrorMessage(msg) : msg, type: type || '' }])
     setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 2600)
   }, [])
 
@@ -676,7 +677,7 @@ export function App() {
     }
     if (modelRequest.current !== request) return
     if (res.error) {
-      setPf((f) => ({ ...f, modelFetching: false, modelEntries: [], modelFetchMsg: '拉取失败：' + res.error }))
+      setPf((f) => ({ ...f, modelFetching: false, modelEntries: [], modelFetchMsg: pluginErrorMessage(res.error, '无法获取模型列表，请检查服务地址和密钥。') }))
       return
     }
     const entries = Array.isArray(res.entries) && res.entries.length
@@ -801,7 +802,7 @@ export function App() {
       setPf((f) => ({ ...f, testResult: `可达 · ${r.latency}ms · HTTP ${r.status}` }))
       showToast(`可达 · ${r.latency}ms · HTTP ${r.status}`, 'success')
     } else {
-      setPf((f) => ({ ...f, testResult: '不可达：' + r.error }))
+      setPf((f) => ({ ...f, testResult: '不可达：' + pluginErrorMessage(r.error, '请检查服务地址和密钥。') }))
       showToast('不可达：' + r.error, 'error')
     }
   }

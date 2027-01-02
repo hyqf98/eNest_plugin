@@ -13,6 +13,7 @@
 
 import { useEffect, useId, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { MarkdownBlock } from './MarkdownBlock.jsx'
 import {
   A2uiSurfaceList,
@@ -45,7 +46,9 @@ function ToolRow({ entry, active }) {
       {open ? (
         <div className="dbai-tool-detail">
           <pre className="dbai-tool-args">{safeJson(entry.args)}</pre>
-          {entry.text ? <div className="dbai-tool-result">{entry.text}</div> : null}
+          {entry.text ? <div className="dbai-tool-result">
+            {entry.status === 'error' ? pluginErrorMessage(entry.text, '工具执行失败，请检查输入后重试。') : entry.text}
+          </div> : null}
           <MiniTable structured={entry.structured} />
         </div>
       ) : null}

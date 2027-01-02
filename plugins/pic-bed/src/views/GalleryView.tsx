@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Copy, Image, Trash, X } from '@phosphor-icons/react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { useApp } from '../js/state'
 import * as api from '../js/api'
 import type { GalleryItem } from '../shared/contracts'
@@ -119,7 +120,7 @@ export function GalleryView() {
       setTotal(page.total)
     } catch (failure) {
       if (current !== request.current) return
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(pluginErrorMessage(failure, '无法读取相册，请稍后重试。'))
     } finally {
       if (current === request.current) setLoading(false)
     }
@@ -168,14 +169,17 @@ export function GalleryView() {
         failed.add(target.id)
         if (target.remote) blockedRemote.current.add(target.id)
       }
-      if (failed.size) lines.push('请核对保留项。' + (outcome.failed[0]?.error ?? ''))
+      if (failed.size) {
+        const cause = outcome.failed[0]?.error
+        lines.push('请核对保留项。' + (cause ? pluginErrorMessage(cause, '部分图片的删除结果待确认。') : ''))
+      }
       setReport(lines.join('。'))
     } catch (failure) {
       for (const target of targets) {
         failed.add(target.id)
         if (target.remote) blockedRemote.current.add(target.id)
       }
-      setReport('结果待核对，请检查图床与本地记录。' + (failure instanceof Error ? failure.message : String(failure)))
+      setReport('结果待核对，请检查图床与本地记录。' + pluginErrorMessage(failure, '未能获取删除结果。'))
     } finally {
       setSelected(failed)
       submitted.current = false

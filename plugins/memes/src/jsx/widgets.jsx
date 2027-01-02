@@ -1,6 +1,7 @@
 import { createElement, useState } from 'react'
 import { Button, Dialog, DialogClose, DialogContent, DialogOverlay, DialogTitle, DialogTrigger } from '../ui/index.jsx'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 
 /** 表情包本地图标：共享表没有的（实心心形），按同规格补在本地。
  *  24×24 视图框、1.7 描边、圆头圆角、currentColor。 */
@@ -29,7 +30,7 @@ export { icon }
 export function ErrorState({ message, onRetry }) {
   return createElement('div', { className: 'pk-empty-state', role: 'alert' },
     createElement('strong', { className: 'pk-empty-title' }, '加载失败'),
-    message && createElement('p', { className: 'pk-empty-hint' }, message),
+    message && createElement('p', { className: 'pk-empty-hint' }, pluginErrorMessage(message, '无法读取表情包，请稍后重试。')),
     onRetry && createElement('button', { type: 'button', className: 'pk-btn pk-btn-primary', onClick: onRetry }, '重试'),
   )
 }

@@ -8,6 +8,7 @@
  */
 import { el, runner, helpDisclosure } from '@mw/components.js'
 import { createDialog } from '@enest/plugin-kit/workbench'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { kindList, descriptorOf, connectionFieldsOf, pathValue, driverCatalogIssue } from '@mw/kinds.js'
 import { CONNECTION_PATTERNS as PATTERNS } from '@mw/constants.js'
 import api from '@mw/api.js'
@@ -73,11 +74,11 @@ export function openConnectionDrawer(existing = null, preferredKind = null) {
     backdropPointer = false
   })
 
-  const setTip = (text, type = '') => {
+  const setTip = (value, type = '') => {
     const el = root.querySelector('[data-el=testTip]')
-    el.textContent = text || ''
+    el.textContent = type === 'err' ? pluginErrorMessage(value, '连接操作失败，请检查连接配置后重试。') : value
     el.dataset.state = type
-    el.hidden = !text
+    el.hidden = !el.textContent
   }
 
   root.querySelector('[data-act=cancel]').addEventListener('click', close)
@@ -241,10 +242,10 @@ export function openConnectionDrawer(existing = null, preferredKind = null) {
       if (res?.ok === true) {
         setTip(`连接成功${detail ? ' · ' + detail : ''}`, 'ok')
       } else {
-        setTip(`连接失败：${res?.message || '未知原因'}`, 'err')
+        setTip(res, 'err')
       }
     } catch (err) {
-      if (request === revision && root.open) setTip(err?.message || String(err), 'err')
+      if (request === revision && root.open) setTip(err, 'err')
     } finally {
       btn.disabled = false
       btn.textContent = old
@@ -271,7 +272,7 @@ export function openConnectionDrawer(existing = null, preferredKind = null) {
       } else await openConnTab(conn.id)
       void api.toast(`连接「${conn.name}」已保存`, 'success')
     } catch (err) {
-      setTip(err?.message || String(err), 'err')
+      setTip(err, 'err')
       btn.disabled = false
     }
   })

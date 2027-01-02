@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { logDebug } from '@enest/plugin-kit/log'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, saveHistoryEntry } from '../js/api.js'
 import { createPlayer } from '../js/player.js'
@@ -233,7 +234,7 @@ export function PlayerPage({ params, onExit, onSwitchEpisode, onSwitchFlag, floa
       {loading && !error && <div className="pk-loading-state is-overlay" role="status">正在加载视频…</div>}
       {error ? (
         <div className="tb-player-center">
-          <div className="tb-player-error-text">{error}</div>
+          <div className="tb-player-error-text">{pluginErrorMessage(error, '播放失败，请重试或切换线路。')}</div>
           <div className="tb-player-error-actions">
             <button className="tb-player-icon-btn" onClick={() => { setError(''); setUrl(''); const u = url; setTimeout(() => setUrl(u), 0) }}>重试</button>
             {flags?.length > 1 ? <button className="tb-player-icon-btn" onClick={() => gotoFlag((flagIndex + 1) % flags.length)}>换线路</button> : null}

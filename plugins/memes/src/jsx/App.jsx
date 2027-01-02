@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import '@enest/plugin-kit/tool-settings.css'
 import * as UI from '../ui/index.jsx'
 import { listFavorites } from '../js/favorites.mjs'
@@ -44,7 +45,8 @@ export function App() {
   }, [syncFavorites])
 
   const showToast = useCallback((text, kind = 'ok') => {
-    setToast({ text, kind, at: Date.now() })
+    const message = kind === 'fail' ? pluginErrorMessage(text, '操作失败，请重试。') : text
+    setToast({ text: message, kind, at: Date.now() })
     clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToast(null), 1800)
   }, [])

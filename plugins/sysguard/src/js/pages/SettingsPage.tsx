@@ -3,6 +3,7 @@
  * 历史配置写到后端，立即生效。
  */
 import { useCallback, useEffect, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { MotionControls } from '../MotionControls'
 import { Select, Switch } from '../../ui/index.jsx'
 import { backendMethods, call } from '../backend'
@@ -31,7 +32,7 @@ export function SettingsPage() {
         setConfig(await call<HistoryConfig>(backendMethods.historyConfig))
         setLegacy(Boolean(await call<string>(backendMethods.historyLegacy)))
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(pluginErrorMessage(err, '读取历史设置失败，请重新打开设置。'))
       }
     })()
   }, [])
@@ -45,7 +46,7 @@ export function SettingsPage() {
       setSaved(true)
       setTimeout(() => setSaved(false), 1500)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '更新失败，请重新打开设置核对。'))
     }
   }, [])
 
@@ -56,7 +57,7 @@ export function SettingsPage() {
         setLegacy(false)
         setSaved(true)
       }
-    } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+    } catch (err) { setError(pluginErrorMessage(err, '导入历史记录失败，请稍后重试。')) }
     finally { setImporting(false) }
   }
 

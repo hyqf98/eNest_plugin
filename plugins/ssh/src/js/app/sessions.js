@@ -3,6 +3,7 @@
  */
 import { $, api, store, dict, Term, sessions, state, toast, library, foreground, canOpenLocal, localCall, terminalWrite, terminalResize, terminalClose, activeSession, isQuickSurface } from './core.js'
 import { createPaneLayout, normalizePanes, paneIds, replacePane, splitPane } from '@enest/plugin-kit/split-panes'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { sessionTitle } from '../services/display.js'
 import { createInlineDraft } from '../inlineDraft.js'
 import { reorderSessionTabs, renderSessionTabs, renderHintMeta, renderTopStatus, updateFab } from './render.js'
@@ -77,8 +78,8 @@ export async function openLocal(existing, placement) {
     if (!owns()) return null
     session.sessionId = null
     session.status = 'disconnected'
-    session.error = '本机终端启动失败：' + api.errMessage(error)
-    toast(session.error, 'error')
+    session.error = pluginErrorMessage(error, '本机终端启动失败，请重新打开终端。')
+    toast(api.errMessage(error), 'error')
   }
   renderSessionTabs(); mountActiveTerminal(); window.dispatchEvent(new Event('ssh-workspace-change')); if (foreground() && activeSession() === session) termFocus(); return session
 }

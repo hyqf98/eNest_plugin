@@ -3,6 +3,7 @@
  * 「统一管理」是总开关，默认开；路径可改。「授权目录」走壳的 grantDirectory，让用户在原生选择框里确认。
  */
 import { useEffect, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Checkbox, Switch, Select } from '../ui/index.jsx'
 import { grantState } from '../js/watcher.js'
 
@@ -115,7 +116,7 @@ export function SettingsPanel({ open, onClose, settings, tools, onChange, onGran
                   <button type="button" className="sm-btn" aria-label="授权这个目录" title="授权这个目录（让插件能自动发现文件变化）" onClick={() => void authorize()} disabled={busy || !settings.mainPath}>{grant?.active ? '重新授权' : '授权目录'}</button>
                 </Row>
               )}
-              {grant?.error && <div className="sm-error" role="alert">{grant.error}</div>}
+              {grant?.error && <div className="sm-error" role="alert">{pluginErrorMessage(grant.error, '目录授权失败，请检查目录权限后重试。')}</div>}
               {grant?.active && <Row label="目录已授权" note="插件会自动发现技能文件的变化"><button type="button" className="sm-btn" onClick={() => void revoke()} disabled={busy}>撤销</button></Row>}
             </div>
             <div className="sm-set-card sm-set-card-gap">

@@ -24,6 +24,7 @@ import { exportBaseName, renderPalettePng, saveImage, saveText, toCss, toJson, t
 import { parseColor, rgbToHsl, toHex, toHslString, toRgbString } from '../js/color.js'
 import { registerColorCardsMcp } from '../js/mcp.mjs'
 import { logDebug, errorText } from '@enest/plugin-kit/log'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 
 const BUILTIN_IDS = CATEGORIES.filter(item => !item.remote).map(item => item.id)
 
@@ -139,7 +140,7 @@ export function App() {
     setLoadError('')
     const targets = active === 'all' ? BUILTIN_IDS : BUILTIN_IDS.includes(active) ? [active] : []
     Promise.all(targets.map(ensureCategory))
-      .catch(error => { if (!cancelled) setLoadError(error?.message || String(error)) })
+      .catch(error => { if (!cancelled) setLoadError(pluginErrorMessage(error, '请重新选择这个分类，或重新打开插件。')) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [active, ensureCategory])

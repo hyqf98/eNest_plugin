@@ -1,5 +1,6 @@
 /** SSH 首页只保存登录次数和硬件规格。终端文本、连接参数和进程数据都留在会话中。 */
 import { createDashboardHistory } from '@enest/plugin-kit/dashboard-history'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 
 let errorShown = false
 export const serverHistory = createDashboardHistory({
@@ -8,7 +9,8 @@ export const serverHistory = createDashboardHistory({
   onError(error) {
     if (errorShown) return
     errorShown = true
-    globalThis.SshApi?.toast('首页历史暂不可用：' + globalThis.SshApi.errMessage(error), 'warn')
+    const reason = pluginErrorMessage(error, '请稍后重新打开插件。')
+    globalThis.SshApi?.toast('首页历史暂不可用。' + reason, 'warn')
   },
 })
 

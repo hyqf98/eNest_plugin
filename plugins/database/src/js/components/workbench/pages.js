@@ -4,6 +4,7 @@
  */
 
 import { createDialog } from '@enest/plugin-kit/workbench'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { rt } from '../../runtime.js'
 import { DbHost, clipboardWrite } from '../../api.js'
 import { state, getConnection, getConnectionGroup } from '../../store.js'
@@ -206,8 +207,8 @@ export async function chooseDatabase(wb) {
   try {
     const databases = await DbHost.schema.databases({ sessionKey: sourceKey })
     modal.body.innerHTML = databaseOptionsMarkup(databases)
-    modal.body.querySelectorAll('[data-db]').forEach((button) => button.onclick = async () => { try { await wb.ctx.switchDatabase(button.dataset.db, sourceSession); modal.close(); wb.update() } catch (error) { wb.ctx.message(error.message, 'error') } })
-  } catch (error) { modal.body.textContent = error.message }
+    modal.body.querySelectorAll('[data-db]').forEach((button) => button.onclick = async () => { try { await wb.ctx.switchDatabase(button.dataset.db, sourceSession); modal.close(); wb.update() } catch (error) { wb.ctx.message(error, 'error', '切换数据库失败，请检查连接后重试。') } })
+  } catch (error) { modal.body.textContent = pluginErrorMessage(error, '无法读取数据库列表，请检查连接后重试。') }
 }
 
 export function openTemplates(wb) {

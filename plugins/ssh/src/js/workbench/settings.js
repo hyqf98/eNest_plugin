@@ -5,6 +5,7 @@
  * 页面节点挂在 .main 下，由 index 的 changeView 负责隐藏；本模块只管渲染与表单提交。
  */
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { createWorkbenchPaperChoices } from '@enest/plugin-kit/paper-settings'
 import { mountProviderSettings } from '@enest/ai-assistant'
 import { icon } from '../icons.js'
@@ -129,7 +130,7 @@ export function createSettings(ctx) {
             })
           }
         } catch (e) {
-          if (isCurrent()) content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`)
+          if (isCurrent()) content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(pluginErrorMessage(e, '无法读取可信服务器列表，请稍后重试。'))}</p>`)
         }
       }
       if (next === 'ai') {
@@ -148,7 +149,7 @@ export function createSettings(ctx) {
           if (!sectionRoot.isConnected || !isCurrent()) { controller.destroy(); return }
           aiSettings = controller
         }).catch(e => {
-          if (isCurrent()) content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`)
+          if (isCurrent()) content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(pluginErrorMessage(e, '助手设置加载失败，请重新打开设置。'))}</p>`)
         })
       }
     }

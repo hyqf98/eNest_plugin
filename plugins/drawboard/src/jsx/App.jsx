@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PluginKit from '@enest/plugin-kit'
 import { bindFileInput, readPickedFile } from '@enest/plugin-kit/file-inputs'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { modLabel } from '@enest/plugin-kit/workbench'
 import { CanvasStage } from './CanvasStage.jsx'
 import { ToolDock } from './ToolDock.jsx'
@@ -606,7 +607,7 @@ export function App() {
       }
       setConfirmation(null)
     } catch (error) {
-      setDraftError(error.message || '删除失败，请重试。')
+      setDraftError(pluginErrorMessage(error, '草稿删除失败，请重试。'))
     } finally {
       draftWrite.current = null
       setDraftSaving(false)
@@ -646,7 +647,11 @@ export function App() {
       setVp(active?.viewport || makeViewport())
       setReady(true)
       notifyObjects()
-    })().catch(error => { if (!disposed) { setLoadError(error.message || '草稿读取失败'); kit.toast('草稿未能读取，已停止写入，请重新打开画板。', 'error') } })
+    })().catch(error => {
+      if (disposed) return
+      setLoadError(pluginErrorMessage(error, '请重新打开画板。'))
+      kit.toast('草稿未能读取，已停止写入，请重新打开画板。', 'error')
+    })
 
     const flushOnHide = () => { void persist.flush().catch(error => kit.toast(`保存失败：${error.message}`, 'error')) }
     const flushForLifecycle = async () => {
@@ -885,7 +890,7 @@ export function App() {
   </>
 
   if (!presented) return null
-  if (loadError) return <div className="db-app db-loading" role="alert">草稿读取失败，未改动原数据。请重新打开画板。{loadError}</div>
+  if (loadError) return <div className="db-app db-loading" role="alert">草稿读取失败，原数据已保留。{loadError}</div>
   if (!ready) {
     return <div className="db-app db-loading"><div className="pk-loading-state" role="status">画板准备中…</div></div>
   }

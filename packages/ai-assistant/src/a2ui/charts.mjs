@@ -6,6 +6,8 @@
  * 对外仍导出 isDarkTheme/watchThemeChanges 供面板与空态使用。
  */
 
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
+
 const SVG_CACHE_MAX = 24
 const CHART_POOL_MAX = 12
 
@@ -81,7 +83,7 @@ export async function renderMermaid(code, holder) {
   } catch (error) {
     if (!holder.isConnected) return
     holder.classList.add('dbai-chart-error')
-    const message = error instanceof Error ? error.message : String(error)
+    const message = pluginErrorMessage(error, '请检查下方图形源码的语法，或让助手重新生成。')
     holder.innerHTML = `<div class="dbai-chart-error-card"><span class="dbai-chart-error-title">Mermaid 图形渲染失败</span><pre>${esc(message)}</pre><pre class="dbai-chart-source">${esc(code)}</pre></div>`
   }
 }
@@ -137,7 +139,7 @@ export async function renderEChartOption(option, container) {
   } catch (error) {
     if (!container.isConnected) return
     container.classList.add('dbai-chart-error')
-    const message = error instanceof Error ? error.message : String(error)
+    const message = pluginErrorMessage(error, '请检查下方图表配置，或让助手重新生成。')
     const source = JSON.stringify(option, null, 2) ?? ''
     container.innerHTML = `<div class="dbai-chart-error-card"><header><span class="dbai-chart-error-title">ECharts 渲染失败</span><button type="button" data-copy-chart-source>复制源码</button></header><pre>${esc(message)}</pre><pre class="dbai-chart-source">${esc(source)}</pre></div>`
     container.querySelector('[data-copy-chart-source]')?.addEventListener('click', async (event) => {

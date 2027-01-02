@@ -1,5 +1,6 @@
 /** 提交前按地址与请求序号核对解析结果，提交后按技能和工具保存回执。 */
 import { useEffect, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Checkbox, Dialog, DialogContent, DialogTitle, DialogDescription, DialogOverlay, Input } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 
@@ -62,7 +63,9 @@ function Results({ jobs }) {
               <span>{job.tool.name}</span>
               <span className="sm-mono">{job.path || job.tool.path}</span>
               <span data-status={job.status}>{labels[job.status]}</span>
-              {job.message && <span className="sm-result-note">{job.message}</span>}
+              {job.message && <span className="sm-result-note">
+                {job.status === 'success' ? job.message : pluginErrorMessage(job.message, '请重新扫描本机技能，核对安装结果。')}
+              </span>}
             </div>
           ))}
         </section>
@@ -128,7 +131,7 @@ export function InstallDialog({ ask, onClose, data, onInstalled, jobs, setJobs, 
       setPicked(defaultPicked(ask, data))
       if (result.skills.length === 1) setChosen(new Set([0]))
     } catch (error) {
-      if (id === sequence.current) setError(error.message)
+      if (id === sequence.current) setError(pluginErrorMessage(error, '技能仓库读取失败，请检查仓库地址后重试。'))
     } finally {
       if (id === sequence.current) { parsingId.current = null; setParsing(false) }
     }
@@ -189,7 +192,7 @@ export function InstallDialog({ ask, onClose, data, onInstalled, jobs, setJobs, 
         void onInstalled()
         if (!result.ok) throw new Error(result.links.filter(link => !link.ok).map(link => link.error).join('，'))
         notify('已更新工具链接'); onClose()
-      } catch (error) { setError(error.message) }
+      } catch (error) { setError(pluginErrorMessage(error, '工具链接更新失败，请检查目标目录后重试。')) }
       finally { locked.current = false; setBusy(false) }
       return
     }

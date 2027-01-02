@@ -1,5 +1,6 @@
 /** 迁移页：目标路径 + plan 预览（steps/configChanges/dataBytes）→ 确认执行（moveData 可选）。 */
 import { useCallback, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle, DialogDescription, Input } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 import { absoluteDirectory, formatBytes } from '../js/format.js'
@@ -63,7 +64,7 @@ export function MigrateDialog({ selected, platform, say, runTask }) {
           <div className="dialog-actions left">
             <Button onClick={() => void buildPlan()} disabled={starting || !target.trim()}>生成方案</Button>
           </div>
-          {errorText && <p role="alert" className="dev-error">{errorText}</p>}
+          {errorText && <p role="alert" className="dev-error">{pluginErrorMessage(errorText, '迁移失败，请检查目标目录后重试。')}</p>}
           {plan && (
             <div className="plan">
               {plan.dataBytes !== undefined && <div className="plan-bytes">待迁移数据：约 {formatBytes(plan.dataBytes)}</div>}

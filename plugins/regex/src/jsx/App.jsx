@@ -9,6 +9,7 @@ import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import {
   FLAG_DEFS,
   CHEATSHEET,
@@ -353,7 +354,7 @@ export function App() {
               <div className="pattern-delimiter" aria-hidden="true">/</div>
             </div>
             <div id="pattern-error" className="error-bar" role="alert" hidden={!error}>
-              {error ? '非法正则：' + error.message : ''}
+              {error ? pluginErrorMessage(error, '无法匹配，请检查正则表达式。') : ''}
             </div>
           </div>
 

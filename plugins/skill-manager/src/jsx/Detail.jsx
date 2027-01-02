@@ -8,6 +8,7 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import { backend } from '../js/backend.js'
 import { fileKind, fmtSize, renderMarkdown } from '../js/markdown.js'
 import { logError } from '@enest/plugin-kit/log'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Segmented } from '../ui/index.jsx'
 
 const SOURCE = 'skill-manager'
@@ -87,7 +88,10 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettin
     if (!doc || !data?.settings?.translate || !installed) { setTranslating(false); setBlocks(null); return }
     let alive = true
     setTranslating(true)
-    void backend.translate(dir).then(r => { if (alive) setBlocks(r.blocks) }).catch(e => { logError(SOURCE, `翻译失败：${e?.message ?? e}`); notify(`翻译失败：${e?.message ?? e}`) }).finally(() => { if (alive) setTranslating(false) })
+    void backend.translate(dir).then(r => { if (alive) setBlocks(r.blocks) }).catch(e => {
+      logError(SOURCE, `翻译失败：${e?.message ?? e}`)
+      notify(pluginErrorMessage(e, '技能文档翻译失败，请稍后重试。'))
+    }).finally(() => { if (alive) setTranslating(false) })
     return () => { alive = false }
   }, [doc, data?.settings?.translate, installed])
 
@@ -169,7 +173,7 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettin
       setRevision(previous => previous + 1)
       void onChanged()
       notify('已更新，原文件已备份')
-    } catch (error) { notify('更新失败：' + error.message) }
+    } catch (error) { notify(pluginErrorMessage(error, '技能更新失败，请稍后重试。')) }
     finally { setUpdating(false) }
   }
 

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import { ArrowClockwise, ArrowCounterClockwise, Export, FilmSlate, FolderOpen, Scissors, Trash } from '@phosphor-icons/react'
 import type { ExportSettings, SystemStatus } from './shared/contracts'
 import { startActivity } from '@enest/plugin-kit/activity'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Button } from './ui/index'
 import { backend, host, onBackendExit } from './js/api'
 import { buildExportPlan, canStreamCopy } from './js/export/plan'
@@ -65,7 +66,7 @@ export function App() {
   const restoring = useRef(true)
 
   const fail = useCallback((error: unknown, fallback: string) => {
-    setNotice({ level: 'error', text: error instanceof Error ? error.message : fallback })
+    setNotice({ level: 'error', text: pluginErrorMessage(error, fallback) })
   }, [])
 
   /* ---------- 启动：探测环境，尝试恢复上次的工程 ---------- */

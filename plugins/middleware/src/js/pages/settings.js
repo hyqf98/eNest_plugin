@@ -5,6 +5,7 @@ import { el, runner, emptyState, helpDisclosure } from '@mw/components.js'
 import { COMMANDS, commands, displayShortcut, shortcutFor, shortcutFromEvent, isComposing, validateBindings } from '@mw/commands.js'
 import { RULE_KINDS } from '@mw/completionRules.js'
 import { createWorkbenchPaperChoices, createSettingsNotice } from '@enest/plugin-kit/paper-settings'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { exportLegacyRedisConnection, hasDriverSettings, renderDriverSettingsList } from '@enest/workbench-market'
 import { mountProviderSettings } from '@enest/ai-assistant'
 import { confirmDanger } from '@mw/components/dialogs.js'
@@ -95,11 +96,17 @@ export default {
       if (saving) status.prepend(runner())
       status.dataset.state = 'idle'; updateActions()
     }
-    function feedback(error) { status.textContent = [error.message || String(error), draftSummary()].filter(Boolean).join(' · '); status.dataset.state = 'error' }
+    function showIssue(message) {
+      status.textContent = [message, draftSummary()].filter(Boolean).join(' · ')
+      status.dataset.state = 'error'
+    }
+    function feedback(error, fallback = '设置操作失败，请稍后重试。') {
+      showIssue(pluginErrorMessage(error, fallback))
+    }
     async function saveDraft() {
       if (saving) return
       let next
-      try { next = validateProductivity(draft) } catch (error) { feedback(error); return }
+      try { next = validateProductivity(draft) } catch (error) { showIssue(error.message); return }
       const submittedDraft = JSON.stringify(draft)
       const startedIn = section
       saving = true; changed('正在保存…')
@@ -116,7 +123,11 @@ export default {
         document.dispatchEvent(new CustomEvent('mw-productivity-changed'))
         saving = false; changed(dirty() ? '已保存提交时的设置' : '已保存并应用')
         if (startedIn === section && (actions.contains(document.activeElement) || document.activeElement === document.body)) title.focus({ preventScroll: true })
-      } catch (error) { saving = false; changed(); feedback(new Error(`保存失败：${error.message}。输入已保留，可重试。`)) }
+      } catch (error) {
+        saving = false
+        changed()
+        showIssue('设置未保存，输入已保留。' + pluginErrorMessage(error, '请稍后重试。'))
+      }
     }
     this.beforeClose = () => { if (!dirty() && !saving) return true; void api.toast('设置还有未保存修改，请保存或放弃修改后再关闭标签', 'warn'); return false }
     const refreshDriverSection = () => {
@@ -203,7 +214,7 @@ export default {
       let installed = []
       let readError = ''
       try { installed = await drivers.installed() }
-      catch (error) { readError = error.message || '未能读取已装驱动，请在驱动市场重试' }
+      catch (error) { readError = pluginErrorMessage(error, '未能读取已装驱动，请在驱动市场重试。') }
       if (generation !== directoryGeneration || !driverDirectory.isConnected) return
       const active = drivers.list()
       driverDirectory.replaceChildren()
@@ -233,7 +244,7 @@ export default {
             const button = event.currentTarget
             button.disabled = true
             try { await exportLegacyRedisConnection(connection) }
-            catch (error) { feedback(new Error(`导出失败：${error.message}`)) }
+            catch (error) { feedback(error, '导出连接失败，请重试。') }
             finally { button.disabled = false }
           }
         }, '导出到数据库工作台')]))
@@ -247,7 +258,7 @@ export default {
     }
     function setBinding(id, value, input) {
       try { draft.shortcuts = validateBindings({ ...draft.shortcuts, [id]: value }); input.value = value ? displayShortcut(value) : ''; changed() }
-      catch (error) { feedback(error) }
+      catch (error) { showIssue(error.message) }
     }
     function renderShortcuts() {
       const filter = el('input', { type: 'search', value: search, placeholder: '搜索名称、作用域或快捷键', 'aria-label': '搜索快捷键', 'data-shortcut-search': '' })
@@ -310,7 +321,7 @@ export default {
       const list = el('div', { class: 'mw-rule-list', role: 'group', 'aria-label': '自定义提示规则' })
       const editor = el('div', { class: 'mw-rule-editor', role: 'region', 'aria-label': '规则编辑', hidden: true })
       const addRule = el('button', { type: 'button', class: 'btn', 'data-add-rule': '', onclick: () => {
-        if (draft.completion.rules.length >= 200) return feedback(new Error('提示规则最多 200 条'))
+        if (draft.completion.rules.length >= 200) return showIssue('提示规则最多 200 条')
         const rule = { id: store.uid('rule'), enabled: true, kind: type.value, label: `新${RULE_KINDS[type.value]}规则`, trigger: '', value: '', field: '', connectionId: '', protocol: '' }
         draft.completion.rules.push(rule); selectedRule = rule.id; renderList(); renderEditor(); changed()
         editor.querySelector('[data-rule-field="label"]')?.focus()

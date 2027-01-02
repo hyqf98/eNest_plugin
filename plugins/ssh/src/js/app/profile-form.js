@@ -7,6 +7,7 @@
  * 跳板机区块与私钥字段工具在 jump-form.js。
  */
 import { $, api, store, state, toast, err, isPerm, confirmDialog } from './core.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { renderTopStatus, updateFab } from './render.js'
 import { renderLeft } from './render-tree.js'
 import { buildConnectPayload, completePayloadCredentials } from './connections.js'
@@ -236,7 +237,7 @@ export async function testConnection() {
   const status = $('form-test-status')
   let draft
   try { draft = readConnectionDraft(state.formProfileId || 'draft', state.formProfileId ? store.findProfile(state.formProfileId) : null) }
-  catch (error) { status.textContent = err(error); return }
+  catch (error) { status.textContent = pluginErrorMessage(error, '请检查连接配置后重试。'); return }
   if (!draft.host || !draft.username) {
     status.textContent = '请填写主机与用户名'
     return
@@ -280,7 +281,7 @@ export async function testConnection() {
       (res?.fingerprint || '连接成功') +
       (res?.serverIdent ? ' · ' + res.serverIdent : '')
   } catch (e) {
-    status.textContent = api.friendlyConnectError(e)
+    status.textContent = pluginErrorMessage(api.friendlyConnectError(e), '连接失败，请检查地址和登录信息。')
   }
 }
 
@@ -328,7 +329,7 @@ export async function saveProfileForm() {
     const issue = store.profileEditIssue(connection)
     if (issue) throw new Error(issue)
   } catch (error) {
-    errEl.textContent = err(error)
+    errEl.textContent = pluginErrorMessage(error, '请检查连接配置后重试。')
     errEl.classList.add('show')
     if (!$('f-port').validity.valid) $('f-port').focus()
     errEl.scrollIntoView({ block: 'nearest' })
@@ -384,10 +385,8 @@ export async function saveProfileForm() {
       }
     }
   } catch (e) {
-    const msg = err(e)
     if (isPerm(e)) errEl.textContent = '功能未就绪：无保存密码权限'
-    else if (msg.includes('功能未就绪')) errEl.textContent = msg
-    else errEl.textContent = '密码保存失败：' + msg
+    else errEl.textContent = pluginErrorMessage(e, '密码保存失败，请稍后重试。')
     errEl.classList.add('show')
     return
   }

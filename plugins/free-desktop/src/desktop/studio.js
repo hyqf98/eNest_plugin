@@ -1,5 +1,6 @@
 // 桌面工作区与系统桌面共用布局和文件列表，只有正在显示的视图需要文件变化通知。
 import { readPickedFile, releaseHandles } from '@enest/plugin-kit/file-inputs'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { initial, change, primaryScreen, homeScreen } from './model.js'
 import { workspaceStore } from './persistence.js'
 import { regionMenu } from './regions.js'
@@ -322,7 +323,7 @@ export function mountDesktop(){
     } catch (error) {
       loading.className = 'empty pk-empty-state'
       loading.setAttribute('role', 'alert')
-      loading.textContent = String(error.message || error)
+      loading.textContent = pluginErrorMessage(error, '桌面布局读取失败，请重新打开插件。')
       return
     }
     locked = false
@@ -338,7 +339,7 @@ export function mountDesktop(){
         const image = await api.storage.assets.get(target.iconAsset)
         if (image) icons.set(target.id, image.dataUrl)
       }
-    } catch (error) { surface.notice(String(error.message || error)) }
+    } catch (error) { surface.notice(pluginErrorMessage(error, '壁纸或图标加载失败，请重新打开插件。')) }
     draw()
   })()
 }

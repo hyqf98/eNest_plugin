@@ -8,6 +8,7 @@ import { rt } from '@db/runtime.js'
 import { state, getConnection, saveConnection, createConnectionGroup, uid } from '@db/store.js'
 import { DbHost, Vault, toast, toConnectionInput } from '@db/api.js'
 import { createDialog } from '@enest/plugin-kit/workbench'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { driverDescriptor } from '@db/driverDirectory.js'
 import { connectionIcon } from '@db/icons.js'
 import { pickIconDataUrl } from '@db/iconUpload.js'
@@ -202,7 +203,7 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
       const trigger = select.parentElement.querySelector('.pk-select-trigger')
       if (document.activeElement === addGroup) (trigger || select).focus()
     } catch (error) {
-      if (!closed) fail(error.message || '分组创建失败，请重试')
+      if (!closed) fail(pluginErrorMessage(error, '分组创建失败，请重试。'))
     } finally {
       creatingGroup = false
     }
@@ -270,7 +271,7 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
       if (create) get('readOnly').checked = false
       get('fileLabel').value = picked.displayPath || picked.name
       markChanged()
-    } catch (error) { if (!closed) fail(error.message) }
+    } catch (error) { if (!closed) fail(pluginErrorMessage(error, '无法选择文件，请重试。')) }
   }
   root.querySelector('[data-act=create-sqlite]').onclick = () => pickFile(true)
   root.querySelector('[data-act=pick-sqlite]').onclick = () => pickFile(false)
@@ -347,7 +348,7 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
       }
     } catch (error) {
       if (!closed && test && ticket !== requestRevision) setHint('idle', '配置已修改，请重新测试')
-      else if (!closed) fail(error.message || String(error))
+      else if (!closed) fail(pluginErrorMessage(error, test ? '连接失败，请检查连接配置后重试。' : '连接保存失败，请重试。'))
     } finally {
       submitting = false
       if (!closed) controls.forEach(control => { control.disabled = false })

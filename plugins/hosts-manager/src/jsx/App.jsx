@@ -10,6 +10,7 @@ import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import { logError } from '@enest/plugin-kit/log'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { createStore } from '../js/store.js'
 import { backend } from '../js/backend.js'
 import { fabAction } from '../js/fab.js'
@@ -76,7 +77,8 @@ export function App() {
       setSystem({ content: result.content, path: result.path ?? '', readError: '', loaded: true })
       return result
     } catch (error) {
-      setSystem(current => ({ ...current, loaded: false, readError: error.message }))
+      const readError = pluginErrorMessage(error, '请检查系统文件的读取权限后重试。')
+      setSystem(current => ({ ...current, loaded: false, readError }))
       return false
     }
   }, [])
@@ -104,9 +106,9 @@ export function App() {
   }), [])
 
   /** 写系统文件失败时显示在界面上，同时记一条日志 */
-  const report = useCallback(message => {
-    setFailure(message)
-    logError(SOURCE, message)
+  const report = useCallback((message, context = '') => {
+    setFailure(context + pluginErrorMessage(message, '请检查文件权限后重试。'))
+    logError(SOURCE, context + message)
   }, [])
 
   const nameOf = useCallback(id => {
@@ -138,7 +140,7 @@ export function App() {
       setFailure('')
       return true
     } catch (error) {
-      report(`保存失败：${error.message}。请重试。`)
+      report(error.message, '保存失败。')
       return false
     } finally { operationBusy.current = false; setBusy(false) }
   }
@@ -173,7 +175,7 @@ export function App() {
     setFailure('')
     if (request.id === SYSTEM_ID) {
       if (latest.current.selected === SYSTEM_ID && latest.current.draft === request.content) proceed(request.next)
-    } else await store.markSwitched(request.id).catch(error => report('系统文件已核对，环境标记保存失败：' + error.message))
+    } else await store.markSwitched(request.id).catch(error => report(error.message, '系统文件已核对，环境标记保存失败。'))
   }
 
   const confirmWrite = async () => {
@@ -202,7 +204,7 @@ export function App() {
       setWriteRequest(null)
       setVerifyWrite(request)
       setSystem(current => ({ ...current, loaded: false }))
-      report('未确认写入结果，请核对系统内容。' + error.message)
+      report(error.message, '未确认写入结果，请核对系统内容。')
     } finally { operationBusy.current = false; setBusy(false) }
   }
 
@@ -279,7 +281,7 @@ export function App() {
           <UI.Button size="sm" onClick={() => setFailure('')}>关闭</UI.Button>
         </p>
       )}
-      {!failure && system.readError && <p className="hm-notice is-error" role="alert">读取系统 hosts 失败：{system.readError}。</p>}
+      {!failure && system.readError && <p className="hm-notice is-error" role="alert">读取系统 hosts 失败。{system.readError}</p>}
 
       {askName && <AskNameDialog
         request={askName}

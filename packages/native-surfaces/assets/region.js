@@ -1,7 +1,6 @@
-/* 选区覆盖层：框选、标注与截图回传。
- * 同一份文件有两处拷贝：@enest/native-surfaces 的 assets/ 是共享包源，屏幕助手插件的
- * public/assets/vendor/screen-assistant/ 由壳构建时复制。两边必须逐字一致，
- * 所以这里不导入同目录的其它模块，几何换算与底图转换都内联在本文件。 */
+/* 共享选区覆盖层负责框选、标注与截图回传。构建时由 nativeSurfacesAssets 放入配套的错误文案。 */
+import { pluginErrorMessage } from './plugin-error-message.js'
+
 const api = window.enestAux
 const context = await api.getContext()
 const data = context.data || {}
@@ -842,7 +841,7 @@ async function confirmImage(action) {
       await postConfirm(bounds, 'pin', false, await finalImage(bounds))
     } catch (error) {
       working = false
-      showHint(error?.message || '钉图失败')
+      showHint(pluginErrorMessage(error, '钉图失败，请重新框选后重试。'))
       return
     }
     // 钉图成功后关掉选区覆盖层：它是一整屏的置顶窗口、整页光标是十字，
@@ -860,7 +859,7 @@ async function confirmImage(action) {
     await api.close().catch(() => {})
   } catch (error) {
     working = false
-    showHint(error?.message || '操作失败')
+    showHint(pluginErrorMessage(error, '无法保存截图，请重新框选后重试。'))
   }
 }
 
@@ -1037,7 +1036,7 @@ api.onMessage(message => {
     content = message.state?.viewportBounds ?? content
     draw()
   } else if (message.type === 'enest:capture-failed') {
-    showHint(message.message || '实时预览不可用，将直接截取所选区域')
+    showHint('实时预览不可用，将直接截取所选区域')
   }
 })
 

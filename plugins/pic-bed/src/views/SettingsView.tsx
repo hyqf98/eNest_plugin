@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { CheckCircle, Cloud, CloudArrowUp, Code, Copy, Database, GithubLogo, ImageSquare, Mountains, Stack, Trash } from '@phosphor-icons/react'
 import { useApp } from '../js/state'
 import * as api from '../js/api'
@@ -229,7 +230,7 @@ function BedForm({ bed, isNew, onDone }: { bed: BedView; isNew: boolean; onDone:
       onDone(true)
     } catch (failure) {
       if (!submitted) for (const ref of Object.values(refs)) await api.host.removeSecret(ref)
-      setError(failure instanceof Error ? failure.message : String(failure))
+      setError(pluginErrorMessage(failure, '保存图床失败，请检查填写的配置。'))
     } finally { commit.current = false; setSaving(false) }
   }
 
@@ -362,7 +363,7 @@ function ServicePanel() {
         ) : null}
 
         {status?.error ? (
-          <p className="pb-form-error" role="alert">{status.error}</p>
+          <p className="pb-form-error" role="alert">{pluginErrorMessage(status.error, '本机上传服务启动失败，请重新开启服务。')}</p>
         ) : null}
 
         <p className="pb-field-hint">上传的图片会进入「相册」，和手动上传的一样可以复制链接与删除。</p>

@@ -4,9 +4,10 @@
  *
  * 这里是唯一持有可变视图状态（mode / view / settingsOpen / focusOnly / rightOpen）的地方；
  * 各子模块通过 ctx 读写。app.js 在 boot 末尾派发 ssh-workbench-ready 后由 workbench.js 调用 boot()。
- * 子模块之间存在环状调用（dock 需要 files，settings 需要 navigation），统一经 ctx 上的 getter 延迟取值。
+ * 先创建面板再注册命令。面板直接传实例，随用户操作变化的状态才通过 getter 读取。
  */
 import { CommandRegistry, createDialog, escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { createSshHost } from '@enest/ssh-backend/client'
 import { RemoteFiles } from '../files.js'
 import { createFilePane } from '../filePane.js'
@@ -33,8 +34,9 @@ const mac = /Mac/.test(navigator.platform)
 const PREFERENCES = 'ssh.preferences.v2'
 
 async function boot() {
-  const bridge = window.SshWorkbenchBridge, store = bridge.store, app = document.querySelector('#app'), main = document.querySelector('.main'), workspace = document.querySelector('.workspace')
+  const bridge = window.SshWorkbenchBridge, app = document.querySelector('#app')
   if (!bridge || app.dataset.workbench) return
+  const store = bridge.store, main = document.querySelector('.main'), workspace = document.querySelector('.workspace')
   app.dataset.workbench = 'ready'
 
   /* —— 共享可变状态（子模块经 ctx 读写）—— */
@@ -42,11 +44,6 @@ async function boot() {
   const prefs = { shortcuts: {}, monitorInterval: MONITOR_INTERVAL_DEFAULT, ...await host?.storage?.get(PREFERENCES) }
   const registry = new CommandRegistry()
   let sampleTimer = null, statusTimer = null
-  // filePane 提前用 let 声明。changeView 是函数声明会提升，而 createWorkbenchCommands
-  // 在它下面几行就注册了 ssh-activate-terminal 监听器；该事件若在 filePane 赋值前到达，
-  // 读取未初始化的 const 会抛「Cannot access before initialization」。
-  // 提前声明后读到的是 undefined，下面按条件调用即可。
-  let filePane
 
   /* —— 基础设施 —— */
   const refreshSyntax=()=>{applySyntax(store.state.ui.commandHighlight);for(const session of bridge.sessions.values())session.draft?.repaint()}
@@ -81,14 +78,6 @@ async function boot() {
 
   /* —— 导航（settings / files 的回调需要它，先建）—— */
   const navigation = createWorkspaceNavigation({ app, bridge, changeView, closeToolView, openSettings: section => void settings(section), onLayout:scheduleLayout })
-  bridge.navigate = navigation.navigate
-  bridge.toggleTools = () => {
-    if (nodes.right.hidden) { state.focusOnly = false; changeView('files') }
-    else closeToolView()
-  }
-
-  /* —— 子模块装配（ctx 上的 getter 延迟取值，解决相互引用）—— */
-  const commands = createWorkbenchCommands({ registry, bridge, store, host, mac, prefs, toast, safe, connected, terminalReady, request, inspect, sshIndexedView, navigation, changeView: (...a) => changeView(...a), openTool: id => dock.openTool(id), settings: (...a) => settings(...a), openCommandFile: (...a) => openCommandFile(...a), selectionCommand: (...a) => selectionCommand(...a), fillCommand: (...a) => commands.fillCommand(...a), toggleFocus: () => toggleFocus() })
   const overview = createOverview({
     bridge, store, host, workspace, nodes, prefs, error, snapshotSession,
     onVisibilityChange() { navigation.syncRail(); scheduleLayout() },
@@ -109,23 +98,46 @@ async function boot() {
     cached: lastActiveSessionResource,
     monitorInterval: () => prefs.monitorInterval,
   })
-  const dock = createDock({ bridge, store, host, dock: nodes.dock, request, snapshotSession, safe, toast, connected, changeView: (...a) => changeView(...a), fillCommand: (...a) => commands.fillCommand(...a), inspect, remoteSession, get files() { return files }, get tool() { return state.tool }, set tool(v) { state.tool = v }, get toolData() { return state.toolData }, set toolData(v) { state.toolData = v }, get lastSample() { return state.lastSample }, set lastSample(v) { state.lastSample = v }, get toolRevision() { return state.toolRevision }, set toolRevision(v) { state.toolRevision = v }, get mode() { return state.mode }, get view() { return state.view } })
-  const { settings } = createSettings({ bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error, refreshSyntax, applyMonitorInterval, PREFERENCES, get filePane() { return filePane }, get view() { return state.view }, get settingsOpen() { return state.settingsOpen }, set settingsOpen(v) { state.settingsOpen = v; overview.syncOverviewVisibility() }, paintRight })
-  // AI 助手的「配置供应商」要按分区打开设置页。settings 在这个闭包里，AI 模块拿不到；
-  // 挂到桥上（和上面的 bridge.navigate 同一种做法），AI 那边经 globalBridge() 调用，避免两边互相 import
-  bridge.openSettingsPage = section => void settings(section)
 
-  /* —— 文件面板 —— */
+  // 工具坞和设置页都依赖文件面板。先创建实例，避免构造时解构参数就读到尚未初始化的变量。
   const files = new RemoteFiles(nodes.filesElement, { session: remoteSession, mode: () => state.mode, request, error, message: toast, prompt: bridge.promptDialog, confirm: bridge.confirmDialog, menu: bridge.showContextMenu, copy: bridge.api.copyText, edit: (path,options) => safe(openFile)(path,options), inspect, transfers: () => dock.openTool('transfers') })
   const localFiles=createLocalExplorer(nodes.localElement,{host,session:bridge.activeSession,open:openFile,menu:bridge.showContextMenu,error,formatBytes})
-  filePane=createFilePane(nodes.editorPane,{
+  const filePane = createFilePane(nodes.editorPane, {
     session:bridge.activeSession,confirm:bridge.confirmDialog,error,formatBytes,resumeButton:nodes.resumeButton,terminal:()=>changeView('terminal'),
     read:(doc,action,values={})=>doc.sessionId.startsWith('local:')?host.backend.call('local.file',[doc.sessionId,{action,path:doc.path,handleId:doc.handleId,...values}]):request(action,{sessionId:doc.sessionId,path:doc.path,...values}),
     reveal:()=>{state.focusOnly=false;state.view='files';app.dataset.view=state.view;document.documentElement.dataset.sshView=state.view;navigation.setView(state.view);if(state.mode!=='quick'&&!state.rightOpen)setRightOpen(true);paintRight()},
     back:()=>{changeView('files');(bridge.activeSession()?.kind==='local'?nodes.localElement:nodes.filesElement).querySelector('button:not(:disabled)')?.focus()},
     download:doc=>doc.sessionId.startsWith('local:')?host.localFiles.reveal(doc.handleId):files.download([doc.path]),
   })
-  bridge.hasDirtyFile=id=>filePane.hasDirty(id)
+  const dock = createDock({
+    bridge, store, host, dock: nodes.dock, files, request, snapshotSession, safe, toast, connected,
+    changeView, inspect, remoteSession, fillCommand: text => commands.fillCommand(text),
+    get tool() { return state.tool }, set tool(value) { state.tool = value },
+    get toolData() { return state.toolData }, set toolData(value) { state.toolData = value },
+    get lastSample() { return state.lastSample }, set lastSample(value) { state.lastSample = value },
+    get toolRevision() { return state.toolRevision }, set toolRevision(value) { state.toolRevision = value },
+    get mode() { return state.mode }, get view() { return state.view },
+  })
+  const { settings } = createSettings({
+    bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error,
+    refreshSyntax, applyMonitorInterval, PREFERENCES, filePane, paintRight,
+    get view() { return state.view },
+    get settingsOpen() { return state.settingsOpen },
+    set settingsOpen(value) { state.settingsOpen = value; overview.syncOverviewVisibility() },
+  })
+
+  // 注册后即可收到终端激活事件，切换视图需要总览、文件面板和工具坞都已可用。
+  const commands = createWorkbenchCommands({
+    registry, bridge, store, host, mac, prefs, toast, safe, connected, terminalReady, request, inspect,
+    sshIndexedView, changeView, openTool: dock.openTool, settings, openCommandFile, selectionCommand, toggleFocus,
+  })
+  bridge.navigate = navigation.navigate
+  bridge.toggleTools = () => {
+    if (nodes.right.hidden) { state.focusOnly = false; changeView('files') }
+    else closeToolView()
+  }
+  bridge.openSettingsPage = section => void settings(section)
+  bridge.hasDirtyFile = id => filePane.hasDirty(id)
 
   /* —— 布局与视图切换 —— */
   function scheduleLayout(){if(!state.layoutFrame)state.layoutFrame=requestAnimationFrame(()=>{state.layoutFrame=0;paintRight();bridge.activeSession()?.term?.fit()})}
@@ -143,7 +155,7 @@ async function boot() {
   }
   const layoutObserver=new ResizeObserver(scheduleLayout);layoutObserver.observe(app);layoutObserver.observe(nodes.right)
   function toggleFocus(){if(state.focusOnly){state.focusOnly=false;changeView(state.focusReturn)}else{state.focusReturn=state.view;state.focusOnly=true;navigation.closeOverlay();changeView('terminal')}scheduleLayout()}
-  function setRightOpen(open) { state.rightOpen = !!open; if (!state.rightOpen) filePane?.hide(); store.setUi({ rightOpen: state.rightOpen }); paintRight(); requestAnimationFrame(() => bridge.activeSession()?.term?.fit()) }
+  function setRightOpen(open) { state.rightOpen = !!open; if (!state.rightOpen) filePane.hide(); store.setUi({ rightOpen: state.rightOpen }); paintRight(); requestAnimationFrame(() => bridge.activeSession()?.term?.fit()) }
   function closeToolView(target) {
     if (target === 'files' && nodes.editorPane.classList.contains('open')) return changeView('files')
     if (state.mode !== 'quick' && app.dataset.rightOverlay !== 'true') setRightOpen(false)
@@ -162,7 +174,7 @@ async function boot() {
     if (showOverview || next !== 'terminal') state.focusOnly = false
     state.view = next; app.dataset.view = state.view; document.documentElement.dataset.sshView = state.view
     navigation.setView(state.view)
-    filePane?.hide()
+    filePane.hide()
     if (showOverview) overview.showOverview()
     paintRight()
     if (next === 'files') {
@@ -368,7 +380,7 @@ async function boot() {
       publishResourceState({ loading: false, error: e?.message || '资源采集暂不可用' })
       readings.length = 0
       resourceMessage('资源采集暂不可用', true)
-      message.title = e?.message || ''
+      message.title = pluginErrorMessage(e, '资源采集失败，请稍后重试。')
     } finally {
       state.sampleBusy = false
       refreshButton.disabled = false

@@ -4,6 +4,7 @@
  */
 
 import { DbHost, hostLag, toConnectionInput } from '../../api.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { state, getConnection } from '../../store.js'
 import { OBJECT_TYPES } from '../../constants.js'
 import { objectPolicy, listDatabaseObjects, serializeMetadata } from '../../databaseObjectDetails.js'
@@ -156,7 +157,7 @@ export async function loadNode(panel, key, { more = false } = {}) {
         const message = String(error.message || error)
         const disconnected = /session not found or closed|database session closed|runtime closed|service closed|reconnect/i.test(message)
         if (disconnected) for (const [scope, entry] of panel.metadataSessions) { if (entry.connectionId === conn.id) panel.metadataSessions.delete(scope) }
-        panel.errors.set(key, disconnected ? '浏览连接已断开，重试可重新连接' : hostLag(error) ? '当前宿主暂不能读取对象，请重试' : message)
+        panel.errors.set(key, disconnected ? '浏览连接已断开，重试可重新连接' : hostLag(error) ? '当前宿主暂不能读取对象，请重试' : pluginErrorMessage(error, '读取对象失败，请检查连接后重试。'))
       }
     } finally {
       if (panel.requests.get(key)?.promise === run) panel.requests.delete(key)

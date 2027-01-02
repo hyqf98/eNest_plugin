@@ -17,15 +17,15 @@ export async function prepareNativeSurfaceAssets(root) {
     const path = relative(base, await realpath(destination))
     if (path.startsWith('..') || isAbsolute(path)) throw new Error('Native surface assets escaped plugin root')
   }
-  // 辅助窗口只能访问插件自己的资源。开发预览与打包均将加载样式和帧图放在贴图页旁。
+  // 辅助窗口只能访问插件自己的资源。开发预览与打包均将加载样式、帧图和错误文案放在贴图页旁。
   const files = new Map()
   for (const entry of await readdir(assets, { withFileTypes: true })) {
     if (!entry.isFile() || !/\.(html|js|css)$/.test(entry.name)) throw new Error('Unexpected native surface asset')
     files.set(entry.name, join(assets, entry.name))
   }
-  for (const name of ['loading.css', 'runner.svg', 'sprout.svg']) {
+  for (const name of ['loading.css', 'runner.svg', 'sprout.svg', 'plugin-error-message.js']) {
     const source = join(pluginKit, name)
-    if (!(await lstat(source)).isFile()) throw new Error('Loading asset must be a regular file')
+    if (!(await lstat(source)).isFile()) throw new Error('Plugin kit asset must be a regular file')
     files.set(name, source)
   }
   for (const [name, source] of files) {

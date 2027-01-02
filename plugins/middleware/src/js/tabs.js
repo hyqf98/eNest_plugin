@@ -1,5 +1,6 @@
 /** Unified connection-bound work tabs. Hidden panels retain drafts, selection and results. */
 import { PAGES } from '@mw/pages/index.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { kindList, descriptorOf, driverCatalogIssue } from './kinds.js'
 import { el, emptyState, escapeHtml, closeContextMenu } from './components.js'
 import { svgFilled } from './icons.js'
@@ -316,7 +317,9 @@ async function mountSettings(task) {
       record.instance.selectSection(record.requestedSection, !node.hidden && document.activeElement === document.body)
       delete record.requestedSection
     }
-  } catch (error) { if (record.alive) node.textContent = `无法打开设置：${error.message}` }
+  } catch (error) {
+    if (record.alive) node.textContent = pluginErrorMessage(error, '无法打开设置，请重新打开设置页。')
+  }
 }
 
 async function mountTask(task, connection) {
@@ -373,7 +376,8 @@ async function mountTask(task, connection) {
     if (!record.alive) return
     record.failed = true
     if (mode === appMode) arrangePanels(store.tasks.filter(taskAvailable), store.tasks.find(item => item.id === store.activeTask))
-    node.innerHTML = `<div class="empty-cap" role="alert"><p>${escapeHtml(error?.message || '工作区读取失败')}</p></div>`
+    const message = pluginErrorMessage(error, '工作区读取失败，请检查连接配置后重试。')
+    node.innerHTML = `<div class="empty-cap" role="alert"><p>${escapeHtml(message)}</p></div>`
     node.firstElementChild.append(el('button', { class: 'btn', onclick: () => { passiveConnectionTask = null; disposePanel(task.id); renderAll() } }, '重试连接'))
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Image, Warning } from '@phosphor-icons/react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { ACTIVE_STATES, type Task } from '../shared/contracts'
 import { taskLabel, taskPercent, taskProgressTone } from '../js/taskLabels'
 import { useMedia } from '../js/media'
@@ -24,10 +25,19 @@ export function ErrorBar({ message, onRetry }: { message: string; onRetry?: () =
   return (
     <div className="gh-error" role="alert">
       <Warning size={16} />
-      <span style={{ flex: '1 1 auto', minWidth: 0 }}>{message}</span>
+      <span style={{ flex: '1 1 auto', minWidth: 0 }}>{pluginErrorMessage(message, '内容加载失败，请重试。')}</span>
       {onRetry ? <button type="button" className="pk-btn pk-btn-sm" onClick={onRetry}>重试</button> : null}
     </div>
   )
+}
+
+/** 下载卡片与详情共用失败原因，保留原任务上的错误供后续操作判断。 */
+export function taskErrorMessage(task: Task): string {
+  if (task.state === 'install_failed') {
+    return '安装失败。' + pluginErrorMessage(task.installError || task.error, '请检查安装目录和剩余空间后重试。')
+  }
+  const reason = pluginErrorMessage(task.error, '请检查下载地址和目录后重试。')
+  return task.state === 'failed' ? '下载失败。' + reason : reason
 }
 
 /** 总大小未知和解压时显示等待动画，暂停、失败或卡住时保留当前进度。 */

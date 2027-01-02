@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 
 /** kit 降级封装（toast 等） */
 export function useKit() {
@@ -16,7 +17,7 @@ export function ErrorBox({ error, onRetry }) {
   if (!error) return null
   return (
     <div className="tb-error-box">
-      <div className="tb-error">{error}</div>
+      <div className="tb-error">{pluginErrorMessage(error, '无法加载内容，请检查数据源后重试。')}</div>
       {onRetry ? <div><button className="pk-btn pk-btn-sm" onClick={onRetry}>重试</button></div> : null}
     </div>
   )

@@ -3,6 +3,7 @@
  * 整机指标供状态栏和历史页使用，切到其他页时停掉进程列表扫描。
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { backendMethods, call } from './backend'
 import { formatBytes, formatClock, formatUptime } from './format'
 import { useSamples } from './useSamples'
@@ -92,7 +93,7 @@ export function App({ initialTab = 'processes', performanceRequest = 0 }: { init
         setPlatform(hello)
         setHardware(hw)
       } catch (error) {
-        if (alive) setNotice(error instanceof Error ? error.message : String(error))
+        if (alive) setNotice(pluginErrorMessage(error, '无法读取设备信息，请重新打开插件。'))
       }
     })()
     return () => { alive = false }
@@ -115,7 +116,7 @@ export function App({ initialTab = 'processes', performanceRequest = 0 }: { init
   const killProcess = useCallback(async (process: { pid: number; name: string }): Promise<boolean> => {
     const result = await call<{ ok: boolean; message?: string; cancelled?: boolean }>(backendMethods.processKill, [process.pid, 'TERM'])
     if (!result.ok) {
-      if (!result.cancelled) setNotice(result.message ?? '结束进程失败')
+      if (!result.cancelled) setNotice(pluginErrorMessage(result.message, '结束进程失败，请检查操作权限。'))
       return false
     }
     setNotice(`已结束 ${process.name}`)
@@ -187,7 +188,7 @@ export function App({ initialTab = 'processes', performanceRequest = 0 }: { init
           <button type="button" className="tm-icon-btn tm-sample-action" onClick={togglePause}>
             {paused ? '恢复采样' : '暂停采样'}
           </button>
-          <button type="button" className="tm-icon-btn tm-sample-action" disabled={paused} onClick={() => void call(backendMethods.sampleOnce).catch(error => setNotice(error.message || '刷新失败'))}>
+          <button type="button" className="tm-icon-btn tm-sample-action" disabled={paused} onClick={() => void call(backendMethods.sampleOnce).catch(error => setNotice(pluginErrorMessage(error, '刷新失败，请稍后重试。')))}>
             刷新
           </button>
         </div>}

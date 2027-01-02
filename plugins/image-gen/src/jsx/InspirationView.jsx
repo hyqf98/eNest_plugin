@@ -25,6 +25,7 @@ import { CATEGORY_LABELS, CATEGORIES, pick, renderPrompt } from '../js/recipes.m
 import { assetPreviewUrl } from '../js/assets.mjs'
 import { useMasonry } from '../js/useMasonry.js'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import {
   Dialog, DialogContent, DialogOverlay, DialogTitle, DropdownMenu, DropdownMenuContent,
   DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator, Select
@@ -168,7 +169,7 @@ export function InspirationView({ onUsePrompt, onUseRecipe, onCopyPrompt, mine =
       }
       setShown(48)
     } catch (err) {
-      if (loadEpoch.current === epoch) setError(err instanceof Error ? err.message : String(err))
+      if (loadEpoch.current === epoch) setError(pluginErrorMessage(err, '请检查网络连接后重试。'))
     } finally { if (loadEpoch.current === epoch) setLoading(false) }
   }, [source, mine])
 

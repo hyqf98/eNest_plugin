@@ -1,5 +1,6 @@
 /** 同步设置：设置/更换同步密码。密码强度实时提示，弱密码明确劝阻。 */
 import { useEffect, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Button, Input } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 
@@ -31,7 +32,7 @@ export function SettingsPanel({ syncConfigured, onSetSyncPassword, onToast }) {
       await onSetSyncPassword(password)
       setPassword(''); setConfirm(''); setReport(null)
       onToast?.(syncConfigured ? '同步密码已更换' : '同步密码已设置')
-    } catch (e) { setError(e.message || String(e)) }
+    } catch (e) { setError(pluginErrorMessage(e, '同步密码设置失败，请重试。')) }
     finally { saving.current = false; setBusy(false) }
   }
 

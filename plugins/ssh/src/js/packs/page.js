@@ -2,6 +2,7 @@
  * packs/page.js — 工作台「命令库」管理页：列表、导入 / 导出、删除用户包
  */
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { icon } from '../icons.js'
 import { BYTE_LIMIT, emptyPack, parsePack, SLOT_TYPES, templateParts } from './format.js'
 
@@ -13,7 +14,10 @@ export function renderPackLibrary(container, { library, host, confirm, menu, cop
   let selected = library.list()[0]?.id, page = 0, filter = '', ticket = 0
   const current = () => library.get(selected)
   const schemaButton = document.createElement('button'); schemaButton.textContent = '导出 Schema'; find('[data-example]').after(schemaButton)
-  const showError = error => { feedback.textContent = error.message || String(error); feedback.dataset.error = 'true' }
+  const showError = error => {
+    feedback.textContent = pluginErrorMessage(error, '命令库操作失败，请检查命令包内容后重试。')
+    feedback.dataset.error = 'true'
+  }
   const notify = message => { feedback.textContent = message; delete feedback.dataset.error }
   const safe = action => async event => { try { await action(event) } catch (error) { showError(error) } }
   root.addEventListener('keydown',event=>{const form=event.target.closest('form');if(form&&!event.isComposing&&(event.metaKey||event.ctrlKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='s'){event.preventDefault();event.stopPropagation();form.requestSubmit()}})
@@ -51,7 +55,18 @@ export function renderPackLibrary(container, { library, host, confirm, menu, cop
     body.innerHTML = `<h3>${original ? '编辑命令' : '添加命令'}</h3><form class="wb-settings-form">${field('id','命令 ID',draft.id,true)}${field('name','命令名',draft.name,true)}${field('template','单行命令模板',draft.template,true)}${field('zh','中文描述',draft.description.zh)}${field('en','英文描述',draft.description.en)}${field('aliases','匹配别名（逗号分隔）',draft.aliases.join(', '))}<fieldset><legend>占位符</legend><div data-slots></div><button type="button" data-slot-add>＋ 添加占位符</button></fieldset><label>预览（不会执行）<output data-preview></output></label><div class="pack-toolbar"><button class="btn primary">保存命令</button><button type="button" data-cancel>取消</button>${original ? `<button type="button" data-delete title="删除命令" aria-label="删除命令">${icon('trash', { size: 15 })}</button>` : ''}</div></form>`
     const form = find('form'), slotList = find('[data-slots]'); form.elements.id.readOnly = !!original
     const slots = () => [...slotList.children].map(row => ({ key:row.querySelector('input').value.trim(), type:row.querySelector('select').value, required:row.querySelector('[type=checkbox]').checked }))
-    function preview() { const output = find('[data-preview]'); try { output.replaceChildren(...templateParts(form.elements.template.value,slots()).map(part => { const el = document.createElement(typeof part === 'string' ? 'span' : 'em'); el.textContent = typeof part === 'string' ? part : part.key; return el })); } catch (error) { output.textContent = error.message } }
+    function preview() {
+      const output = find('[data-preview]')
+      try {
+        output.replaceChildren(...templateParts(form.elements.template.value, slots()).map(part => {
+          const el = document.createElement(typeof part === 'string' ? 'span' : 'em')
+          el.textContent = typeof part === 'string' ? part : part.key
+          return el
+        }))
+      } catch (error) {
+        output.textContent = pluginErrorMessage(error, '无法预览，请检查命令模板和占位符。')
+      }
+    }
     function addSlot(slot = {key:'',type:'text',required:true}) { const row = document.createElement('div'); row.className = 'pack-slot'; row.innerHTML = `<input aria-label="占位符名" placeholder="例如 pid" value="${esc(slot.key)}" required><select aria-label="参数类型">${SLOT_TYPES.map(type => `<option ${slot.type === type ? 'selected' : ''}>${type}</option>`).join('')}</select><label><input type="checkbox" ${slot.required ? 'checked' : ''}>必填</label><button type="button" aria-label="移除占位符">×</button>`; row.querySelector('button').onclick = () => { row.remove(); preview() }; slotList.append(row) }
     draft.placeholders.forEach(addSlot); find('[data-slot-add]').onclick = () => { addSlot(); slotList.lastElementChild.querySelector('input').focus() }; form.oninput = preview; preview()
     find('[data-cancel]').onclick = () => refresh(); const remove = find('[data-delete]'); if (remove) remove.onclick = safe(async () => { if (await confirm(`删除命令「${draft.name}」？`)) { await library.save({...pack,commands:pack.commands.filter(cmd => cmd !== original)},pack); refresh(); notify('命令已删除') } })

@@ -3,6 +3,7 @@
  * 改动经后端原生确认，需要管理员时弹系统授权框。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { act, backendMethods, call } from '../backend'
 import { RefreshIcon } from '../icons'
 import type { StartupInfo } from '../../shared/contracts'
@@ -19,7 +20,7 @@ export function StartupPage({ search }: { search: string }) {
     try {
       setItems(await call<StartupInfo[]>(backendMethods.startupList))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '无法读取启动项，请刷新列表。'))
     } finally {
       setLoading(false)
     }
@@ -37,10 +38,10 @@ export function StartupPage({ search }: { search: string }) {
     setBusy(id)
     try {
       const result = await act(method, args)
-      if (!result.ok && !result.cancelled) setError(result.message ?? '操作失败')
+      if (!result.ok && !result.cancelled) setError(pluginErrorMessage(result.message, '操作失败，请刷新列表核对启动项。'))
       if (result.ok) await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '操作失败，请刷新列表核对启动项。'))
     } finally {
       setBusy(null)
     }

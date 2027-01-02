@@ -2,6 +2,7 @@
  * system.js — 宿主 UI 与系统通道：toast / notify / clipboard / 模式 / 窗口 / 生命周期订阅 / 事件流 / 主题
  * toast 宿主不可用时回落本地 #local-toast（index.html 挂载点默认 hidden）。
  */
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { host } from './bridge.js'
 
 function localToast(message, type = 'info') {
@@ -12,7 +13,7 @@ function localToast(message, type = 'info') {
   root.hidden = false
   const item = document.createElement('div')
   item.className = 'toast-item ' + (type === 'success' ? 'ok' : type === 'error' || type === 'warn' ? 'err' : '')
-  item.textContent = String(message ?? '').slice(0, 200)
+  item.textContent = type === 'error' ? pluginErrorMessage(message) : String(message ?? '').slice(0, 200)
   root.appendChild(item)
   setTimeout(() => {
     item.remove()
@@ -23,7 +24,9 @@ function localToast(message, type = 'info') {
 /** 'info'|'success'|'warn'|'error'；宿主 toast 不可用时回落本地 #local-toast */
 export async function toast(message, type = 'info') {
   try {
-    await host()?.ui?.toast?.({ message: String(message ?? ''), type })
+    const ui = host()?.ui
+    if (!ui?.toast) return localToast(message, type)
+    await ui.toast({ message: String(message ?? ''), type })
   } catch {
     localToast(message, type)
   }

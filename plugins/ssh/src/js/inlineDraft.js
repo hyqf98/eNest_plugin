@@ -2,6 +2,7 @@
  * inlineDraft.js — 终端内联草稿层：跟随光标的候选槽位填充、语法高亮、与 xterm 的按键拦截和焦点管理
  */
 import { templateParts, slotError } from './packs/format.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { draftHighlighter, terminalHighlighter } from './commandHighlight.js'
 
 const unsafe = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/u
@@ -86,7 +87,10 @@ export function createInlineDraft(session, { current, foreground, grammar, sugge
       if (!await confirm(line, session)) return
       if (!foreground() || !owned() || revision !== ticket || term.readCommand()?.revision !== prompt.revision || session.sessionId !== captured || value() !== line) { warn('命令或目标会话已变化，未执行'); return }
       close(true); term.noteInput(line+'\r'); dispatched=true; await write(captured,line+'\r'); if (line.trim()) remember(line,session)
-    } catch (error) { if (dispatched) term.invalidateCommand(); warn(error.message) }
+    } catch (error) {
+      if (dispatched) term.invalidateCommand()
+      warn(pluginErrorMessage(error, '命令操作失败，请检查当前会话。'))
+    }
     finally { busy = false; if (foreground() && owned()) focus() }
   }
   function advance(el) {
@@ -106,7 +110,11 @@ export function createInlineDraft(session, { current, foreground, grammar, sugge
     if (!owned()) return close(true)
     const text = keepText ? value() : '', sessionId = sid
     if (!plain(text)) return warn('终端输入过长或包含控制字符')
-    suspendedPrompt = origin.promptId; close(true); term.noteInput(text+suffix); void write(sessionId,text+suffix).catch(error => { term.invalidateCommand(); warn(error.message) })
+    suspendedPrompt = origin.promptId; close(true); term.noteInput(text+suffix)
+    void write(sessionId, text + suffix).catch(error => {
+      term.invalidateCommand()
+      warn(pluginErrorMessage(error, '命令输入失败，请检查当前会话。'))
+    })
   }
   function keydown(event) {
     if (event.isComposing || composing || event.keyCode === 229 || event.defaultPrevented) return

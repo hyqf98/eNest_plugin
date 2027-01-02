@@ -3,6 +3,7 @@
  * 不用 window.prompt / window.confirm：前者在 Electron 里恒返回 null，后者由主进程接管，行为不可控。
  */
 import { useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input } from '../ui/index.jsx'
 
 /** 单行输入框。request 为 null 时不渲染；onCancel 和 onSubmit 由上层把 request 置回 null。 */
@@ -20,7 +21,7 @@ export function AskNameDialog({ request, onCancel, onSubmit }) {
     pending.current = true
     setBusy(true)
     try { await onSubmit(value.trim()) }
-    catch (failure) { setError(failure.message || '保存失败，请重试。') }
+    catch (failure) { setError(pluginErrorMessage(failure, '保存失败，请重试。')) }
     finally { pending.current = false; setBusy(false) }
   }
   return (

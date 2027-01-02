@@ -1,5 +1,6 @@
 import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { loadHistory, loadFavorites } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { ErrorBox, Loading } from './widgets.jsx'
@@ -27,8 +28,8 @@ class ErrorBoundary extends Component {
       return (
         <div className="nh-app">
           <div className="nh-error pk-empty" role="alert" style={{ margin: 'auto' }}>
-            <span className="nh-error-text">页面渲染出错：{String(this.state.error?.message || this.state.error).slice(0, 160)}</span>
-            <button className="pk-btn pk-btn-sm" onClick={() => { this.setState({ error: null }); location.reload() }}>重载</button>
+            <span className="nh-error-text">{pluginErrorMessage(this.state.error, '小说页面打开失败，请重新加载。')}</span>
+            <button className="pk-btn pk-btn-sm" onClick={() => { this.setState({ error: null }); location.reload() }}>重新加载</button>
           </div>
         </div>
       )

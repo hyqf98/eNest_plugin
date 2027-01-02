@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { backend } from '../js/backend.js'
 import { fileKind, fmtSize, highlightCode, renderMarkdown } from '../js/markdown.js'
 import { TreeNode } from './Detail.jsx'
@@ -46,8 +47,8 @@ export function Editor({ skill, file, onBack, onPick, notify }) {
     } catch (error) {
       if (!alive.current || request.current !== id) return
       setState(fileInfo ? 'ready' : 'error')
-      if (fileInfo) notify('重新载入失败：' + error.message)
-      else setError(error.message)
+      if (fileInfo) notify(pluginErrorMessage(error, '技能文件重新载入失败，请重试。'))
+      else setError(pluginErrorMessage(error, '技能文件读取失败，请检查文件权限后重试。'))
     }
   }
   useEffect(() => {
@@ -79,7 +80,10 @@ export function Editor({ skill, file, onBack, onPick, notify }) {
       if (alive.current) setSaveState('saved')
       return alive.current
     } catch (error) {
-      if (alive.current) { setSaveState('error'); setError(error.message) }
+      if (alive.current) {
+        setSaveState('error')
+        setError(pluginErrorMessage(error, '技能文件保存失败，请检查文件权限后重试。'))
+      }
       return false
     }
   }

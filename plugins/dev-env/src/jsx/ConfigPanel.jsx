@@ -1,5 +1,6 @@
 /** 配置页：配置文件卡片 + 只读查看 Dialog（等宽 pre，4KB）。 */
 import { useCallback, useEffect, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Button, Dialog, DialogContent, DialogTitle } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 import { formatBytes } from '../js/format.js'
@@ -24,7 +25,7 @@ export function ConfigPanel({ selected, say }) {
       const result = await backend.configRead(file.path)
       setViewing({ path: file.path, content: result.content ?? '' })
     } catch (error) {
-      setViewing({ path: file.path, content: `无法读取：${error.message}` })
+      setViewing({ path: file.path, content: pluginErrorMessage(error, '无法读取配置，请检查文件权限。') })
     }
   }, [])
 

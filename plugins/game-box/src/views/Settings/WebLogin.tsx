@@ -7,6 +7,7 @@
  */
 
 import { useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { ArrowSquareOut } from '@phosphor-icons/react'
 import { Button } from '../../ui'
 import { Glyph } from '../../components/Glyph'
@@ -35,7 +36,7 @@ export function WebLogin({ onLoggedIn }: { onLoggedIn?: () => void }) {
       void app.notify('已登录天翼云盘', 'success')
       onLoggedIn?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '登录天翼云盘失败，请重新打开登录窗口。'))
     } finally { setBusy(false) }
   }
 

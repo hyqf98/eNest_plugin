@@ -3,6 +3,7 @@
  * 路径只作为查询参数交给后端，不读取文件内容。
  */
 import { useCallback, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { backendMethods, call } from '../backend'
 import { FolderIcon } from '../icons'
 
@@ -22,7 +23,7 @@ export function FileLocksPage() {
       const result = await call<{ pid: number; name: string }[]>(backendMethods.fileLocks, [target])
       setLocks(result)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '查询占用失败，请重新拖入文件或文件夹。'))
     } finally {
       setLoading(false)
     }

@@ -7,6 +7,7 @@
 import { commands, isComposing } from './commands.js'
 import api from './api.js'
 import { logError, errorText } from '@enest/plugin-kit/log'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import store from './store.js'
 import { closeContextMenu, emptyState } from './components.js'
 import { renderAll, closeTaskTab, disposePanels, openSettings, watchTabsOverflow, initializeHome, flushHome } from './tabs.js'
@@ -134,7 +135,7 @@ function fatal(e) {
   console.error('[middleware] boot failed:', e)
   void logError('boot', `工作台启动失败：${errorText(e)}`)
   const root = document.getElementById('page-host')
-  root?.replaceChildren(emptyState('插件启动失败', { hint: String(e?.message ?? e), role: 'alert' }))
+  root?.replaceChildren(emptyState('插件启动失败', { hint: pluginErrorMessage(e, '请重新打开中间件控制台。'), role: 'alert' }))
 }
 
 /** React 壳挂载后调用（App.jsx useEffect，commit 后骨架 DOM 已就绪）；booted 守卫保证幂等 */

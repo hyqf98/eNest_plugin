@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { call, loadImage, saveHistoryEntry, loadSettings } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
@@ -66,9 +67,9 @@ export function ReaderPage({ params, onExit, kit }) {
       setLoading(false)
     } catch (e) {
       if (request !== requestRef.current) return
-      const msg = e?.message || String(e)
+      const msg = pluginErrorMessage(e, '该章节暂时无法读取，请重试或切换来源。')
+      // 通知的复制按钮保留原始诊断，阅读页只显示可读原因。
       notifyError(e)
-      // 保留原始错误：用户需要看到是代理、风控还是源不支持
       setError(msg)
       setLoading(false)
     }

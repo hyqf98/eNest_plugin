@@ -5,6 +5,7 @@
  * allowCommand / recordCommand 被 sendInput 与 commandActions 共用。
  */
 import { createCommandActions } from '../commandActions.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { $, api, store, dict, state, toast, library, historyOwner, terminalWrite, confirmDialog, activeSession } from './core.js'
 import { renderHintMeta, renderRight, terminalCommand } from './render.js'
 
@@ -20,7 +21,7 @@ export const commandActions = createCommandActions({
   send: terminalWrite, beforeExecute: allowCommand,
   onExecuted: (command, session) => { recordCommand(command,session); session.lastCommand = ''; getCompletion().hide() },
   onInserted: () => { getCompletion().hide(); renderHintMeta() },
-  onError: error => toast(api.errMessage(error), 'warn'),
+  onError: error => toast(pluginErrorMessage(error, '命令操作失败，请检查当前会话。'), 'warn'),
 })
 
 export function getCompletion() {

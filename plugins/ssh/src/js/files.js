@@ -2,6 +2,7 @@
  * files.js — 工作台文件面板编排：SFTP 列表 / 上传 / 下载 / 新建 / 重命名 / 删除，远端与本地浏览共用选择模型
  */
 import { SelectionModel } from '@enest/plugin-kit/workbench'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { createSshHost } from '@enest/ssh-backend/client'
 import { icon } from './icons.js'
 
@@ -167,7 +168,9 @@ export class RemoteFiles {
         row.ondragstart = event => { event.dataTransfer.setData('application/x-enest-local', JSON.stringify({ id: entry.id, name: entry.name })); event.dataTransfer.effectAllowed = 'copy' }
         element.append(row)
       }
-    } catch (error) { element.textContent = error.message }
+    } catch (error) {
+      if (element.isConnected) element.textContent = pluginErrorMessage(error, '无法读取本机目录，请重新选择文件夹。')
+    }
   }
   async expand(path) {
     const state = this.state, revision=state.requestSequence, entry = this.rows().find(x => x.path === path)

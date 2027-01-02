@@ -5,6 +5,7 @@
  */
 
 import { rt } from '@db/runtime.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { RIGHT_TOOLS, CHANGE_STATUS_LABEL } from '@db/constants.js'
 import { svgIcon } from '@db/icons.js'
 import { state, getResultState, setUiPref, updateSessionEditorSql } from '@db/store.js'
@@ -193,7 +194,7 @@ export function renderRightPanel() {
         connectionId: connection.id,
         prompt: '请检查这些待提交变更，指出风险、缺失条件和可能的写入影响。',
         payload: { changes, preview: rt.grid?.sqlPreview?.() || '' },
-      }, { mode: 'compose' }).catch((error) => showLocalToast(error.message, 'error'))
+      }, { mode: 'compose' }).catch((error) => showLocalToast(error, 'error', '无法将修改发送给助手，请重试。'))
     })
     body.querySelectorAll('.change-item').forEach((el) => {
       el.addEventListener('contextmenu', (e) => {
@@ -250,13 +251,13 @@ export function renderRightPanel() {
         kind: 'object', connectionId: connection.id,
         prompt: '请解释这份对象定义，并指出键、索引或依赖上的注意事项。',
         payload: { name: source.title || 'DDL', ddl: source.ddl, columns: [], indexes: [], relations: [] },
-      }, { mode: 'compose' }).catch((error) => showLocalToast(error.message, 'error'))
+      }, { mode: 'compose' }).catch((error) => showLocalToast(error, 'error', '无法将对象定义发送给助手，请重试。'))
     })
   } else if (rt.rightMode === 'resources' || rt.rightMode === 'library') {
     // 资源中心 / 文档与历史：内容由 workbench 渲染进右窗口（不再占主 Tab）
     rt.workbench?.renderRightTool(rt.rightMode, body)
   } else if (rt.rightMode === 'ai') {
-    initAiLauncher({ onError: error => showLocalToast('AI 助手加载失败：' + (error?.message || error), 'warn') })?.mount?.(body)
+    initAiLauncher({ onError: error => showLocalToast(error, 'warn', '助手加载失败，请重新打开。') })?.mount?.(body)
     rt.aiPanelDetached = null
   }
 }
@@ -364,11 +365,13 @@ export function setSidebarCollapsed(v) {
   applySidebarCollapsed(v)
 }
 
-export function showLocalToast(message, type = 'info') {
+// 只有插件操作异常才传入提示文案。用户查询返回的诊断和业务校验直接展示原文。
+export function showLocalToast(message, type = 'info', errorFallback) {
   if (rt.workbench?.mode === 'quick' && type === 'success') return
   const el = rt.dom.toastLocal
   if (!el) return
-  el.textContent = String(message ?? '').slice(0, 200)
+  const text = errorFallback ? pluginErrorMessage(message, errorFallback) : String(message ?? '')
+  el.textContent = text.slice(0, 200)
   el.dataset.type = type
   el.hidden = false
   el.classList.add('show')

@@ -1,6 +1,8 @@
 /**
  * runtime.js — 实例级宿主桥接、通知、设置和持久化；create 的计时器、写队列及退役清理共享同一闭包。
  */
+import { pluginErrorMessage } from './plugin-error-message.js'
+
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 export const launchMode = value => {
   const mode = value && typeof value === 'object' ? value.mode : value
@@ -70,13 +72,13 @@ export function create(options = {}) {
       el.addEventListener('focusout', event => { if (!el.contains(event.relatedTarget)) resumeNotice() })
       document.body.append(el)
     }
-    // Rebuild as text node + button: the message stays inert text, never markup.
-    const text = String(message ?? '')
+    // 通知只显示可读提示。用户主动复制错误时才取原始诊断，两者都只作为纯文本。
+    const original = String(message ?? '')
     const label = document.createElement('span')
     label.className = 'plugin-notice-text'
-    label.textContent = text
+    label.textContent = type === 'error' ? pluginErrorMessage(message) : original
     el.replaceChildren(label)
-    if (type === 'error') el.append(errorCopyButton(text))
+    if (type === 'error') el.append(errorCopyButton(original))
     el.dataset.type = type; el.hidden = false
     held = false
     remaining = type === 'error' ? 6500 : 2400
@@ -86,7 +88,7 @@ export function create(options = {}) {
   function errorCopyButton(text) {
     const button = document.createElement('button')
     button.type = 'button'; button.className = 'plugin-notice-copy'
-    button.title = '复制错误'; button.setAttribute('aria-label', '复制错误')
+    button.title = '复制原始错误详情'; button.setAttribute('aria-label', button.title)
     button.textContent = '复制'
     button.addEventListener('click', event => {
       event.stopPropagation()

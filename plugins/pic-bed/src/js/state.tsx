@@ -6,6 +6,7 @@
 
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createTransferActivity } from '@enest/plugin-kit/activity'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import type { AppSettings, BedDefinition, BedDraft, UploadTask } from '../shared/contracts'
 import type { PluginServiceStatus } from '@enest/plugin-sdk'
 import type { BedView } from './api'
@@ -152,7 +153,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setReady(true)
         void api.host.serviceStatus().then(status => { if (!disposed) setService(status) }).catch(() => undefined)
       } catch (error) {
-        if (!disposed) setBootError(error instanceof Error ? error.message : String(error))
+        if (!disposed) setBootError(pluginErrorMessage(error, '图床加载失败，请重新打开插件。'))
       }
     })()
     return () => {

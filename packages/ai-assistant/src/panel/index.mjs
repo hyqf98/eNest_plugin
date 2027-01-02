@@ -3,6 +3,7 @@
  * 消息区由 React 层 PanelBody 渲染（A2UI + markdown + 工具轮次）；agent ui 契约为 live 状态推送；ResizeObserver 守护贴底。
  */
 
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { el, buildPanelDom } from './dom.mjs'
 import { sessionRowMarkup } from './markup.mjs'
 import { createAgentUi } from './agent-ui.mjs'
@@ -545,7 +546,7 @@ function createAiPanel({ mountEl, onHide } = {}) {
       persistSession(session.id)
       notifySessions('switch')
     } catch (error) {
-      agentUi.notice(error?.message || '无法切换会话')
+      agentUi.notice(pluginErrorMessage(error, '无法切换会话，请稍后重试。'))
     } finally {
       switchingSession = false
       syncSend()
@@ -678,7 +679,7 @@ function createAiPanel({ mountEl, onHide } = {}) {
         }
       })
       .catch((error) => {
-        agentUi.notice(error?.message || '无法开始生成')
+        agentUi.notice(pluginErrorMessage(error, '无法开始生成，请检查模型设置后重试。'))
         agentUi.done()
       })
   }
@@ -763,7 +764,7 @@ function createAiPanel({ mountEl, onHide } = {}) {
       run(value, { ...options, ...(context ? { context, contexts } : { context: null, contexts: [] }) })
       return true
     } catch (error) {
-      agentUi.notice(error?.message || '无法创建会话')
+      agentUi.notice(pluginErrorMessage(error, '无法创建会话，请稍后重试。'))
       return false
     } finally {
       submitting = false
@@ -893,9 +894,8 @@ function createAiPanel({ mountEl, onHide } = {}) {
       notifySessions('delete')
       return { ok: true, activeId: session?.id || null }
     } catch (error) {
-      const reason = error?.message || '无法删除会话'
-      agentUi.notice(reason)
-      return { ok: false, reason }
+      agentUi.notice(pluginErrorMessage(error, '无法删除会话，请稍后重试。'))
+      return { ok: false, reason: error?.message || '无法删除会话' }
     } finally {
       switchingSession = false
       syncSend()
@@ -913,9 +913,8 @@ function createAiPanel({ mountEl, onHide } = {}) {
       notifySessions('rename')
       return { ok: true, title: next }
     } catch (error) {
-      const reason = error?.message || '无法重命名会话'
-      agentUi.notice(reason)
-      return { ok: false, reason }
+      agentUi.notice(pluginErrorMessage(error, '无法重命名会话，请稍后重试。'))
+      return { ok: false, reason: error?.message || '无法重命名会话' }
     }
   }
 

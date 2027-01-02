@@ -6,6 +6,7 @@
  * 桌面端 macOS 的 Control 归远端终端，Mod 快捷键必须用 Command。
  */
 import { sessionTitle } from '../services/display.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { CommandRegistry, createDialog, escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { normalizeShortcut } from '@enest/plugin-kit/workbench'
 import { displaySshShortcut, isReservedSshShortcut } from '../shortcutPolicy.js'
@@ -20,7 +21,7 @@ export function canRouteSshShortcut(command, target, session) {
 
 /**
  * @param {object} ctx 共享上下文：{ registry, bridge, store, host, mac, prefs, toast, safe, connected, terminalReady,
- *   request, inspect, remoteSession, changeView, openTool, settings, openCommandFile, selectionCommand, fillCommand, dispose }
+ *   request, inspect, sshIndexedView, changeView, openTool, settings, openCommandFile, selectionCommand, toggleFocus }
  */
 export function createWorkbenchCommands(ctx) {
   const { registry, bridge, store, host, mac, prefs, toast, safe, connected, terminalReady, request, inspect, changeView, openTool, settings, openCommandFile, selectionCommand } = ctx
@@ -84,8 +85,8 @@ export function createWorkbenchCommands(ctx) {
     function render() {
       const q = input.value.toLowerCase(), profileId = bridge.activeSession()?.profileId
       const commands = kind === 'history' ? [] : registry.list(q).filter(c => c.id !== 'palette').map(c => ({ label: c.label, detail: registry.shortcut(c.id), run: () => registry.run(c.id) }))
-      const snippets = kind === 'history' ? [] : store.state.snippets.filter(s => `${s.title} ${s.command}`.toLowerCase().includes(q)).map(s => ({ label: s.title || s.command, detail: s.command, run: () => ctx.fillCommand(s.command) }))
-      const history = store.state.history.filter(h => (!profileId || h.profileId === profileId) && h.command.toLowerCase().includes(q)).slice(0, 60).map(h => ({ label: h.command, detail: new Date(h.ts).toLocaleString(), run: () => ctx.fillCommand(h.command) }))
+      const snippets = kind === 'history' ? [] : store.state.snippets.filter(s => `${s.title} ${s.command}`.toLowerCase().includes(q)).map(s => ({ label: s.title || s.command, detail: s.command, run: () => fillCommand(s.command) }))
+      const history = store.state.history.filter(h => (!profileId || h.profileId === profileId) && h.command.toLowerCase().includes(q)).slice(0, 60).map(h => ({ label: h.command, detail: new Date(h.ts).toLocaleString(), run: () => fillCommand(h.command) }))
       items = [...commands, ...snippets, ...history]; current = Math.min(current, Math.max(0, items.length - 1))
       list.innerHTML = items.length ? items.map((x, i) => `<button role="option" aria-selected="${i === current}" data-index="${i}" class="${i === current ? 'selected' : ''}"><span>${esc(x.label)}</span><small>${esc(x.detail)}</small></button>`).join('') : '<div class="pk-empty-state is-compact" role="status"><span>没有匹配的命令</span></div>'
       list.querySelectorAll('button').forEach(button => button.onclick = () => choose(Number(button.dataset.index)))
@@ -122,7 +123,7 @@ export function createWorkbenchCommands(ctx) {
       await Promise.all(targets.map(async sessionId => {
         const session = sessions.find(s => s.sessionId === sessionId), name = store.findProfile(session.profileId)?.name || sessionId
         try { const result = await host.ssh.exec({ sessionId, command: commandText, timeoutMs: 30000 }); output.textContent += `${name} · exit ${result.exitCode}\n${result.stdout}${result.stderr}\n` }
-        catch (e) { output.textContent += `${name} · ${e.message}\n` }
+        catch (e) { output.textContent += `${name} · ${pluginErrorMessage(e, '命令执行失败，请检查当前连接。')}\n` }
       })); dialog.body.querySelector('[data-run]').disabled = false
     })
   }

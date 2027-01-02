@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Slider } from './ui/index.jsx'
 import { createDesktopTransport } from './js/desktopTransport.mjs'
 import { DESKTOP_TOOLS, BLOOM_RADIUS } from './js/desktopController.mjs'
@@ -317,7 +318,7 @@ function DesktopTools() {
         onValueCommit={([width]) => send({ type: 'settings', width, sizeKey })} />
     </div>}
     {/* 错误条只在展开态显示：收起态窗口只有 64×64，一条长文案会被挤到窗外。 */}
-    {state.error && expanded && <div className="db-desktop-error" role="alert">{state.error}</div>}
+    {state.error && expanded && <div className="db-desktop-error" role="alert">{pluginErrorMessage(state.error, '桌面工具暂时无法使用，请重新打开画板。')}</div>}
   </div>
 }
 

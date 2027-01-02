@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { CanvasStage } from './jsx/CanvasStage.jsx'
 import { TextEditOverlay } from './jsx/TextEditOverlay.jsx'
 import { createDesktopTransport } from './js/desktopTransport.mjs'
@@ -167,7 +168,10 @@ function DesktopCanvas() {
         world: existing ? { x: existing.x, y: existing.y } : world, size: Math.max(settings.strokeWidth * 9, 20) })}
       onContextMenu={event => { event.preventDefault(); operate() }} />
     {editing && drawing && <TextEditOverlay editing={editing} vp={vp} color={settings.color} theme={theme} onCommit={commitText} onCancel={operate} />}
-    {(error || drawing) && <div className="db-desktop-hint" role="status">{error || (waiting ? <><span className="enest-runner" aria-hidden="true" />正在保存笔画…</> : 'Esc 或右键返回桌面操作')}</div>}
+    {(error || drawing) && <div className="db-desktop-hint" role="status">
+      {error ? pluginErrorMessage(error, '桌面画布同步失败，请重新打开画板。')
+        : waiting ? <><span className="enest-runner" aria-hidden="true" />正在保存笔画…</> : 'Esc 或右键返回桌面操作'}
+    </div>}
   </div>
 }
 

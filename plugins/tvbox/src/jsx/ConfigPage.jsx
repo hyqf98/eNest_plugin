@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { call, clearHistory, loadFavorites, loadHistory, removeHistoryEntry } from '../js/api.js'
 import { extractQuality, isQualityOnly } from './HomePage.jsx'
 import { Empty, ErrorBox, useKit } from './widgets.jsx'
@@ -135,7 +136,7 @@ export function ConfigPage({ onConfigChanged }) {
               <div className="name">{s.name}</div>
               <div className={`url${s.error ? ' is-error' : ''}`}>
                 {s.error
-                  ? <span className="tb-config-error"><span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('warn') }} />{s.error}</span>
+                  ? <span className="tb-config-error"><span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('warn') }} />{pluginErrorMessage(s.error, '站点加载失败，请检查数据源配置。')}</span>
                   : `t${s.type}${s.searchable !== 0 ? ' · 可搜索' : ' · 仅浏览'}`}
               </div>
             </div>
@@ -146,7 +147,7 @@ export function ConfigPage({ onConfigChanged }) {
                 onCheckedChange={async enabled => {
                   const disabled = !enabled
                   setSites(prev => prev.map(x => x.key === s.key ? { ...x, disabled } : x))
-                  try { await call('site.setEnabled', [s.key, disabled]) } catch (err) { kit?.toast(err?.message || String(err)) }
+                  try { await call('site.setEnabled', [s.key, disabled]) } catch (err) { kit?.toast(err?.message || String(err), 'error') }
                 }}
               />
             ) : null}

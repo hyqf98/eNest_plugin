@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import type { DirTarget, DetailData, ResourcePackage } from '../../shared/contracts'
 import { useApp } from '../../js/state'
 import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Switch } from '../../ui'
@@ -85,7 +86,7 @@ export function DownloadDialog({ detail, packages, open, onClose, onCreated }: {
       onCreated(result.taskId)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '无法确认下载任务，请在下载管理中核对。'))
     } finally {
       setBusy(false)
     }

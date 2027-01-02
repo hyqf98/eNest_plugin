@@ -3,6 +3,7 @@
  * 来源写「本地」的是用户自己的技能，不联网更新。
  */
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { MoreMenu } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 import { fmtSize } from '../js/markdown.js'
@@ -17,7 +18,7 @@ export function Installed({ query, data, error, grant, onOpen, onRelink, onChang
   const toolName = id => data?.tools?.find(t => t.id === id)?.name ?? id
 
   const uninstall = async skill => {
-    const r = await backend.uninstall(skill.path).catch(error => notify('卸载失败：' + error.message))
+    const r = await backend.uninstall(skill.path).catch(error => notify(pluginErrorMessage(error, '技能卸载失败，请检查目录权限后重试。')))
     if (!r?.ok) return
     notify(`已卸载 ${skill.name}${r.backup ? '，备份已保留' : ''}`)
     onChanged()
@@ -79,7 +80,10 @@ export function Installed({ query, data, error, grant, onOpen, onRelink, onChang
         </>
       )}
       {data?.errors?.length > 0 && (
-        <div className="sm-offline" role="status">{icon('warn')}<span>有些目录读不了：{data.errors.map(e => `${toolName(e.toolId)}（${e.message}）`).join('；')}</span></div>
+        <div className="sm-offline" role="status">
+          {icon('warn')}
+          <span>有些目录读不了：{data.errors.map(e => `${toolName(e.toolId)}（${pluginErrorMessage(e, '请检查目录权限')}）`).join('；')}</span>
+        </div>
       )}
     </main>
   )

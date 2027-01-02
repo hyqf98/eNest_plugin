@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon.jsx'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { host } from '../lib/env.js'
 import { objectUrlFor, loadImageElement } from '../lib/blobs.js'
 import { canvasToBlob, copyImage, writeBlob } from '../lib/files.js'
@@ -322,7 +323,7 @@ export function EditorView({ item, library, onClose, onSaved, onPinImage, toast 
 
       <div className="sa-ed-stage">
         {!ready && !error ? <div className="pk-loading-state is-overlay" role="status">正在打开图片…</div> : null}
-        {error ? <div className="pk-empty-state" role="alert"><span>{error}</span></div> : null}
+        {error ? <div className="pk-empty-state" role="alert"><span>{pluginErrorMessage(error, '无法加载图片，请重新打开图片。')}</span></div> : null}
         <div className={`sa-canvas-wrap${long ? ' long' : ''}`} ref={wrapRef} style={ready && !error ? undefined : { display: 'none' }}>
           <canvas ref={imageCanvasRef} className="sa-canvas-image" aria-label="截图预览" />
           <canvas

@@ -3,6 +3,7 @@
  * 每个写操作都经后端原生确认，需要管理员时弹系统授权框。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { act, backendMethods, call } from '../backend'
 import { PowerIcon, RefreshIcon } from '../icons'
 import type { ServiceInfo } from '../../shared/contracts'
@@ -20,7 +21,7 @@ export function ServicesPage({ search }: { search: string }) {
     try {
       setServices(await call<ServiceInfo[]>(backendMethods.servicesList))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '无法读取系统服务，请刷新列表。'))
     } finally {
       setLoading(false)
     }
@@ -41,10 +42,10 @@ export function ServicesPage({ search }: { search: string }) {
     setBusy(id)
     try {
       const result = await act(method, args)
-      if (!result.ok && !result.cancelled) setError(result.message ?? '操作失败')
+      if (!result.ok && !result.cancelled) setError(pluginErrorMessage(result.message, '操作失败，请刷新列表核对服务状态。'))
       if (result.ok) await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '操作失败，请刷新列表核对服务状态。'))
     } finally {
       setBusy(null)
     }

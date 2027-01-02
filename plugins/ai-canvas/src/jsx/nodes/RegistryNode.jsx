@@ -12,6 +12,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { readPickedFile } from '@enest/plugin-kit/file-inputs'
 import { Handle, Position } from '@xyflow/react'
 import { getNodeDef } from '../../js/nodeRegistry.mjs'
@@ -380,7 +381,7 @@ export function RegistryNode({ id, data, selected }) {
         <ParamForm def={def} params={data.params ?? {}} nodeId={id} ctx={promptCtx}
           onChange={(key, value) => actions?.onParamChange(id, key, value)}
           onPickImage={pickImage} onPickDirectory={pickDirectory} onExpandText={openExpandText} />
-        {data.error && <div className="ac-error" role="alert">{data.error}</div>}
+        {data.error && <div className="ac-error" role="alert">{pluginErrorMessage(data.error, '节点运行失败，请检查输入和节点设置后重试。')}</div>}
         {data.warnings?.length > 0 && <div className="ac-warning">{data.warnings.join('；')}</div>}
         <OutputPreview def={def} lastRun={data.lastRun} actions={actions} onPreviewText={previewText} />
         {data.lastRun?.usage?.total_tokens != null && (

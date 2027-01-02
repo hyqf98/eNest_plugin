@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { logDebug } from '@enest/plugin-kit/log'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import type {
   AppSettings,
   DiagnosticsReport,
@@ -33,7 +34,7 @@ import {
 } from './common'
 import { defaultFilters, FacetBar } from './FacetBar'
 import { DetailSheet } from './DetailSheet'
-import { EnginesView } from './EnginesView'
+import { EnginesView, engineStatusMessage } from './EnginesView'
 import { SettingsView } from './SettingsView'
 import { useDiscovery } from '../js/useDiscovery'
 import { useDownloads } from '../js/useDownloads'
@@ -88,7 +89,7 @@ export function App() {
     const parsed = parseWallpaperError(error)
     if (parsed.code === 'SOURCE_KEY_REQUIRED') return t('error.sourceKeyRequired')
     if (parsed.code === 'LIBRARY_NOT_CONFIGURED') return t('error.libraryNotConfigured')
-    return parsed.message || t('error.unknown')
+    return pluginErrorMessage(parsed.message, t('error.unknown'))
   }, [t])
 
   const applySource = useCallback((source: SourceListEntry) => {
@@ -369,7 +370,7 @@ export function App() {
       const libraryId = await ensureDownloaded(entry)
       if (!libraryId) return
       const status = await api.engines.start(libraryId)
-      void notify(status.message || t('message.dynamicStarted'), status.message ? 'info' : 'success')
+      void notify(engineStatusMessage(status, t) || t('message.dynamicStarted'), status.message ? 'info' : 'success')
       void refreshBackground()
       void refreshCapabilities()
     } catch (error) {

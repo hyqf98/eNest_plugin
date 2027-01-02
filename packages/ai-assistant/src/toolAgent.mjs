@@ -20,6 +20,7 @@
  *   noProviderText?() -> string                                             没配供应商时的提示
  */
 
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import {
   activeProvider, activeReasoningEffort, chat, listProviders
 } from './models.mjs'
@@ -343,7 +344,7 @@ export function createToolAgent(ui) {
       }
     } catch (error) {
       if (isAbort(error)) ui.notice?.('已停止；可以继续提问接上。')
-      else ui.notice?.(String(error?.message || error))
+      else ui.notice?.(pluginErrorMessage(error, '助手未能完成回答，请检查模型设置后重试。'))
     } finally {
       // 异常退出也要把已产出的线报并入最后一条消息，避免丢失已渲染界面
       const leftover = ui.takeA2ui?.() || []

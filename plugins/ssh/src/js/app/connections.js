@@ -13,6 +13,7 @@ import { renderSftp } from './render-sftp.js'
 import { renderLeft } from './render-tree.js'
 import { startMetrics, stopMetrics } from './monitor.js'
 import { destination, serverHistory } from '../services/server-history.js'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 
 export function buildConnectPayload(profile, ephemeralPassword, jumpPassword, session = activeSession()) {
   const size = session?.term?.getSize?.() || { cols: 120, rows: 32 }
@@ -181,10 +182,11 @@ export async function connectProfile(profile, opts) {
     if (!ownsConnection()) return null
     s.status = 'disconnected'
     s.failedAt = Date.now()
-    s.error = api.friendlyConnectError(e)
+    const message = api.friendlyConnectError(e)
+    s.error = pluginErrorMessage(message, '连接失败，请检查地址和登录信息。')
     window.dispatchEvent(new Event('ssh-workspace-change'))
     s.term?.writeln('\x1b[31m[SSH]\x1b[0m ' + s.error)
-    toast(s.error, 'error')
+    toast(message, 'error')
   }
   renderSessionTabs()
   mountActiveTerminal()
@@ -234,7 +236,7 @@ export async function disconnectSession(s, silent) {
     } catch (e) {
       if (!silent) {
         const msg = err(e)
-        toast(msg.includes('not found') ? '会话已断开' : '断开失败：' + msg, 'warn')
+        toast(msg.includes('not found') ? '会话已断开' : pluginErrorMessage(e, '断开连接失败，请稍后重试。'), 'warn')
       }
     }
   }

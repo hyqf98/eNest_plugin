@@ -1,5 +1,6 @@
 /** 清理页：CleanAction 卡片 + dryRun 预览 Dialog + 执行确认。 */
 import { useCallback, useEffect, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Button, Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 import { formatBytes } from '../js/format.js'
@@ -29,7 +30,8 @@ export function CleanPanel({ selected, say, runTask }) {
       const result = await backend.cleanDryRun(family, selected.id, action.id)
       setPreview(current => current === request ? { action, lines: result.lines ?? [] } : current)
     } catch (error) {
-      setPreview(current => current === request ? { action, lines: ['预览失败', String(error.message)] } : current)
+      const message = pluginErrorMessage(error, '请刷新清理列表后重试。')
+      setPreview(current => current === request ? { action, lines: ['预览失败', message] } : current)
     }
   }, [family, selected.id])
 

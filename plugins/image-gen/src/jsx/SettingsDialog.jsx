@@ -4,6 +4,7 @@
  * 偏好走 PluginKit prefs 管线（kit.setPref），模板存 KV `image-gen.templates.v1`。
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { Dialog, DialogContent, DialogOverlay, DialogTitle, DialogDescription, Button, Input, Segmented, Select } from '../ui/index.jsx'
 import {
   AlertIcon, CheckIcon, ChevronDownIcon, FolderIcon, KeyIcon, PencilIcon, RotateIcon, SlidersIcon, TrashIcon, WandIcon, XIcon
@@ -80,7 +81,7 @@ function ModelCombo({ value, onChange, provider, apiKind }) {
       setModels(list)
       setOpen(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '模型列表读取失败，请检查渠道地址和密钥后重试。'))
     } finally { setLoading(false) }
   }
 
@@ -181,7 +182,7 @@ function ProviderSection({ providers, onChange, toast }) {
       toast('渠道已保存', 'success')
       if (!skipTest) await test(record)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '生图渠道保存失败，请检查渠道设置后重试。'))
     } finally { setBusy(false) }
   }
 
@@ -191,7 +192,7 @@ function ProviderSection({ providers, onChange, toast }) {
       const { modelCount } = await getProtocol(provider.apiKind).test(provider)
       setTestResult({ id: provider.id, ok: true, modelCount })
     } catch (err) {
-      setTestResult({ id: provider.id, ok: false, message: err instanceof Error ? err.message : String(err) })
+      setTestResult({ id: provider.id, ok: false, message: pluginErrorMessage(err, '连接失败，请检查渠道地址和密钥后重试。') })
     } finally { setTesting('') }
   }
 
@@ -487,7 +488,7 @@ function OptimizerSection({ llm, imageModel, onChange, toast }) {
       onChange(next)
       toast(sameAsBuiltin ? '已恢复出厂标准' : '优化标准已保存', 'success')
     } catch (err) {
-      setStdError(err instanceof Error ? err.message : String(err))
+      setStdError(pluginErrorMessage(err, '优化标准保存失败，请重试。'))
     } finally { setStdBusy(false) }
   }
 
@@ -506,7 +507,7 @@ function OptimizerSection({ llm, imageModel, onChange, toast }) {
       onChange(next)
       toast('语言模型已保存', 'success')
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '语言模型设置保存失败，请重试。'))
     } finally { setBusy(false) }
   }
 
@@ -518,7 +519,7 @@ function OptimizerSection({ llm, imageModel, onChange, toast }) {
       }, { plainKey: apiKey })
       toast('连接正常', 'success')
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(pluginErrorMessage(err, '语言模型连接失败，请检查接口地址和密钥后重试。'))
     } finally { setTesting(false) }
   }
 

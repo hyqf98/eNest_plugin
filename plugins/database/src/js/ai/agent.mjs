@@ -22,6 +22,7 @@ import {
   contextConversationLine, contextModelBlock, normalizeAiContext,
   isWriteCall
 } from '@enest/ai-assistant'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { TOOL_DEFS, toolIdOf } from './toolDefs.mjs'
 import { execTool } from '../tools/dbTools.mjs'
 import { getConnection, state } from '../store.js'
@@ -236,7 +237,7 @@ export function createAgent(ui) {
       const connectionIds = new Set(contextAttachments.map((entry) => entry.connectionId))
       if (connectionIds.size > 1) throw new Error('同一条消息的上下文必须来自同一连接，请分别发送')
     } catch (error) {
-      ui.notice?.(error?.message || '上下文格式无效')
+      ui.notice?.(pluginErrorMessage(error, '上下文格式无效，请重新选择要发送的内容。'))
       ui.done?.()
       return false
     }
@@ -461,7 +462,7 @@ export function createAgent(ui) {
       }
     } catch (error) {
       if (isAbort(error)) ui.notice?.('已停止；可以继续提问接上。')
-      else ui.notice?.(String(error?.message || error))
+      else ui.notice?.(pluginErrorMessage(error, '助手未能完成请求，请稍后重试。'))
     } finally {
       // 异常退出也要把已产出的线报并入最后一条消息，避免丢失已渲染界面
       const leftover = ui.takeA2ui?.() || []

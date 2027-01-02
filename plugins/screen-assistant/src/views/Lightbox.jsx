@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TaskProgress } from '../components/TaskProgress.jsx'
 import { Icon } from '../components/Icon.jsx'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { objectUrlFor } from '../lib/blobs.js'
 import { getThumb } from '../lib/assets.js'
 import { frameFromVideo } from '../lib/media.js'
@@ -302,7 +303,7 @@ export function Lightbox({
         ) : error ? (
           <div className="sa-lb-note">
             <Icon name="image" size={28} />
-            <span>{error}</span>
+            <span>{pluginErrorMessage(error, '预览失败，请重新打开这条记录。')}</span>
           </div>
         ) : item.kind === 'video' ? (
           <>

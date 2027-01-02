@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { call } from '../js/api.js'
 import { createPlayer } from '../js/player.js'
 import { Empty, useKit } from './widgets.jsx'
@@ -80,7 +81,7 @@ export function LivePage({ onBack, onGoConfig }) {
   if (!sources.length && !groups.length) {
     if (loading) return <div className="pk-loading-state" role="status">正在加载直播源…</div>
     return (
-      <Empty title={error ? '无法加载直播源' : '暂无直播源'} hint={error || '请在设置中导入含直播频道的配置。'}>
+      <Empty title={error ? '无法加载直播源' : '暂无直播源'} hint={error ? pluginErrorMessage(error, '请检查直播源配置后重试。') : '请在设置中导入含直播频道的配置。'}>
         <button className="pk-btn pk-btn-primary" onClick={onGoConfig}>管理数据源</button>
       </Empty>
     )
@@ -93,7 +94,7 @@ export function LivePage({ onBack, onGoConfig }) {
         {!channel && !error ? <div className="tb-player-center tb-live-hint">选择频道开始观看</div> : null}
         {error ? (
           <div className="tb-player-center">
-            <div className="tb-live-error-text">{error}</div>
+            <div className="tb-live-error-text">{pluginErrorMessage(error, '直播加载失败，请切换频道或线路。')}</div>
             <div className="tb-live-error-actions">
               {channel && channel.urls.length > 1 ? <button className="tb-player-icon-btn" onClick={() => { setError(''); setLineIndex(i => i + 1) }}>换线路（{(lineIndex + 1) % channel.urls.length + 1}/{channel.urls.length}）</button> : null}
               <button className="pk-iconbtn pk-iconbtn--sm" title="返回列表" aria-label="返回列表" onClick={() => { setError(''); setChannelKey('') }} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />

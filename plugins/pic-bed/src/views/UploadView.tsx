@@ -1,4 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useState } from 'react'
+import { pluginErrorMessage } from '@enest/plugin-kit/plugin-error-message'
 import { CheckCircle, CloudArrowUp, Warning, XCircle } from '@phosphor-icons/react'
 import { useApp } from '../js/state'
 import * as api from '../js/api'
@@ -166,7 +167,7 @@ function TaskRow({ task }: { task: UploadTask }) {
         </button>
       ) : null}
       {state === 'failed' ? (
-        <Tooltip content={task.error}>
+        <Tooltip content={pluginErrorMessage(task.error, '上传失败，请检查图床设置后重试。')}>
           <span className="pb-task-error"><Glyph icon={Warning} size={14} />失败</span>
         </Tooltip>
       ) : null}
